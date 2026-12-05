@@ -10,9 +10,10 @@ To fix one block's markup once this checklist finds a change, use the `update-gu
 
 A Claude session cannot launch apps and must never sign into wp-admin, so these are yours:
 
-- [ ] Launch Studio, and update the scratch site to the new WordPress version (wp-admin → Dashboard → Updates). Leave Studio running. If Studio picks a port other than 8881, update it in `local-studio-credentials.json` and in the scheduled audit prompt.
+- [ ] Launch Studio, and update the scratch site to the new WordPress version (wp-admin → Dashboard → Updates). Leave Studio running. If Studio picks a port other than 8881, update it in the credentials file (below) and in the scheduled audit prompt.
 - [ ] Export the production site: wp-admin → **Tools → Export → All content**, saved to the Desktop. Step 6 reads it; delete it when the checklist is done.
 - [ ] Make sure Quill is connected to the Studio site, not production. The in-app step writes drafts.
+- [ ] Make sure the Studio application password still works: `node Scripts/check-rest-api.js` exits 2 with "not accepted" when it does not. If so, create a new one in wp-admin → Users → Profile → Application Passwords and put it in `/Users/Chris/.claude/wordpress-studio/local-studio-credentials.json`.
 
 Check the Studio site is up and on the new version:
 
@@ -20,7 +21,7 @@ Check the Studio site is up and on the new version:
 curl -s -m 5 http://localhost:8881/ | grep -io '<meta name="generator"[^>]*>'
 ```
 
-No response means Studio is not running; an older version means the site was not updated. The checklist still runs without Studio, falling back to Gutenberg's GitHub fixtures, but the evidence is weaker and steps 6 and 13 lose their PHP and in-app halves. Never skip the release because the site is down.
+No response means Studio is not running; an older version means the site was not updated. The checklist still runs without Studio, falling back to Gutenberg's GitHub fixtures, but the evidence is weaker and steps 6 and 14 lose their PHP and in-app halves, and step 11 does not run. Never skip the release because the site is down.
 
 ---
 
@@ -47,7 +48,7 @@ The comparison and validator suites run WordPress's own packages as test-only re
   done
   ```
 
-- [ ] **4. Pin them.** In `Scripts/`, run `npm install --save-dev --save-exact` with those five versions (`@wordpress/block-serialization-default-parser@…`, `@wordpress/blocks@…`, `@wordpress/block-library@…`, `@wordpress/format-library@…`, and `@wordpress/block-editor@…` only if it is listed), then set the same `blocks` and `block-editor` versions, plus the `components`, `compose`, `data`, `private-apis` and `rich-text` versions, in the `overrides` block of `Scripts/package.json`. Then delete `Scripts/node_modules` and `Scripts/package-lock.json` and run `npm install`, so the overrides reach every nested copy. The transitive five must match the release too: newer ones on npm use `private-apis` 2.x, and a second `private-apis` copy fails every validator suite with "Cannot unlock an object that was not locked before".
+- [ ] **4. Pin them.** In `Scripts/`, run `npm install --save-dev --save-exact` with the versions step 3 printed for the four direct dependencies (`@wordpress/block-serialization-default-parser@…`, `@wordpress/blocks@…`, `@wordpress/block-library@…`, `@wordpress/format-library@…`; `@wordpress/block-editor@…` too only if `devDependencies` lists it), then set the same `blocks` and `block-editor` versions, plus the `components`, `compose`, `data`, `private-apis` and `rich-text` versions, in the `overrides` block of `Scripts/package.json`. Then delete `Scripts/node_modules` and `Scripts/package-lock.json` and run `npm install`, so the overrides reach every nested copy. The transitive five must match the release too: newer ones on npm use `private-apis` 2.x, and a second `private-apis` copy fails every validator suite with "Cannot unlock an object that was not locked before".
 
 ### Check that Quill reads blocks as WordPress does
 
@@ -70,15 +71,27 @@ The comparison and validator suites run WordPress's own packages as test-only re
   - **Block settings** — re-verify the table below against `block-library.js`. A changed class name or default is silent data loss.
   - **New attributes on existing blocks** — an attribute that lives only in the block comment is carried automatically. One that draws a child element, or changes a class the node computes itself, needs work.
 - [ ] **10. The upload path.** Upload a JPEG and a HEIC through Quill to the Studio site, then read each attachment's stored metadata with PHP: `width`, `height` and `sizes` are populated. The 7.1 HEIC break changed no markup at all, so only this step would have caught it. Watch for core relaxing a rule on the assumption that a browser does the work.
-- [ ] **11. Each real markup change:** replay the real markup through `editor.html` in jsdom, then fix it with the `update-gutenberg-html-format` skill, which covers the tests.
+- [ ] **11. The REST routes Quill calls.** With Studio on the new release:
+
+  ```bash
+  node Scripts/check-rest-api.js --write
+  ```
+
+  `node Scripts/check-rest-api.js [--write] [credentials.json]` — the credentials file defaults to the one under **Credentials** below. Read-only, it makes every GET `WordPressClient` and `SiteDiscovery` make, with Quill's own queries and its `Accept: application/json` header, and checks the fields Quill decodes. `--write` adds every write Quill makes, on scratch content it deletes afterwards:
+  - a draft post and a draft page: create, a full save (`updatePost`/`updatePage`), `updateFootnotes`, Quill's Preview sequence (autosave, which on a draft writes the post itself and drops its meta, then `updateFootnotes` again; Preview autosaves only drafts), trash, and trash again for the `410 rest_already_trashed` Quill treats as done
+  - a 1×1 PNG: upload, alt text, title and caption updates, the `mediaMatchesSearch` lookup, delete
+  - a tag and a category: create, a duplicate for `term_exists`, and the `GET {taxonomy}/{id}` that follows it
+
+  Exit 0 passes. `✗` is a route that answers differently from what Quill expects; `!` is a field Quill reads with a fallback, so it degrades silently; `·` is a note. Exit 2 means it could not start (Studio down, password rejected) — fix that, don't skip the step. It refuses any host but a local one. Not covered: the browser-approval login (`authorize-application.php`) and Quill's own HEIC conversion, which step 10 checks in the app. A new REST call in Quill gets a probe in this script. Baseline on 7.1.5 (2026-12-04): everything passes.
+- [ ] **12. Each real markup change:** replay the real markup through `editor.html` in jsdom, then fix it with the `update-gutenberg-html-format` skill, which covers the tests.
 
 ### Finish
 
-- [ ] **12. Real WebKit.** `./build.sh`, then `./Quill.app/Contents/MacOS/Quill --check-fixtures "$PWD/Scripts/fixtures"` reports every fixture passing.
-- [ ] **13. In the app.** On a new local draft (never a published post), paste markup for each changed block through code view, edit a paragraph, Save Locally, and read the saved HTML from SQLite (see the `docs/gotchas.md` entry "Verify saved draft HTML straight from SQLite"). Discard the draft.
-- [ ] **14. Docs.** Update the per-element table in `Sources/QuillKit/Resources/CLAUDE.md`, the test counts in the root `CLAUDE.md` and `docs/testing-plan.md`, and comment on any open GitHub issue the release made out of date.
-- [ ] **15. Record the run** under **Past runs** below: date, what was verified live versus inferred, findings, what changed in Quill, and open items. Say plainly when nothing needed changing.
-- [ ] **16. Commit**, once the user says so.
+- [ ] **13. Real WebKit.** `./build.sh`, then `./Quill.app/Contents/MacOS/Quill --check-fixtures "$PWD/Scripts/fixtures"` reports every fixture passing.
+- [ ] **14. In the app.** On a new local draft (never a published post), paste markup for each changed block through code view, edit a paragraph, Save Locally, and read the saved HTML from SQLite (see the `docs/gotchas.md` entry "Verify saved draft HTML straight from SQLite"). Discard the draft.
+- [ ] **15. Docs.** Update the per-element table in `Sources/QuillKit/Resources/CLAUDE.md`, the test counts in `docs/testing-plan.md`, and comment on any open GitHub issue the release made out of date.
+- [ ] **16. Record the run** under **Past runs** below: date, what was verified live versus inferred, findings, what changed in Quill, and open items. Say plainly when nothing needed changing.
+- [ ] **17. Commit**, once the user says so.
 
 ---
 
@@ -92,7 +105,7 @@ The comparison and validator suites run WordPress's own packages as test-only re
 
 **Weak evidence:** a post created over the REST API stores exactly what you send and never runs the editor's serializer, so it proves storage only.
 
-**Credentials:** `/Users/Chris/.claude/scheduled-tasks/wordpress-7-1-markup-audit/local-studio-credentials.json` (chmod 600) holds the Studio URL, username and application password. Never print the password.
+**Credentials:** `/Users/Chris/.claude/wordpress-studio/local-studio-credentials.json` (chmod 600, in a folder that names no release) holds the Studio URL, username and application password. Never print the password.
 
 ## Safety rules
 
@@ -102,7 +115,10 @@ The comparison and validator suites run WordPress's own packages as test-only re
 
 ## Scheduling
 
-The 7.1 run used two one-time scheduled tasks, both kept in `/Users/Chris/.claude/scheduled-tasks/`: `wp-7-1-audit-preflight-reminder` (about three hours before, to check Studio and tell the user what to do by hand) and `wordpress-7-1-markup-audit` (release day). For the next release, copy both, rename them, change the version, the date and the "what to check" list, point the audit prompt at this checklist, and move the credentials file somewhere version-neutral. Only the 7.1 tasks exist today.
+Each release gets two one-time scheduled tasks in `/Users/Chris/.claude/scheduled-tasks/`: a preflight soon after the release goes out (checks Studio, the application password and the release, and tells the user what to do by hand), and the audit a few hours later. The audit prompt only points at this checklist and adds that release's "what to check" list; the procedure lives here, so fix it here rather than in a prompt. For the next release, copy the latest pair, rename them, and change the version, the times and the "what to check" list.
+
+- 7.1: `wp-7-1-audit-preflight-reminder`, `wordpress-7-1-markup-audit` (its prompt predates this checklist and contradicts it in places; don't copy it).
+- 7.2: `wp-7-2-audit-preflight`, `wordpress-7-2-markup-audit`, both December 8, 2026. WordPress ships at 15:00 UTC (10:00 Eastern).
 
 ---
 
@@ -153,7 +169,7 @@ grep -o 'is-style-[a-z-]*' /Users/Chris/Dev/Studio/wp-includes/js/dist/block-lib
 - **Table of Contents may register in a later release.** It is `nav`-rooted, so it is preserved either way; confirm when it registers.
 - **Formats other than HEIC may break uploads the same way.** Only HEIC/HEIF convert to JPEG. TIFF and similar depend on the host's image editor. Re-check if users report it.
 
-Closed since the 7.1 run: self-closing server-rendered blocks (`core/icon`, `core/latest-posts`) and the Shortcode block are preserved byte for byte by unsupported-block preservation (2026-09-12) and covered by `Scripts/fixtures/unsupported-blocks.html`. The test packages, which had run ahead of 7.1.2, were aligned to 7.1.3 on 2026-10-08 (steps 3–5 and 7; step 6 not run).
+Closed since the 7.1 run: link search returned no categories or tags (fixed 2026-12-04). It asked for term subtype `tag`, which WordPress rejects (the term subtypes are taxonomy names, `category` and `post_tag`), and the error was swallowed as a partial result; a term result also carries its taxonomy in `type` with no `subtype`, which Quill's decoder required. `check-rest-api.js` found it; the unit-test mocks had invented the response shape. self-closing server-rendered blocks (`core/icon`, `core/latest-posts`) and the Shortcode block are preserved byte for byte by unsupported-block preservation (2026-09-12) and covered by `Scripts/fixtures/unsupported-blocks.html`. The test packages, which had run ahead of 7.1.2, were aligned to 7.1.3 on 2026-10-08 (steps 3–5 and 7; step 6 not run).
 
 ---
 
