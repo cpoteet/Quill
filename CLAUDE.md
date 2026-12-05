@@ -22,7 +22,7 @@ Runs every Swift and JS test. Current counts, every suite, the test-suite gotcha
 
 **The only test that runs in real WebKit**, required before release sign-off — jsdom cannot see a WebKit/jsdom divergence, and three have shipped. It also fails if a script handler in post content runs inside the editor (`Scripts/fixtures/script-sinks/`). Needs a current `./build.sh`.
 
-**Skills:** `update-dependencies` (read-only report: `./Scripts/check-dependencies.sh`), `manual-test-pass` (runs `docs/testing-plan.md` §7 against the local Studio site), `site-screenshots` (retakes the public site's light/dark screenshots and og-image against the live site; Chris flips Light/Dark once per shot and frames any shot on request), `/release <version>`. Bundle ID is `com.siolon.quill` (was `com.quill.app` before 2.0.0).
+**Skills:** `update-dependencies` (read-only report: `./Scripts/check-dependencies.sh`), `manual-test-pass` (runs `docs/testing-plan.md` §7 against the local Studio site), `site-screenshots` (retakes the public site's light/dark screenshots and og-image against the live site; Chris flips Light/Dark once per shot and frames any shot on request), `/release <version>`, `/wp-release <version> [prep|preflight|audit]` (checks Quill against a new WordPress release). Bundle ID is `com.siolon.quill` (was `com.quill.app` before 2.0.0).
 
 **Requirements:** Swift 6.4, macOS 27, full Xcode (`build.sh` runs `actool`, which the Command Line Tools lack). `node` + `jsdom` are installed in **`Scripts/`**, not the project root, which has no `package.json` — an ad-hoc jsdom probe script must also live in `Scripts/`, or it dies with `Cannot find module 'jsdom'`.
 
@@ -62,7 +62,7 @@ All WordPress/Gutenberg HTML compatibility lives in three files:
 2. **`ResizableImage.parseHTML()`** in `editor.html` — extracts image attrs (including alignment) from `<figure class="wp-block-image">` on load.
 3. **`block-descriptors.js`** — maps each Tiptap node to its Gutenberg block name, shape, `attrsFrom` and `ownedAttrs`. `wrapInDelimiters` emits `<!-- wp:name -->` for every descriptor, so a new modeled block is a descriptor entry, not another `toWordPressHTML` pass.
 
-Per-element output table: `Sources/QuillKit/Resources/CLAUDE.md`. Fixing one block: the `update-gutenberg-html-format` skill. Per-release checklist: `docs/wordpress-release-audit.md`.
+Per-element output table: `Sources/QuillKit/Resources/CLAUDE.md`. Fixing one block: the `update-gutenberg-html-format` skill. Checking a WordPress release: the `wp-release` skill.
 
 ## Gotchas
 
@@ -87,7 +87,7 @@ Cross-cutting gotchas, full text in `docs/gotchas.md`. Titles that belong to one
 - `docs/testing-plan.md` — every test by name, test-suite gotchas, manual release checklists
 - `docs/platform-workarounds.md` — every Apple/WebKit workaround with a test for whether it is still needed; work through it after each macOS release. A new workaround gets an entry here as well as its gotcha
 - `docs/editor-gotchas.md` — the `editor.html` gotchas, indexed in `Sources/QuillKit/Resources/CLAUDE.md`
-- `docs/wordpress-release-audit.md` — once per WordPress major release
+- `docs/wordpress-release-audit.md` — once per WordPress major release, through the `wp-release` skill; each release's claims and results in `docs/wp-releases/<version>.md`
 - `docs/superpowers/specs/` and `docs/superpowers/plans/` — one spec + plan pair per feature, named by date
 - `site/docs.html` — end-user guide, published on the site; edit it directly (no Markdown source). What belongs in it, and what doesn't, is in `site/CLAUDE.md`; read it before any guide edit
 

@@ -5,7 +5,7 @@ description: Use when WordPress/Gutenberg changes the expected HTML format for a
 
 # Fixing a Gutenberg markup change for one block
 
-Use this to make Quill match a block whose saved markup changed. To find what a whole WordPress release changed, run the checklist in `docs/wordpress-release-audit.md` first; it sends each real markup change here.
+Use this to make Quill match a block whose saved markup changed. To find what a whole WordPress release changed, run the `wp-release` skill first; its audit sends each real markup change here.
 
 ## Where compatibility lives
 
@@ -23,7 +23,7 @@ Background: `docs/block-model.md` (the attribute carrier, unsupported-block pres
 1. **Get the real markup.** Strongest first:
    - The `save()` code in the Studio install's `/Users/Chris/Dev/Studio/wp-includes/js/dist/block-library.js` (confirm the version with `grep wp_version /Users/Chris/Dev/Studio/wp-includes/version.php`). Read it to learn the format only — it is GPL, so never copy its code into Quill.
    - Markup saved by the block editor on the Studio site (`GET /wp-json/wp/v2/posts/{id}?context=edit`, `content.raw`). Never the production site.
-   - Gutenberg's fixtures, `packages/block-library/src/*/test/fixtures/*.html`, at the Gutenberg commit the release pins (the checklist shows how to find it).
+   - Gutenberg's fixtures, `packages/block-library/src/*/test/fixtures/*.html`, at the Gutenberg commit the release pins (`Scripts/wp-release-pin.sh <version>` prints it).
    - Not a REST-created post: the API stores what you send without running the editor's serializer.
 
 2. **Find which path the block takes.**

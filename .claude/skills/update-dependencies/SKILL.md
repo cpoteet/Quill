@@ -43,7 +43,7 @@ After each one: `./test.sh`, and stop to fix before moving on, so a failure poin
 - **ProseMirror patches:** `cd Scripts/tiptap-bundle && npm update --package-lock-only <packages>`, check that the lockfile diff names only those packages, then `./Scripts/bundle-tiptap.sh`.
 - **esbuild:** read the release notes of every minor version crossed (0.x minors break). Change the version in both bundle folders' `package.json`, `npm install --package-lock-only` in each, regenerate both bundles. Copy each bundle aside first and compare after: explain every byte that changed, or revert.
 - **jsdom:** `cd Scripts && npm install --save-dev jsdom@^<version>`. Expect harness failures, not app bugs; see Traps.
-- **@wordpress test references:** follow `docs/wordpress-release-audit.md` steps 3–5 and 7 for the current release (`api.wordpress.org/core/version-check/1.7/`). A minor WordPress release can mean no change at all.
+- **@wordpress test references:** `Scripts/wp-release-pin.sh` (no version: the current release) reports whether they match; `--apply` pins them and reinstalls, then run `./test.sh`. Details: "Pin the test packages" in `docs/wordpress-release-audit.md`. A minor WordPress release can mean no change at all.
 - **marked / SQLite.swift:** within the major only; a major goes to the user as its own task.
 
 ## Step 4 — Finish

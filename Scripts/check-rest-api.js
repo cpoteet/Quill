@@ -1,6 +1,6 @@
 'use strict'
 
-// Checks Quill's REST calls against the local Studio site; usage and coverage: docs/wordpress-release-audit.md, step 11.
+// Checks Quill's REST calls against the local Studio site; usage and coverage: docs/wordpress-release-audit.md, "The REST check".
 
 const fs = require('fs')
 const os = require('os')
@@ -235,18 +235,42 @@ async function previewRoundTrip(collection, label, created) {
     : fail(`trashing the ${label} again: HTTP ${again.status} ${get(again.json, 'code') || ''}; Quill expects 410 rest_already_trashed`)
 }
 
-const PIXEL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+// Big enough that WordPress makes its sub-sizes, which is what the 7.1 HEIC break stopped.
+function gradientPNG(width, height) {
+  const zlib = require('zlib')
+  const row = 1 + width * 3
+  const raw = Buffer.alloc(row * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) raw.set([x % 256, y % 256, (x + y) % 256], y * row + 1 + x * 3)
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length)
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(body))
+    return Buffer.concat([len, body, crc])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header.set([8, 2, 0, 0, 0], 8)
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header),
+    chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+}
 
 async function mediaRoundTrip(created) {
   const filename = `rest-check-${Date.now()}.png`
-  const up = await wp('POST', 'media', { raw: PIXEL_PNG, headers: {
+  const up = await wp('POST', 'media', { raw: gradientPNG(1600, 1000), headers: {
     'Content-Type': 'image/png',
     'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
   } })
-  if (!expectStatus('uploadMedia (a 1×1 PNG)', up, 201)) return
+  if (!expectStatus('uploadMedia (a 1600×1000 PNG)', up, 201)) return
   const id = up.json.id
   created.push(['media', id])
   fields('uploadMedia', up.json, MEDIA_FIELDS)
+  const details = up.json.media_details || {}
+  const sizes = Object.keys(details.sizes || {})
+  details.width === 1600 && details.height === 1000 ? ok('uploadMedia: width and height stored')
+    : fail(`uploadMedia: media_details is ${details.width}×${details.height}, not 1600×1000`)
+  sizes.length ? ok(`uploadMedia: sub-sizes generated (${sizes.join(', ')})`)
+    : fail('uploadMedia: no sub-sizes generated, so inserted images have no smaller versions')
 
   const title = `REST check ${Date.now()}`
   for (const [label, body, key, expected] of [

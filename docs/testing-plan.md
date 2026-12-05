@@ -90,8 +90,22 @@ Quill's `parseBlocks`, WordPress's JavaScript parser and the install's PHP parse
 (`Scripts/php-block-parser.php`), and checks that every preserved block's source
 rejoins into the original. Exit 0 is a match, 1 lists each item that differs, 3
 means the PHP comparison did not run. Not part of `./test.sh`, because the export
-is private site content that never enters the repo. Step 6 of the WordPress release
-checklist in `docs/wordpress-release-audit.md`.
+is private site content that never enters the repo. `Scripts/wp-release-checks.sh`
+runs it in step 3 of the WordPress release checklist (`docs/wordpress-release-audit.md`).
+
+### Every REST call Quill makes (once per WordPress release)
+
+```bash
+node Scripts/check-rest-api.js --write
+```
+
+Runs every REST call `WordPressClient` and `SiteDiscovery` make against the local
+Studio site, with Quill's own queries, and checks the fields Quill decodes; `--write`
+adds every write on scratch content it deletes. Refuses any host but a local one.
+Not part of `./test.sh`, because it needs Studio. Coverage and output: "The REST
+check" in `docs/wordpress-release-audit.md`. `Scripts/wp-release-checks.sh` runs it
+with the parser comparison, the export comparison, `./test.sh` and the real-WebKit
+fixture check, in step 3 of that checklist.
 
 ### Run Swift tests only
 
