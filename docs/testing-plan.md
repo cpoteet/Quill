@@ -450,8 +450,8 @@ Decides whether the Custom HTML sheet shows its CSS and JS tabs. The user's `unf
 | `searchLinksAllSubrequestsFailThrows` | All fail (offline, expired password) → throws, so the link picker shows the error instead of "no results" |
 | `searchLinksPostsFailWhileTermsSucceed` | Posts sub-request fails → terms/media still returned |
 | `searchLinksPageSubtypeMapsToPageType` | `subtype == "page"` → `.page` result type |
-| `searchLinksTagSubtypeMapsToTagType` | `subtype == "tag"` → `.tag` result type |
-| `searchLinksUnknownTermSubtypeFallsToCategory` | Unknown term subtype → `.category` |
+| `searchLinksPostTagTaxonomyMapsToTagType` | A term result with `type == "post_tag"` (WordPress sends no `subtype` for terms) → `.tag` result type |
+| `searchLinksUnknownTermSubtypeFallsToCategory` | Any other term taxonomy in `type` → `.category` |
 | `searchQueryPlusCharacterIsPercentEscaped` | A `+` in the search term is escaped to `%2B` in the query string (WordPress/PHP decodes a literal `+` as a space) |
 
 #### Synced patterns (9 tests)

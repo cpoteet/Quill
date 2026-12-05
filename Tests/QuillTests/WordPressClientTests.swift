@@ -166,9 +166,16 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
                 """.data(using: .utf8)!
                 return (response, json)
             } else if path.contains("/search") && query.contains("type=term") {
+                // As WordPress does: rejects "tag", and puts each term's taxonomy in "type" with no "subtype".
+                let subtypes = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first { $0.name == "subtype" }?.value?.split(separator: ",") ?? []
+                guard !subtypes.isEmpty, subtypes.allSatisfy({ ["category", "post_tag"].contains($0) }) else {
+                    let invalid = HTTPURLResponse(url: request.url!, statusCode: 400, httpVersion: nil, headerFields: nil)!
+                    return (invalid, #"{"code":"rest_invalid_param","data":{"status":400}}"#.data(using: .utf8)!)
+                }
                 let json = """
-                [{"id":3,"title":"Tech","url":"https://example.com/category/tech","type":"term","subtype":"category"},
-                 {"id":4,"title":"swift","url":"https://example.com/tag/swift","type":"term","subtype":"tag"}]
+                [{"id":3,"title":"Tech","url":"https://example.com/category/tech","type":"category"},
+                 {"id":4,"title":"swift","url":"https://example.com/tag/swift","type":"post_tag"}]
                 """.data(using: .utf8)!
                 return (response, json)
             } else if path.contains("/media") {
@@ -182,7 +189,7 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
         }
 
         let results = try await client.searchLinks(query: "hello")
-        #expect(results.count == 5)
+        try #require(results.count == 5)
         #expect(results[0].type == .post)
         #expect(results[0].title == "Hello Post")
         #expect(results[0].id == "post-1")
@@ -1105,14 +1112,14 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
         #expect(results[0].type == .page)
     }
 
-    @Test func searchLinksTagSubtypeMapsToTagType() async throws {
+    @Test func searchLinksPostTagTaxonomyMapsToTagType() async throws {
         MockURLProtocol.requestHandler = { request in
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             let path = request.url?.path ?? ""
             let query = request.url?.query ?? ""
             if path.contains("/search") && query.contains("type=term") {
                 let json = """
-                [{"id":4,"title":"swift","url":"https://example.com/tag/swift","type":"term","subtype":"tag"}]
+                [{"id":4,"title":"swift","url":"https://example.com/tag/swift","type":"post_tag"}]
                 """.data(using: .utf8)!
                 return (response, json)
             }
@@ -1129,9 +1136,9 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
             let path = request.url?.path ?? ""
             let query = request.url?.query ?? ""
             if path.contains("/search") && query.contains("type=term") {
-                // "post_tag" is not "tag", so it falls through to .category
+                // Only "post_tag" maps to .tag; any other taxonomy falls through to .category
                 let json = """
-                [{"id":9,"title":"misc","url":"https://example.com/misc","type":"term","subtype":"unknown_type"}]
+                [{"id":9,"title":"misc","url":"https://example.com/misc","type":"unknown_type"}]
                 """.data(using: .utf8)!
                 return (response, json)
             }
@@ -1214,7 +1221,7 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             if path.contains("/search") && query.contains("type=term") {
                 let json = """
-                [{"id":3,"title":"Tech","url":"https://example.com/category/tech","type":"term","subtype":"category"}]
+                [{"id":3,"title":"Tech","url":"https://example.com/category/tech","type":"category"}]
                 """.data(using: .utf8)!
                 return (response, json)
             }

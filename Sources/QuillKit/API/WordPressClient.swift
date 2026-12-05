@@ -371,8 +371,8 @@ public struct WordPressClient: Sendable {
         let id: Int
         let title: String   // plain string in /wp/v2/search (not a rendered object)
         let url: String
-        let type: String    // "post" or "term"
-        let subtype: String // "post", "page", "category", "tag"
+        let type: String    // "post", or a term's taxonomy: "category", "post_tag"
+        let subtype: String? // "post" or "page"; terms have none
     }
 
     public func searchLinks(query: String) async throws -> [LinkSearchResult] {
@@ -380,7 +380,7 @@ public struct WordPressClient: Sendable {
             "search": query, "type": "post", "subtype": "post,page", "per_page": "5",
         ])
         let termsURL = try endpoint("search", query: [
-            "search": query, "type": "term", "subtype": "category,tag", "per_page": "5",
+            "search": query, "type": "term", "subtype": "category,post_tag", "per_page": "5",
         ])
         let mediaURL = try endpoint("media", query: [
             "search": query, "per_page": "3",
@@ -408,7 +408,7 @@ public struct WordPressClient: Sendable {
             ))
         }
         for item in terms {
-            let type: LinkResultType = item.subtype == "tag" ? .tag : .category
+            let type: LinkResultType = item.type == "post_tag" ? .tag : .category
             results.append(LinkSearchResult(
                 id: "\(type.rawValue)-\(item.id)",
                 title: item.title, url: item.url, type: type
