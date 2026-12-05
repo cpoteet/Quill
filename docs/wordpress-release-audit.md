@@ -2,7 +2,7 @@
 
 Run this once per WordPress major release (about three times a year), on release day or soon after — not before: release notes describe intent, and only the shipped code is evidence. It confirms that Quill still reads and writes every block the way the new release does, and still makes every REST call the way the new release answers.
 
-Start it with the `/wp-release <version>` skill, which prepares the release, schedules the release-day runs and drives this checklist. This file is the procedure and its reference material. What one release claims and what its audit found go in `docs/wp-releases/<version>.md`.
+Start it with the `/wp-release <version>` skill: `prep` ahead of the release, and `/wp-release <version>` once it is out, which drives this checklist. This file is the procedure and its reference material. What one release claims and what its audit found go in `docs/wp-releases/<version>.md`.
 
 To fix one block's markup once this checklist finds a change, use the `update-gutenberg-html-format` skill.
 
