@@ -2,6 +2,8 @@
 
 Implementation gotchas specific to this directory. See the root `CLAUDE.md` for architecture, build/test commands, and cross-cutting conventions.
 
+`outline.js` builds the Outline pane's snapshot (`blocksSnapshot`: one entry per movable top-level block, headings with their `sectionEnd`) as pure functions over the document; its bridge (`setOutlineActive(true|false)`, `moveFromOutline` — one block or a heading's section, at any gap — and `revealTopLevel`) lives in `editor.html` beside `window.moveBlock`. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md`.
+
 ## Gutenberg HTML output reference
 
 ### What each element currently outputs (as of 2026-09-27)
@@ -186,6 +188,7 @@ onto it" — its children are still replayed.
 - Change bars follow each block's saved origin step by step, not by its HTML
 - Tiptap 3's StarterKit adds Link, Underline, TrailingNode and ListKeymap, and all four must stay off
 - In Tiptap 3 an inherited `this.parent()` runs once per `.extend()` layer, so a wrapped extension repeats its own override
+- The Outline acts on the editor while keyboard focus is in the native pane, so it never focuses the editor and scrolls by hand
 
 ## Cross-cutting gotchas that apply here
 

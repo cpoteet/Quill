@@ -1742,6 +1742,7 @@
   <script src="./block-descriptors.js"></script>
   <script src="./block-settings.js"></script>
   <script src="./block-move.js"></script>
+  <script src="./outline.js"></script>
   <script src="./block-grip.js"></script>
   <script src="./change-bars.js"></script>
   <script src="./click-seat.js"></script>
@@ -7374,6 +7375,8 @@
       ta.scrollTop = 0
       ta.focus()
       window._changeBars.redraw()
+      // The pane shows it is unavailable rather than a list whose clicks and drags do nothing.
+      if (_outlineOpen) _outlinePost(true)
     }
 
     function _exitCodeView() {
@@ -7393,6 +7396,7 @@
       // If not edited, getContent() returns the pre-code-view value unchanged.
       _postContent(userEdited ? toWordPressHTML(editor.getHTML()) : window.getContent(), userEdited)
       _postStats()
+      if (_outlineOpen) _outlinePost(true)
       window._changeBars.redraw()
     }
 
@@ -7684,6 +7688,7 @@
       document.getElementById('editor-wrap').scrollTop = 0
       _cancelPost()  // cancel any contentChanged the setContent may have triggered
       _postStats()
+      if (_outlineOpen) { _outlineCurrentSent = null; _outlinePost(true, null, true); _outlineOnSelection() }
       _toolbarIdle = true
       updateToolbar()
     }
@@ -8184,10 +8189,11 @@
     }
 
     // The closeHistory$ meta keeps typing after a move out of the move's undo step.
-    function _selectAfterMove(start, offset, nodeSelected) {
+    // The Outline pane passes focus = false: keyboard focus stays in the native pane.
+    function _selectAfterMove(start, offset, nodeSelected, focus = true) {
       const { doc } = editor.state
       const node = doc.nodeAt(start)
-      const chain = editor.chain().focus()
+      const chain = focus ? editor.chain().focus() : editor.chain()
       if (typeof offset === 'number' && nodeSelected) chain.setNodeSelection(start + offset)
       else if (typeof offset === 'number') chain.setTextSelection(start + offset)
       else if (node && node.isAtom) chain.setNodeSelection(start)
@@ -8208,9 +8214,11 @@
       if (!range || range.doc !== editor.state.doc || !_blockMoveAllowed()) return
       const result = moveTopLevelBlocks(editor.state, range.from, range.to, gap, TRAILING_PARAGRAPH_AFTER)
       if (!result) return
+      _outlineFlush()
       _trackMove(result.tr, range.from, range.to, result.start)
       editor.view.dispatch(result.tr)
       _selectAfterMove(result.start, null)
+      _outlineMoved(range.from, range.to, result.start)
     }
 
     window.moveBlock = direction => {
@@ -8224,10 +8232,174 @@
       const offset = carried ? selection.from - topLevelPos(doc, index) : null
       const result = moveTopLevelBlocks(editor.state, index, index + 1, gap, TRAILING_PARAGRAPH_AFTER)
       if (!result) return false
+      _outlineFlush()
       _trackMove(result.tr, index, index + 1, result.start)
       editor.view.dispatch(result.tr)
       _selectAfterMove(result.start, offset, !!selection.node)
+      _outlineMoved(index, index + 1, result.start)
       return true
+    }
+
+    // ── Outline pane (outline.js) ─────────────────────
+    // docs/superpowers/specs/2026-12-05-document-outline-design.md, revised by
+    // 2026-12-05-outline-single-view-design.md. Nothing is built, posted or listened for while
+    // the pane is closed (_outlineOpen false).
+    let _outlineOpen = false
+    let _outlineRev = 0
+    let _outlineLastJSON = null
+    let _outlineTimer = null
+    // The current row is the caret's block only; scrolling the editor does not move it.
+    let _outlineCurrentSent = null
+
+    function _outlineBuild() {
+      return blocksSnapshot(editor.state.doc, TRAILING_PARAGRAPH_AFTER)
+    }
+
+    function _outlineCancelBuild() {
+      clearTimeout(_outlineTimer)
+      _outlineTimer = null
+    }
+
+    // rev counts the snapshots that differ from the one before, plus every move and every new
+    // post: two same-shaped sections swapped, or two empty drafts, leave the snapshot as it was,
+    // but its rows now mean other text.
+    function _outlinePost(force, moved, newDocument) {
+      if (!_outlineOpen) return
+      _outlineCancelBuild()
+      const snapshot = _outlineBuild()
+      const json = JSON.stringify(snapshot)
+      const changed = json !== _outlineLastJSON
+      if (!changed && !force && !moved) return
+      if (changed || moved || newDocument) _outlineRev++
+      _outlineLastJSON = json
+      const message = { rev: _outlineRev, snapshot }
+      if (moved) message.moved = moved
+      // The visual editor is hidden: the list can neither reveal nor move a block.
+      if (codeViewActive) message.codeView = true
+      window.webkit?.messageHandlers?.outlineChanged?.postMessage(message)
+    }
+
+    // Every move posts at once with `moved`, whether the Outline, the grip or ⌃⌘↑/↓ in the editor
+    // made it: swapping two same-looking blocks leaves the snapshot as it was, so without the rev
+    // a list move computed before the swap would land on the other block, and the selected row
+    // would stay put instead of following its block.
+    function _outlineMoved(from, to, start) {
+      _outlinePost(true, { from, to, newFrom: topLevelIndexAt(editor.state.doc, start) })
+    }
+
+    // Posts an edit still inside the throttle before a move, so the list Swift holds is the one
+    // the move's `moved` indexes describe: an insertion just before the move would otherwise
+    // shift every index, and the selected row's ID would follow the wrong block. moveFromOutline
+    // needs none: it refuses a document that differs from the last post.
+    function _outlineFlush() {
+      if (_outlineTimer) _outlinePost(false)
+    }
+
+    // blockMarker parses every passthrough block's source, so building runs inside the throttle too.
+    function _outlineOnUpdate() {
+      if (_outlineTimer) return
+      _outlineTimer = setTimeout(() => {
+        _outlineTimer = null
+        _outlinePost(false)
+      }, 250)
+    }
+
+    function _outlineSendCurrent(index) {
+      if (index === _outlineCurrentSent) return
+      _outlineCurrentSent = index
+      window.webkit?.messageHandlers?.outlineCurrent?.postMessage(index)
+    }
+
+    function _outlineOnSelection() {
+      const { doc, selection } = editor.state
+      _outlineSendCurrent(topLevelIndexAt(doc, selection.from))
+    }
+
+    // true opens the pane's feed, anything else closes it.
+    window.setOutlineActive = active => {
+      const next = active === true
+      if (_outlineOpen) {
+        editor.off('update', _outlineOnUpdate)
+        editor.off('selectionUpdate', _outlineOnSelection)
+      }
+      _outlineCancelBuild()
+      _outlineCurrentSent = null
+      _outlineOpen = next
+      if (!next) {
+        _outlineLastJSON = null
+        return
+      }
+      editor.on('update', _outlineOnUpdate)
+      editor.on('selectionUpdate', _outlineOnSelection)
+      _outlinePost(true)
+      _outlineOnSelection()
+    }
+
+    // ProseMirror's scrollIntoView does nothing while the DOM selection is outside the editor,
+    // which it is with focus in the native pane, so the outline scrolls the block itself.
+    function _outlineScrollTo(pos) {
+      let dom = editor.view.nodeDOM(pos)
+      if (!dom || dom.nodeType !== 1) {
+        const at = editor.view.domAtPos(pos + 1)
+        dom = at.node.nodeType === 1 ? at.node : at.node.parentElement
+      }
+      dom?.scrollIntoView?.({ block: 'center' })
+    }
+
+    window.revealTopLevel = (index, focusEditor) => {
+      if (codeViewActive) return
+      const doc = editor.state.doc
+      if (!Number.isInteger(index) || index < 0 || index >= movableCount(doc)) return
+      const start = topLevelPos(doc, index)
+      _selectAfterMove(start, null, false, !!focusEditor)
+      _outlineScrollTo(start)
+    }
+
+    // Handing keyboard focus back from the pane: WebKit restores the page's old DOM selection when
+    // the web view becomes first responder, and ProseMirror would read it back over the caret the
+    // outline placed. Swift holds the selection first, then makes the web view first responder,
+    // then calls outlineFocusEditor, which writes the held selection back and focuses the editor.
+    let _outlineHeld = null
+    window.outlineHoldSelection = () => {
+      _outlineHeld = { doc: editor.state.doc, selection: editor.state.selection }
+    }
+    window.outlineFocusEditor = () => {
+      const held = _outlineHeld
+      _outlineHeld = null
+      if (held && held.doc === editor.state.doc && !held.selection.eq(editor.state.selection)) {
+        editor.view.dispatch(editor.state.tr.setSelection(held.selection).setMeta('addToHistory', false))
+      }
+      editor.view.focus()
+    }
+
+    function _outlineRefuse() {
+      _outlinePost(true)
+      return false
+    }
+
+    // Returns the new rev on success, the current rev for a no-op, false when refused.
+    // Anything that leaves doubt the pane's list still matches the post refuses the move.
+    // The range is one block (to = from + 1) or a heading's section (to = its outlineSectionEnd),
+    // and either may land at any gap, as the grip's drag and ⌘-drag may.
+    window.moveFromOutline = (rev, from, to, gap) => {
+      if (!_outlineOpen) return false
+      if (!_blockMoveAllowed() || rev !== _outlineRev) return _outlineRefuse()
+      // Catches an edit inside the throttle window, before any new rev existed.
+      if (JSON.stringify(_outlineBuild()) !== _outlineLastJSON) return _outlineRefuse()
+      const doc = editor.state.doc
+      const count = movableCount(doc)
+      if (![from, to, gap].every(Number.isInteger) || from < 0 || from >= count || gap < 0 || gap > count) return _outlineRefuse()
+      const block = to === from + 1 && from !== generatedTrailingIndex(doc, TRAILING_PARAGRAPH_AFTER)
+      const section = doc.child(from).type.name === 'heading' && to === outlineSectionEnd(doc, from, TRAILING_PARAGRAPH_AFTER)
+      if (!block && !section) return _outlineRefuse()
+      const result = moveTopLevelBlocks(editor.state, from, to, gap, TRAILING_PARAGRAPH_AFTER)
+      if (!result) return _outlineRev
+      _trackMove(result.tr, from, to, result.start)
+      editor.view.dispatch(result.tr)
+      _selectAfterMove(result.start, null, false, false)
+      _outlineScrollTo(result.start)
+      _outlineMoved(from, to, result.start)
+      return _outlineRev
     }
 
     // Report selection changes to Swift so it can show/hide AI context menu items.

@@ -97,7 +97,11 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
     var onTriggerEvaluate: (() -> Void)?
     var onImagesPasted: (([PastedImage]) -> Void)?
     var onGalleryUpdateDropped: (() -> Void)?
+    var onOutlineChanged: ((OutlineSnapshot) -> Void)?
+    var onOutlineCurrent: ((Int) -> Void)?
     var aiEnabled: Bool = false
+    /// The Outline pane is open: its feed is re-opened when the editor (re)loads.
+    var outlineOpen: Bool = false
     var syncAfterNextSetContent: Bool = false
     private var linkPopover: NSPopover?
     private var readyWatchdogItem: DispatchWorkItem?
@@ -174,6 +178,10 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
                     self.pendingBodyDirty = nil
                     self.setBodyDirty(dirty)
                 }
+                // After the content, so the snapshot it posts is the post's, not the empty page's.
+                if self.outlineOpen {
+                    self.webView?.evaluateJavaScript(Self.outlineActiveScript(true), completionHandler: nil)
+                }
                 self.onReady()
             }
         case "insertImage":
@@ -230,6 +238,12 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
                let characters = body["characters"] as? Int {
                 DispatchQueue.main.async { self.onStatsChanged?(words, characters) }
             }
+        case "outlineChanged":
+            guard let snapshot = OutlineSnapshot.decode(message.body) else { return }
+            DispatchQueue.main.async { self.onOutlineChanged?(snapshot) }
+        case "outlineCurrent":
+            guard let index = message.body as? Int else { return }
+            DispatchQueue.main.async { self.onOutlineCurrent?(index) }
         case "footnotesChanged":
             if let json = message.body as? String, unansweredSetContents == 0 {
                 DispatchQueue.main.async {
@@ -600,6 +614,10 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
                 }
             }
         }
+    }
+
+    static func outlineActiveScript(_ open: Bool) -> String {
+        "window.setOutlineActive?.(\(open))"
     }
 
     func applyColorScheme() {

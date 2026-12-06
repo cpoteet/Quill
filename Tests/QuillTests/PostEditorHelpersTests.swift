@@ -499,6 +499,136 @@ import Testing
         #expect(PostStats(words: 239, characters: 1000).readingMinutes == 2)
         #expect(PostStats(words: 1000, characters: 5000).readingMinutes == 5)  // 1000/238 = 4.2 → 5
     }
+
+    // MARK: - Outline keyboard moves (⌃⌘↑/↓)
+
+    /// one (0), H2 B (1), two (2), three (3).
+    private static func outlineBlocks() -> OutlineSnapshot {
+        let p = OutlineMarker(kind: "text", value: "¶", label: "Paragraph")
+        return OutlineSnapshot(rev: 1, movableCount: 4, blocks: [
+            OutlineBlock(index: 0, marker: p, text: "one", level: nil, sectionEnd: nil),
+            OutlineBlock(index: 1, marker: OutlineMarker(kind: "text", value: "h2", label: "Heading 2"), text: "B", level: 2, sectionEnd: 4),
+            OutlineBlock(index: 2, marker: p, text: "two", level: nil, sectionEnd: nil),
+            OutlineBlock(index: 3, marker: p, text: "three", level: nil, sectionEnd: nil),
+        ], moved: nil)
+    }
+
+    @Test func outlineMoveTargetMovesTheSelectedBlock() {
+        let s = Self.outlineBlocks()
+        let rows = OutlineGeometry.rows(s, previous: [])
+        let down = PostEditorView.outlineMoveTarget(selected: rows[2], snapshot: s, outlineFocused: true, up: false)
+        #expect(down.map { [$0.from, $0.to, $0.gap] } == [2, 3, 4])
+        #expect(PostEditorView.outlineMoveTarget(selected: rows[3], snapshot: s, outlineFocused: true, up: false) == nil)
+    }
+
+    @Test func outlineMoveTargetMovesASelectedHeadingAlone() {
+        // ⌃⌘↑/↓ move the block, heading or not, as the editor's own ⌃⌘↑/↓ do.
+        let s = Self.outlineBlocks()
+        let rows = OutlineGeometry.rows(s, previous: [])
+        let up = PostEditorView.outlineMoveTarget(selected: rows[1], snapshot: s, outlineFocused: true, up: true)
+        #expect(up.map { [$0.from, $0.to, $0.gap] } == [1, 2, 0])
+    }
+
+    @Test func outlineMoveTargetIsNilWithoutFocusOrSelection() {
+        let s = Self.outlineBlocks()
+        let rows = OutlineGeometry.rows(s, previous: [])
+        #expect(PostEditorView.outlineMoveTarget(selected: rows[2], snapshot: s, outlineFocused: false, up: true) == nil)
+        #expect(PostEditorView.outlineMoveTarget(selected: nil, snapshot: s, outlineFocused: true, up: true) == nil)
+        #expect(PostEditorView.outlineMoveTarget(selected: rows[2], snapshot: nil, outlineFocused: true, up: true) == nil)
+        #expect(PostEditorView.outlineMoveTarget(selected: rows[0], snapshot: s, outlineFocused: true, up: true) == nil, "nothing above the first block")
+    }
+
+    // MARK: - Outline section moves (⇧⌃⌘↑/↓)
+
+    /// H2 A (0), a (1), H2 B (2), b (3), H2 C (4), c (5).
+    private static func outlineSections() -> OutlineSnapshot {
+        let p = OutlineMarker(kind: "text", value: "¶", label: "Paragraph")
+        let h2 = OutlineMarker(kind: "text", value: "h2", label: "Heading 2")
+        return OutlineSnapshot(rev: 1, movableCount: 6, blocks: [
+            OutlineBlock(index: 0, marker: h2, text: "A", level: 2, sectionEnd: 2),
+            OutlineBlock(index: 1, marker: p, text: "a", level: nil, sectionEnd: nil),
+            OutlineBlock(index: 2, marker: h2, text: "B", level: 2, sectionEnd: 4),
+            OutlineBlock(index: 3, marker: p, text: "b", level: nil, sectionEnd: nil),
+            OutlineBlock(index: 4, marker: h2, text: "C", level: 2, sectionEnd: 6),
+            OutlineBlock(index: 5, marker: p, text: "c", level: nil, sectionEnd: nil),
+        ], moved: nil)
+    }
+
+    @Test func sectionMoveItemsAreEnabledForASelectedHeadingInAFocusedList() {
+        let s = Self.outlineSections()
+        let rows = OutlineGeometry.rows(s, previous: [])
+        #expect(PostEditorView.outlineSectionMoveEnabled(selected: rows[2], snapshot: s, outlineFocused: true, up: true))
+        #expect(PostEditorView.outlineSectionMoveEnabled(selected: rows[2], snapshot: s, outlineFocused: true, up: false))
+    }
+
+    @Test func sectionMoveItemsAreDisabledInADirectionWithNowhereToGo() {
+        // As the right-click menu does: the first section can't go up, the last can't go down.
+        let s = Self.outlineSections()
+        let rows = OutlineGeometry.rows(s, previous: [])
+        #expect(!PostEditorView.outlineSectionMoveEnabled(selected: rows[0], snapshot: s, outlineFocused: true, up: true))
+        #expect(PostEditorView.outlineSectionMoveEnabled(selected: rows[0], snapshot: s, outlineFocused: true, up: false))
+        #expect(PostEditorView.outlineSectionMoveEnabled(selected: rows[4], snapshot: s, outlineFocused: true, up: true))
+        #expect(!PostEditorView.outlineSectionMoveEnabled(selected: rows[4], snapshot: s, outlineFocused: true, up: false))
+    }
+
+    @Test func sectionMoveItemsAreDisabledOtherwise() {
+        let s = Self.outlineSections()
+        let rows = OutlineGeometry.rows(s, previous: [])
+        for up in [true, false] {
+            #expect(!PostEditorView.outlineSectionMoveEnabled(selected: rows[2], snapshot: s, outlineFocused: false, up: up), "editor focused")
+            #expect(!PostEditorView.outlineSectionMoveEnabled(selected: rows[3], snapshot: s, outlineFocused: true, up: up), "a paragraph")
+            #expect(!PostEditorView.outlineSectionMoveEnabled(selected: nil, snapshot: s, outlineFocused: true, up: up), "nothing selected")
+            #expect(!PostEditorView.outlineSectionMoveEnabled(selected: rows[2], snapshot: nil, outlineFocused: true, up: up), "no list yet")
+        }
+    }
+
+    @Test func outlineSectionMoveTargetMovesTheSelectedHeadingsSection() {
+        // H1 Top (0), x (1), H2 B (2), y (3), H2 C (4), z (5): B's section is 2..<4.
+        let p = OutlineMarker(kind: "text", value: "¶", label: "Paragraph")
+        let h = { (level: Int) in OutlineMarker(kind: "text", value: "h\(level)", label: "Heading \(level)") }
+        let s = OutlineSnapshot(rev: 5, movableCount: 6, blocks: [
+            OutlineBlock(index: 0, marker: h(1), text: "Top", level: 1, sectionEnd: 6),
+            OutlineBlock(index: 1, marker: p, text: "x", level: nil, sectionEnd: nil),
+            OutlineBlock(index: 2, marker: h(2), text: "B", level: 2, sectionEnd: 4),
+            OutlineBlock(index: 3, marker: p, text: "y", level: nil, sectionEnd: nil),
+            OutlineBlock(index: 4, marker: h(2), text: "C", level: 2, sectionEnd: 6),
+            OutlineBlock(index: 5, marker: p, text: "z", level: nil, sectionEnd: nil),
+        ], moved: nil)
+        let rows = OutlineGeometry.rows(s, previous: [])
+        let down = PostEditorView.outlineSectionMoveTarget(selected: rows[2], snapshot: s, outlineFocused: true, up: false)
+        #expect(down.map { [$0.rev, $0.from, $0.to, $0.gap] } == [5, 2, 4, 6])
+        let up = PostEditorView.outlineSectionMoveTarget(selected: rows[4], snapshot: s, outlineFocused: true, up: true)
+        #expect(up.map { [$0.from, $0.to, $0.gap] } == [4, 6, 2])
+        // Before a heading of the same or a higher level: B may go above its H1.
+        #expect(PostEditorView.outlineSectionMoveTarget(selected: rows[2], snapshot: s, outlineFocused: true, up: true).map { [$0.from, $0.to, $0.gap] } == [2, 4, 0])
+        #expect(PostEditorView.outlineSectionMoveTarget(selected: rows[0], snapshot: s, outlineFocused: true, up: true) == nil, "nothing above the first section")
+        #expect(PostEditorView.outlineSectionMoveTarget(selected: rows[2], snapshot: s, outlineFocused: false, up: false) == nil)
+        #expect(PostEditorView.outlineSectionMoveTarget(selected: rows[1], snapshot: s, outlineFocused: true, up: false) == nil)
+    }
+
+    // MARK: - ⌃⌘O
+
+    @Test func controlCommandOOpensAClosedPane() {
+        #expect(PostEditorView.outlineToggle(isOpen: false, listFocused: false, hasRows: false, settled: false) == .open)
+    }
+
+    @Test func controlCommandOClosesAFocusedPane() {
+        #expect(PostEditorView.outlineToggle(isOpen: true, listFocused: true, hasRows: true, settled: true) == .close)
+    }
+
+    @Test func controlCommandOFocusesAnOpenListThatIsNotFocused() {
+        #expect(PostEditorView.outlineToggle(isOpen: true, listFocused: false, hasRows: true, settled: true) == .focusList)
+    }
+
+    @Test func controlCommandOClosesAnOpenPaneWithNothingToFocus() {
+        // A post with no headings: leaving a focus request pending would pull focus out of the
+        // editor when the first heading is typed.
+        #expect(PostEditorView.outlineToggle(isOpen: true, listFocused: false, hasRows: false, settled: true) == .close)
+    }
+
+    @Test func controlCommandOWaitsForAPostStillLoading() {
+        #expect(PostEditorView.outlineToggle(isOpen: true, listFocused: false, hasRows: false, settled: false) == .focusList)
+    }
 }
 
 @Suite struct GalleryEditTests {

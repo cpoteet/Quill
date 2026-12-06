@@ -51,6 +51,7 @@ let symbols: [(id: String, name: String, kind: Kind)] = [
     ("publish-draft", "icloud.and.arrow.up", .plain),
     ("publish-update", "arrow.up.circle", .plain),
     ("publish", "paperplane", .plain),
+    ("outline", "list.bullet.indent", .plain),
     ("sidebar-right", "sidebar.right", .plain),
     ("back", "chevron.backward", .plain),
     // Post status badges (statusSymbol in DesignSystem.swift)

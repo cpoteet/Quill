@@ -1561,6 +1561,7 @@ kbd {
 .docs-icon--publish-draft  { --icon: url(images/symbols/publish-draft.svg); }
 .docs-icon--publish-update { --icon: url(images/symbols/publish-update.svg); }
 .docs-icon--publish        { --icon: url(images/symbols/publish.svg); }
+.docs-icon--outline        { --icon: url(images/symbols/outline.svg); }
 .docs-icon--sidebar-right  { --icon: url(images/symbols/sidebar-right.svg); }
 .docs-icon--back           { --icon: url(images/symbols/back.svg); }
 

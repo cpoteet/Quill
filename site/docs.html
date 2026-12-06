@@ -162,6 +162,7 @@
               <tr><td><span class="docs-icon docs-icon--preview" aria-hidden="true"></span>Preview</td><td>Opens the post in your browser. Named <strong>View Post</strong> or <strong>View Page</strong> for anything but a draft. See <a href="#preview" class="content-link">Preview</a></td></tr>
               <tr><td><span class="docs-icon docs-icon--share" aria-hidden="true"></span>Share</td><td>Opens the macOS share menu for a published or private post's link</td></tr>
               <tr><td><span class="docs-icon docs-icon--publish" aria-hidden="true"></span>Save or Publish</td><td>Sends the post to WordPress. Its name says what will happen, based on the <a href="#status" class="content-link">Status</a> setting: Save Draft, Publish, Schedule, Update and so on. Its icon is a cloud <span class="docs-icon docs-icon--publish-draft docs-icon--inline" aria-hidden="true"></span> for a draft, an arrow in a circle <span class="docs-icon docs-icon--publish-update docs-icon--inline" aria-hidden="true"></span> when it updates a published post, and a paper plane <span class="docs-icon docs-icon--publish docs-icon--inline" aria-hidden="true"></span> for everything else. See <a href="#posts-and-pages-on-wordpress" class="content-link">Saving and Publishing</a></td></tr>
+              <tr><td><span class="docs-icon docs-icon--outline" aria-hidden="true"></span>Outline</td><td>Opens or closes the <a href="#outline" class="content-link">Outline</a>, a list of the post's blocks</td></tr>
               <tr><td><span class="docs-icon docs-icon--sidebar-right" aria-hidden="true"></span>Post Settings</td><td>Opens or closes the post settings inspector</td></tr>
               <tr><td><span class="docs-icon docs-icon--sidebar-right" aria-hidden="true"></span>Media Info</td><td>In the media library, opens or closes the file details inspector</td></tr>
               <tr><td><span class="docs-icon docs-icon--back" aria-hidden="true"></span>Back to Media</td><td>In the media library's large preview, goes back to the grid</td></tr>
@@ -320,6 +321,9 @@
         <p class="docs-body">Point at a block and a small marker appears in the margin to its left, showing what kind of block it is. Drag the marker to move the block; an amber line shows where it will land.</p>
         <p class="docs-body">To move a heading together with everything under it, hold ⌘ with the pointer on the heading's marker. The section is tinted, up to the next heading of the same or a higher level. Keep holding ⌘ and drag.</p>
         <p class="docs-body">Without the mouse, <strong>Edit → Move Block Up</strong> (⌃⌘↑) and <strong>Move Block Down</strong> (⌃⌘↓) move the top-level block the cursor is in. Each move is one step for ⌘Z, and footnotes are renumbered to follow the new order.</p>
+        <h4 class="docs-h4" id="outline">The Outline</h4>
+        <p class="docs-body">Click <strong>Outline</strong> in the window toolbar, or choose <strong>View → Show Outline</strong>, to see the whole post in the inspector, one row per top-level block. A row names the kind of block; a heading shows its own text. Click a row to go to it, or double-click it to go there and keep typing. A bar beside a row marks the block your cursor is in.</p>
+        <p class="docs-body">Drag a row to move that block. To move a heading together with everything under it, select its row and hold ⌘: the section is tinted, as it is on the block marker. Keep holding ⌘ and drag. With the Outline selected, <strong>Edit → Move Block Up</strong> and <strong>Move Block Down</strong> move the selected block, and <strong>Move Section Up</strong> and <strong>Move Section Down</strong> move a selected heading's section. The right-click menu has the same moves.</p>
         <h4 class="docs-h4">Leaving a Block</h4>
         <p class="docs-body">Press Esc to move out of a quote, table, code block, image caption or block from the <strong>+</strong> menu, onto a new paragraph after it. In a quote or a block from the <strong>+</strong> menu, Return on an empty last line does the same. This is how you carry on writing after a block at the end of a post.</p>
         <h4 class="docs-h4">Deleting a Block</h4>
@@ -611,8 +615,11 @@
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌘F</kbd></dt><dd class="docs-keys__action">Find and replace</dd></div>
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>Esc</kbd></dt><dd class="docs-keys__action">Move out of the table, quote, code block, image caption or container block the cursor is in</dd></div>
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⇧⌘⌫</kbd></dt><dd class="docs-keys__action">Delete the image, table, quote, code block or container block the cursor is in</dd></div>
-          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⌘↑</kbd></dt><dd class="docs-keys__action">Move the block up</dd></div>
-          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⌘↓</kbd></dt><dd class="docs-keys__action">Move the block down</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⌘↑</kbd></dt><dd class="docs-keys__action">Move the block up, or the selected block when the Outline is selected</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⌘↓</kbd></dt><dd class="docs-keys__action">Move the block down, or the selected block when the Outline is selected</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⇧⌘↑</kbd></dt><dd class="docs-keys__action">Move the selected heading's section up, when the Outline is selected</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⇧⌘↓</kbd></dt><dd class="docs-keys__action">Move the selected heading's section down, when the Outline is selected</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⌘O</kbd></dt><dd class="docs-keys__action">Show the Outline and select it, or hide it when it is selected</dd></div>
         </dl>
         <h3 class="docs-h3">Find and Replace</h3>
         <dl class="docs-keys">

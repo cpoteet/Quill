@@ -118,13 +118,23 @@ function _glyphMarkers() { return {
   tabsBlock: ['tabs', 'Tabs'],
 } }
 
+// A card's glyph says what kind of block Quill is keeping: Custom HTML <>, a shortcode [/],
+// a plugin's block a plug, a synced pattern its arrows, anything else a dashed placeholder.
 function _passthroughMarker(node) {
   const source = node.attrs.unsupportedSource
   const blocks = source ? parseBlocks(source).filter(b => b.blockName || b.innerHTML.trim()) : []
-  const name = blocks.length === 1 ? blocks[0].blockName : null
+  const raw = source ? (blocks.length === 1 ? blocks[0].blockName : null) : node.attrs.blockName
+  // A comment's bare name is a core block's, as WordPress's parser reads it.
+  const name = raw && !raw.includes('/') ? 'core/' + raw : raw
   if (name === 'core/block') return { kind: 'glyph', value: 'synced', label: 'Synced pattern' }
   if (name === 'core/html') return { kind: 'glyph', value: 'html', label: 'Custom HTML' }
-  return { kind: 'glyph', value: 'html', label: 'Unsupported block' }
+  // The name its card shows ("Calendar", "Shortcode", a renamed block's "Type: Name"), so the
+  // grip and the Outline say what the block is, not only that Quill doesn't model it.
+  const blockLabel = node.attrs.blockLabel
+  const label = blockLabel && blockLabel !== 'Block' ? blockLabel : 'Unsupported block'
+  if (name === 'core/shortcode') return { kind: 'glyph', value: 'shortcode', label }
+  if (name && !name.startsWith('core/')) return { kind: 'glyph', value: 'plugin', label }
+  return { kind: 'glyph', value: 'block', label }
 }
 
 function blockMarker(node) {
@@ -135,5 +145,5 @@ function blockMarker(node) {
   if (text) return { kind: 'text', value: text[0], label: text[1] }
   const glyph = _glyphMarkers()[name]
   if (glyph) return { kind: 'glyph', value: glyph[0], label: glyph[1] }
-  return { kind: 'glyph', value: 'html', label: 'Unsupported block' }
+  return { kind: 'glyph', value: 'block', label: 'Unsupported block' }
 }

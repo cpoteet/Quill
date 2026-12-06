@@ -356,6 +356,69 @@ private final class Box<T>: @unchecked Sendable {
         #expect(order == ["setContent", "window.setChangeBaseline", "window.setBodyDirty"])
     }
 
+    // MARK: Outline pane
+
+    private static let outlineBody: [String: Any] = [
+        "rev": 4,
+        "snapshot": [
+            "movableCount": 4,
+            "blocks": [["index": 0, "marker": ["kind": "text", "value": "h2", "label": "Heading 2"], "text": "A", "level": 2, "sectionEnd": 2]],
+        ] as [String: Any],
+        "moved": ["from": 2, "to": 4, "newFrom": 0],
+    ]
+
+    @Test func outlineChangedMessageReachesTheCallback() async {
+        let received = Box<[OutlineSnapshot]>([])
+        coordinator.onOutlineChanged = { received.value.append($0) }
+        deliver("outlineChanged", Self.outlineBody)
+        await drainMainQueue()
+        #expect(received.value.count == 1)
+        #expect(received.value.first?.rev == 4)
+        #expect(received.value.first?.moved == OutlineMove(from: 2, to: 4, newFrom: 0))
+        #expect(received.value.first?.blocks.map(\.text) == ["A"])
+    }
+
+    @Test func malformedOutlineMessageIsIgnored() async {
+        let received = Box<[OutlineSnapshot]>([])
+        coordinator.onOutlineChanged = { received.value.append($0) }
+        deliver("outlineChanged", ["rev": "four"])
+        deliver("outlineChanged", "nonsense")
+        await drainMainQueue()
+        #expect(received.value.isEmpty)
+    }
+
+    @Test func outlineCurrentMessageReachesTheCallback() async {
+        let received = Box<[Int]>([])
+        coordinator.onOutlineCurrent = { received.value.append($0) }
+        deliver("outlineCurrent", 5)
+        deliver("outlineCurrent", -1)
+        deliver("outlineCurrent", "five")
+        await drainMainQueue()
+        #expect(received.value == [5, -1])
+    }
+
+    @Test func editorReadyReopensTheOutlineFeedAfterTheContent() async {
+        coordinator.isReady = false
+        coordinator.outlineOpen = true
+        coordinator.setContent("<p>A</p>", footnotes: "[]")
+        deliver("editorReady", "")
+        await drainMainQueue()
+        #expect(webView.scripts.first?.hasPrefix("setContent(") == true)
+        #expect(webView.scripts.last == "window.setOutlineActive?.(true)")
+    }
+
+    @Test func editorReadySendsNoOutlineCallWhileThePaneIsClosed() async {
+        coordinator.isReady = false
+        deliver("editorReady", "")
+        await drainMainQueue()
+        #expect(!webView.scripts.contains { $0.contains("setOutlineActive") })
+    }
+
+    @Test func outlineScriptOpensOrClosesTheFeed() {
+        #expect(EditorCoordinator.outlineActiveScript(true) == "window.setOutlineActive?.(true)")
+        #expect(EditorCoordinator.outlineActiveScript(false) == "window.setOutlineActive?.(false)")
+    }
+
     @Test func flushHandsTheUnpostedTypingToSwiftAndRecordsIt() async {
         webView.replies["window.flushContent"] = ["html": "<p>typed</p>", "footnotes": #"[{"id":"fn-a"}]"#]
         await coordinator.flushPendingContent()

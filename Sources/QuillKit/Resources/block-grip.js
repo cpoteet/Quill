@@ -15,6 +15,10 @@ function blockGlyphSVG(id) {
     synced: '<path d="M2.6 6a4.5 4.5 0 0 1 8-2.4M11.4 8a4.5 4.5 0 0 1-8 2.4"/><path d="M10.9 1.3v2.6H8.3M3.1 12.7v-2.6h2.6"/>',
     html: '<path d="M5 3.5L1.8 7 5 10.5M9 3.5L12.2 7 9 10.5"/>',
     quote: '<path d="M2 2v10M5.5 4.5h6.5M5.5 7h6.5M5.5 9.5h4"/>',
+    // Blocks Quill keeps as cards: a placeholder, a shortcode's [/], a plugin's plug.
+    block: '<rect x="1.5" y="1.5" width="11" height="11" rx="2" stroke-dasharray="2.2 1.8"/>',
+    shortcode: '<path d="M4.5 1.5H2v11h2.5M9.5 1.5H12v11H9.5M8.3 4L5.7 10"/>',
+    plugin: '<path d="M5 1.5v3M9 1.5v3M3 4.5h8v2.5a4 4 0 0 1-8 0zM7 11v1.8"/>',
   }
   return '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (shapes[id] || shapes.html) + '</svg>'

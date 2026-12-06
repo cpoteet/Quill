@@ -177,6 +177,38 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Detail:** `docs/editor-gotchas.md`, "An image caption must not be an editing host of its own"; `test-editor-keyboard.js` `'a caret WebKit leaves beside the image frame is moved into the caption'`.
 - **Last checked:** macOS 27.2, 2026-11-13.
 
+### Focus handed back to the editor loses the Outline's caret
+
+- **Bug:** when the web view becomes first responder, WebKit restores the page's previous DOM selection, and ProseMirror reads it back over the caret the Outline placed while the pane had focus. Esc from the Outline then put the caret at the start of the post.
+- **Code:** `window.outlineHoldSelection` / `window.outlineFocusEditor` in `editor.html`, called around `makeFirstResponder` by `PostEditorView.focusEditor()` (Esc, and ⌃⌘O closing the pane).
+- **Test:** on a new local draft with a few headings, open the Outline, click a heading row further down, press Esc and type a letter. It must land at the start of that heading.
+- **Detail:** `docs/editor-gotchas.md`, "The Outline acts on the editor while keyboard focus is in the native pane".
+- **Last checked:** macOS 27.0, 2026-12-05.
+
+### A SwiftUI `List` row never receives a custom drop
+
+- **Bug:** inside a `List`, a row with `.draggable` plus `.dropDestination` and `onDragSessionUpdated` / `onDropSessionUpdated` starts its drag but never gets the drop or the session updates, so a section drag cannot dim its rows or draw its own line.
+- **Code:** `OutlinePanel.swift` uses the `List`'s own single-row `.onMove`. A section moves by ⌘ held at the drop (`NSEvent.modifierFlags` in `moveRow`, `OutlineGeometry.dragMove`): the heading row is dragged alone and the editor moves its whole section; the next snapshot redraws the list. Holding ⌘ before or during the drag keeps the selection and reaches `.onMove` (checked by hand, 2026-12-05).
+- **Test:** swap `.onMove` for `.draggable` + `.dropDestination` on the rows and drag one with real clicks. If the drop lands, a drag that carries the section's rows visibly (the original spec's "Dragging in the Headings view") becomes possible.
+- **Detail:** `Sources/QuillKit/Views/Editor/CLAUDE.md`, "The Outline's ⌘ section drag is the List's own single-row `.onMove`".
+- **Last checked:** macOS 27.0, 2026-12-05.
+
+### A `List` row's drag image keeps a symbol's selected tint and redraws text in the light appearance
+
+- **Bug:** the image the `List` drags is a snapshot of the row in which `Text` with a dynamic colour is redrawn in the unselected style and the light (aqua) appearance, while an `Image` (an SF Symbol, or a template `NSImage`) keeps the white it had on the selected row, and fixed colours stay as they are. In light the symbol vanished on the image's light background; in dark the text and symbols came out near-black on the dark list.
+- **Code:** `OutlinePanel.blockLabel` draws glyph markers (the editor grip's SVGs as template images) as `Text(Image(nsImage:))`. The redraw is of an unselected row whose SwiftUI colour scheme is still dark, so in dark every row takes white from that scheme (`OutlinePanel.fixedInkOpacity`): 85% / 55% (100% / 75% under Increase Contrast), and on the selection 100% / 75% (100% under Increase Contrast). Light keeps `.primary` / `.secondary`. Limiting the fixed ink to the selected row was tried and failed: the drag image is drawn as unselected.
+- **Test:** on a new local draft with a table, select its Outline row and start a drag (mouse down, move, no drop); capture mid-drag in light and in dark. With `Image` markers, or `.primary` / `.secondary` in dark, the marker or text is unreadable; if both stay legible without them, the workaround can go. Not fixable from SwiftUI: the drag image is translucent, so in light it reads fainter than the row.
+- **Detail:** `Sources/QuillKit/Views/Editor/CLAUDE.md`, "The Outline's rows are drawn so the List's drag image stays legible, and the pane paints the window background".
+- **Last checked:** macOS 27.0, 2026-12-05.
+
+### An inspector holding a `List` shows the sidebar's material, which in dark is not Post Settings' grey
+
+- **Bug:** with a `List` (scroll background hidden) the inspector column shows the sidebar's material: rgb(235,238,238) in light and a wallpaper-tinted rgb(41,36,40) in dark, the same as the left sidebar. Post Settings, a `ScrollView` with no background of its own, shows rgb(235,238,238) in light too, but an opaque rgb(30,30,30) (#1E1E1E) in dark. `windowBackgroundColor` is that #1E1E1E in dark but white in light, so it can't be applied in both.
+- **Code:** `OutlinePanel`'s root has `.background(colorScheme == .dark ? Color(nsColor: .windowBackgroundColor) : Color.clear)`.
+- **Test:** pixel-scan the Outline and Post Settings with Quill frontmost (`docs/gotchas.md`, "Judge a surface colour from a native-resolution pixel scan"), in light and in dark. If they match in dark without the background, it can go; if light stops matching, the inspector's own surface changed.
+- **Detail:** as above.
+- **Last checked:** macOS 27.0, 2026-12-05.
+
 ## Retired
 
 - **Custom sidebar-width save** (`sidebarWidth` defaults key, written from `onGeometryChange` in `ContentView`) — removed 2026-10-25 on macOS 27.0, once `id: "main"` gave SwiftUI's own split-view key a stable name. Without it a dragged sidebar came back at its width after a quit, a rebuild and a reboot.

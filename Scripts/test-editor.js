@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const { JSDOM } = require('jsdom')
 const fs = require('fs')
 const path = require('path')
-const { extractAlignment, toWordPressHTML, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML } = require('../Sources/QuillKit/Resources/editor-transforms.js')
+const { extractAlignment, toWordPressHTML, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, coreBlockTitles, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML } = require('../Sources/QuillKit/Resources/editor-transforms.js')
 
 const { document } = new JSDOM('<!DOCTYPE html>').window
 
@@ -54,7 +54,11 @@ describe('passthroughLabelFromClass', () => {
   })
 
   test('splits multi-word block names on hyphens', () => {
-    assert.equal(passthroughLabelFromClass('wp-block-media-text'), 'Media Text')
+    assert.equal(passthroughLabelFromClass('wp-block-latest-posts'), 'Latest Posts')
+  })
+
+  test('a core block\'s class reads as WordPress names the block', () => {
+    assert.equal(passthroughLabelFromClass('wp-block-media-text'), 'Media & Text')
   })
 })
 
@@ -69,6 +73,35 @@ describe('passthroughLabelFromBlockName', () => {
 
   test('namespaced plugin block name with multiple words', () => {
     assert.equal(passthroughLabelFromBlockName('my-plugin/foo-bar'), 'Foo Bar')
+  })
+
+  test('a core block reads as WordPress names it, with or without the namespace', () => {
+    assert.equal(passthroughLabelFromBlockName('core/nextpage'), 'Page Break')
+    assert.equal(passthroughLabelFromBlockName('nextpage'), 'Page Break')
+    assert.equal(passthroughLabelFromBlockName('core/query'), 'Query Loop')
+    assert.equal(passthroughLabelFromBlockName('core/more'), 'More')
+  })
+
+  test('a plugin block is never given a core block\'s name', () => {
+    assert.equal(passthroughLabelFromBlockName('acme/query'), 'Query')
+    assert.equal(passthroughLabelFromBlockName('core/constructor'), 'Constructor', 'an Object.prototype name is not a title')
+  })
+
+  test('coreBlockTitles is every core block.json title that is not its slug title-cased', () => {
+    // From the installed @wordpress/block-library: an update that renames or adds a block fails here.
+    const fs = require('fs')
+    const dir = path.join(__dirname, 'node_modules/@wordpress/block-library/build-module')
+    const titleCase = slug => slug.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
+    const expected = {}
+    for (const entry of fs.readdirSync(dir)) {
+      const file = path.join(dir, entry, 'block.json')
+      if (!fs.existsSync(file)) continue
+      const { name, title } = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (!name || !name.startsWith('core/')) continue
+      if (title !== titleCase(name.slice(5))) expected[name.slice(5)] = title
+    }
+    assert.ok(Object.keys(expected).length > 30)
+    assert.deepEqual(coreBlockTitles(), expected)
   })
 })
 

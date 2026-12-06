@@ -345,7 +345,35 @@ describe('blockMarker', () => {
     }
     assert.deepEqual(markerOf('synced pattern card'), { kind: 'glyph', value: 'synced', label: 'Synced pattern' })
     assert.deepEqual(markerOf('Custom HTML card'), { kind: 'glyph', value: 'html', label: 'Custom HTML' })
-    assert.deepEqual(markerOf('unsupported block'), { kind: 'glyph', value: 'html', label: 'Unsupported block' })
+    assert.deepEqual(markerOf('unsupported block'), { kind: 'glyph', value: 'plugin', label: 'Widget' })
+  })
+
+  test('an unsupported block is named as its card names it, "Unsupported block" only without a name', () => {
+    load([P('A'), '<!-- wp:latest-posts {"metadata":{"name":"Recent"}} /-->', '<!-- wp:nextpage -->\n<!--nextpage-->\n<!-- /wp:nextpage -->'].join('\n\n'))
+    assert.equal(doc().child(1).attrs.blockLabel, 'Latest Posts: Recent')
+    assert.deepEqual({ ...win.blockMarker(doc().child(1)) }, { kind: 'glyph', value: 'block', label: 'Latest Posts: Recent' })
+    assert.deepEqual({ ...win.blockMarker(doc().child(2)) }, { kind: 'glyph', value: 'block', label: 'Page Break' })
+    const type = editor.schema.nodes.gutenbergPassthrough
+    for (const blockLabel of ['', 'Block']) {
+      assert.equal(win.blockMarker(type.create({ blockLabel, unsupportedSource: '<div class="x">x</div>' })).label, 'Unsupported block', JSON.stringify(blockLabel))
+    }
+  })
+
+  test('a card\'s glyph says what Quill is keeping: <> only for Custom HTML', () => {
+    load([P('A'),
+      '<!-- wp:html --><div class="promo">Hi</div><!-- /wp:html -->',
+      '<!-- wp:shortcode -->[gallery ids="1,2"]<!-- /wp:shortcode -->',
+      '<!-- wp:acme/widget --><div class="acme-widget">W</div><!-- /wp:acme/widget -->',
+      '<!-- wp:calendar /-->',
+      '<!-- wp:block {"ref":12} /-->',
+    ].join('\n\n'))
+    const glyphs = [1, 2, 3, 4, 5].map(i => win.blockMarker(doc().child(i)).value)
+    assert.deepEqual(glyphs, ['html', 'shortcode', 'plugin', 'block', 'synced'])
+    // A nested card has no source; its comment's bare name is a core block's.
+    const type = editor.schema.nodes.gutenbergPassthrough
+    assert.equal(win.blockMarker(type.create({ blockLabel: 'Shortcode', blockName: 'shortcode' })).value, 'shortcode')
+    assert.equal(win.blockMarker(type.create({ blockLabel: 'Media & Text', blockName: 'media-text' })).value, 'block')
+    assert.equal(win.blockMarker(type.create({ blockLabel: 'Widget', blockName: 'acme/widget' })).value, 'plugin')
   })
 })
 

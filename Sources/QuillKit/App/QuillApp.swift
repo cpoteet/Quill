@@ -79,6 +79,17 @@ public struct QuillApp: App {
                 }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .control])
                 .disabled(!appState.editorIsMounted)
+                // A heading's whole section, from the Outline list (⌘ on the grip in the editor).
+                Button("Move Section Up") {
+                    appState.triggerMoveSectionUp = true
+                }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .control, .shift])
+                .disabled(!appState.editorIsMounted || !appState.outlineSectionMoveUpEnabled)
+                Button("Move Section Down") {
+                    appState.triggerMoveSectionDown = true
+                }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .control, .shift])
+                .disabled(!appState.editorIsMounted || !appState.outlineSectionMoveDownEnabled)
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Save") {
@@ -110,6 +121,12 @@ public struct QuillApp: App {
                     appState.triggerRefresh = true
                 }
                 .keyboardShortcut("r", modifiers: .command)
+                // Opens the pane with the list focused; pressed again in the list, it closes it.
+                Button(appState.outlineToggleCloses ? "Hide Outline" : "Show Outline") {
+                    appState.triggerToggleOutline = true
+                }
+                .keyboardShortcut("o", modifiers: [.command, .control])
+                .disabled(!appState.editorIsMounted)
             }
             CommandGroup(replacing: .help) {
                 Button("User Guide") {

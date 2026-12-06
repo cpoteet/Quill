@@ -46,6 +46,9 @@ public struct EditorView: NSViewRepresentable {
     var onTriggerEvaluate: (() -> Void)?
     var onImagesPasted: (([PastedImage]) -> Void)?
     var onGalleryUpdateDropped: (() -> Void)?
+    var onOutlineChanged: ((OutlineSnapshot) -> Void)?
+    var onOutlineCurrent: ((Int) -> Void)?
+    var outlineOpen: Bool
     var aiEnabled: Bool
     var hasTextSelection: Bool
 
@@ -78,6 +81,9 @@ public struct EditorView: NSViewRepresentable {
         onTriggerEvaluate: (() -> Void)? = nil,
         onImagesPasted: (([PastedImage]) -> Void)? = nil,
         onGalleryUpdateDropped: (() -> Void)? = nil,
+        onOutlineChanged: ((OutlineSnapshot) -> Void)? = nil,
+        onOutlineCurrent: ((Int) -> Void)? = nil,
+        outlineOpen: Bool = false,
         aiEnabled: Bool = false,
         hasTextSelection: Bool = false
     ) {
@@ -109,6 +115,9 @@ public struct EditorView: NSViewRepresentable {
         self.onTriggerEvaluate = onTriggerEvaluate
         self.onImagesPasted = onImagesPasted
         self.onGalleryUpdateDropped = onGalleryUpdateDropped
+        self.onOutlineChanged = onOutlineChanged
+        self.onOutlineCurrent = onOutlineCurrent
+        self.outlineOpen = outlineOpen
         self.aiEnabled = aiEnabled
         self.hasTextSelection = hasTextSelection
     }
@@ -131,6 +140,8 @@ public struct EditorView: NSViewRepresentable {
         config.userContentController.add(context.coordinator, name: "openSyncedPattern")
         config.userContentController.add(context.coordinator, name: "selectionChanged")
         config.userContentController.add(context.coordinator, name: "statsChanged")
+        config.userContentController.add(context.coordinator, name: "outlineChanged")
+        config.userContentController.add(context.coordinator, name: "outlineCurrent")
         config.userContentController.add(context.coordinator, name: "blocksAtRisk")
         config.userContentController.add(context.coordinator, name: "footnotesChanged")
         config.userContentController.add(context.coordinator, name: "checkSpelling")
@@ -165,6 +176,9 @@ public struct EditorView: NSViewRepresentable {
         context.coordinator.onTriggerEvaluate = onTriggerEvaluate
         context.coordinator.onImagesPasted = onImagesPasted
         context.coordinator.onGalleryUpdateDropped = onGalleryUpdateDropped
+        context.coordinator.onOutlineChanged = onOutlineChanged
+        context.coordinator.onOutlineCurrent = onOutlineCurrent
+        context.coordinator.outlineOpen = outlineOpen
         loadEditorHTML(in: webView)
         return webView
     }
@@ -195,6 +209,11 @@ public struct EditorView: NSViewRepresentable {
         context.coordinator.onTriggerEvaluate = onTriggerEvaluate
         context.coordinator.onImagesPasted = onImagesPasted
         context.coordinator.onGalleryUpdateDropped = onGalleryUpdateDropped
+        context.coordinator.onOutlineChanged = onOutlineChanged
+        context.coordinator.onOutlineCurrent = onOutlineCurrent
+        // Only kept in sync here: PostEditorView sends setOutlineActive itself, because it must
+        // re-send it when a post finishes loading even though the pane was already open.
+        context.coordinator.outlineOpen = outlineOpen
         if context.coordinator.aiEnabled != aiEnabled {
             context.coordinator.aiEnabled = aiEnabled
             nsView.evaluateJavaScript("window.setAIEnabled?.(\(aiEnabled))", completionHandler: nil)

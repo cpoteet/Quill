@@ -206,14 +206,68 @@ function titleCaseHyphenated(str) {
     .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
+// WordPress's own name for each core block whose name is not just its slug title-cased: the
+// `title` in its block.json (@wordpress/block-library). test-editor.js checks this against the
+// installed package, so an update that renames a block fails there.
+function coreBlockTitles() { return {
+  block: 'Pattern',
+  categories: 'Terms List',
+  'comment-author-avatar': 'Comment Author Avatar (deprecated)',
+  'comments-pagination-next': 'Comments Next Page',
+  'comments-pagination-numbers': 'Comments Page Numbers',
+  'comments-pagination-previous': 'Comments Previous Page',
+  'form-input': 'Input Field',
+  freeform: 'Classic',
+  html: 'Custom HTML',
+  loginout: 'Login/out',
+  'media-text': 'Media & Text',
+  missing: 'Unsupported',
+  'navigation-link': 'Custom Link',
+  'navigation-submenu': 'Submenu',
+  nextpage: 'Page Break',
+  pattern: 'Pattern Placeholder',
+  'playlist-track': 'Playlist track',
+  'post-author': 'Author (deprecated)',
+  'post-author-biography': 'Author Biography',
+  'post-author-name': 'Author Name',
+  'post-comment': 'Comment (deprecated)',
+  'post-comments-count': 'Comments Count',
+  'post-comments-form': 'Comments Form',
+  'post-comments-link': 'Comments Link',
+  'post-content': 'Content',
+  'post-date': 'Date',
+  'post-excerpt': 'Excerpt',
+  'post-featured-image': 'Featured Image',
+  'post-time-to-read': 'Time to Read',
+  'post-title': 'Title',
+  query: 'Query Loop',
+  'query-no-results': 'No Results',
+  'query-pagination': 'Pagination',
+  'query-pagination-next': 'Next Page',
+  'query-pagination-numbers': 'Page Numbers',
+  'query-pagination-previous': 'Previous Page',
+  rss: 'RSS',
+  'social-link': 'Social Icon',
+  'social-links': 'Social Icons',
+  'table-of-contents': 'Table of Contents',
+  'text-columns': 'Text Columns (deprecated)',
+  verse: 'Poetry',
+} }
+
+// A core block's card reads as WordPress names it ("Page Break", not "Nextpage").
+function _coreBlockTitle(slug) {
+  const titles = coreBlockTitles()
+  return Object.prototype.hasOwnProperty.call(titles, slug) ? titles[slug] : titleCaseHyphenated(slug)
+}
+
 function passthroughLabelFromClass(cls) {
-  return titleCaseHyphenated(cls.replace(/^wp-block-/, ''))
+  return _coreBlockTitle(cls.replace(/^wp-block-/, ''))
 }
 
 function passthroughLabelFromBlockName(name) {
   if (name === 'core/html') return 'Custom HTML'
   const base = name.includes('/') ? name.split('/').pop() : name
-  return titleCaseHyphenated(base)
+  return !name.includes('/') || name.startsWith('core/') ? _coreBlockTitle(base) : titleCaseHyphenated(base)
 }
 
 // A block's custom name (List View's Rename) follows its type.
@@ -2059,5 +2113,5 @@ function embedClassFor(url) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { groupFullySupported, groupTags, groupLabel, cardLabel, extractAlignment, toWordPressHTML, serializeAttributes, mergeClassNames, mergeCarried, blockSourceSlices, blockNeedsWrapping, wrapUnsupportedBlocks, closeLeakingTags, leakingTagClosers, customHTMLBlock, customHTMLSource, unrepresentedBlockNames, countBlockNames, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML, embedURLFromFrame, pastedBlocksAsListItems }
+  module.exports = { groupFullySupported, groupTags, groupLabel, cardLabel, extractAlignment, toWordPressHTML, serializeAttributes, mergeClassNames, mergeCarried, blockSourceSlices, blockNeedsWrapping, wrapUnsupportedBlocks, closeLeakingTags, leakingTagClosers, customHTMLBlock, customHTMLSource, unrepresentedBlockNames, countBlockNames, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, coreBlockTitles, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML, embedURLFromFrame, pastedBlocksAsListItems }
 }

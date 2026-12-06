@@ -134,6 +134,17 @@ public final class AppState: ObservableObject {
     @Published public var triggerFindBar: Bool = false
     @Published public var triggerMoveBlockUp: Bool = false
     @Published public var triggerMoveBlockDown: Bool = false
+    /// The Outline list holds keyboard focus: ⌃⌘↑/↓ move its selected row.
+    @Published public var outlineHasFocus: Bool = false
+    /// The focused Outline list has a heading selected whose section can move that way:
+    /// Edit → Move Section Up / Down (⇧⌃⌘↑/↓) apply.
+    @Published public var outlineSectionMoveUpEnabled: Bool = false
+    @Published public var outlineSectionMoveDownEnabled: Bool = false
+    @Published public var triggerMoveSectionUp: Bool = false
+    @Published public var triggerMoveSectionDown: Bool = false
+    /// ⌃⌘O would close the pane (it has focus, or nothing to focus): the View menu says Hide.
+    @Published public var outlineToggleCloses: Bool = false
+    @Published public var triggerToggleOutline: Bool = false
     @Published public var triggerPasteMarkdown: Bool = false
     @Published public var triggerSave: Bool = false
     @Published public var triggerPublish: Bool = false

@@ -4,6 +4,7 @@ import WebKit
 enum InspectorPane {
     case settings
     case evaluation
+    case outline
 }
 
 public struct PostEditorView: View {
@@ -17,6 +18,9 @@ public struct PostEditorView: View {
     @State private var settings = PostSettings()
     @State private var stats = PostStats()
     @State private var inspectorPane: InspectorPane?
+    /// The pane the inspector last showed. A closed inspector keeps it, so the pane slides away
+    /// as itself rather than turning into Post Settings, and the next open starts from it.
+    @State private var lastInspectorPane: InspectorPane = .settings
     @State private var isSaving: Bool = false
     @State private var bannerError: EditorBanner?
     @State private var showConflictAlert: Bool = false
@@ -55,6 +59,19 @@ public struct PostEditorView: View {
     @State private var blockRiskAlarm: BlockRiskAlarm? = nil
     @State private var editorHandle = EditorHandle()
     @State private var quitToken = UUID()
+
+    // Outline pane. Per-post: reset in loadItem(). Snapshots that arrive while a post is still
+    // loading are ignored; finishing the load bumps outlineLoadToken, which asks for a fresh one.
+    @State private var outlineSnapshot: OutlineSnapshot? = nil
+    @State private var outlineRows: [OutlineRow] = []
+    @State private var outlineSelection: OutlineRow.ID? = nil
+    @State private var outlineCurrent: Int = -1
+    @State private var outlineLoadToken = 0
+    // Set from a move's request until the snapshot it produced has arrived, so a second move is
+    // never computed from rows the first one has already changed.
+    @State private var outlineMovePending = false
+    @State private var outlineAwaitedRev: Int? = nil
+    @State private var outlineFocusRequested = false
 
     private static let iso8601Formatter: ISO8601DateFormatter = ISO8601DateFormatter()
     nonisolated private static let calloutCapHeight = NSFont.preferredFont(forTextStyle: .callout).capHeight
@@ -205,6 +222,12 @@ public struct PostEditorView: View {
                     onGalleryUpdateDropped: {
                         bannerError = EditorBanner(message: "The post changed while the gallery was open, so the gallery wasn't updated.", source: .gallery)
                     },
+                    onOutlineChanged: { receiveOutline($0) },
+                    onOutlineCurrent: { index in
+                        guard outlineLoaded else { return }
+                        outlineCurrent = index
+                    },
+                    outlineOpen: inspectorPane == .outline,
                     aiEnabled: appState.aiEnabled,
                     hasTextSelection: hasTextSelection
                 )
@@ -325,10 +348,22 @@ public struct PostEditorView: View {
             closing.disablesAnimations = true
             withTransaction(closing) { inspectorPane = nil }
         }
-        .onChange(of: inspectorPane) { _, pane in
+        .onChange(of: inspectorPane) { old, pane in
+            if let pane { lastInspectorPane = pane }
+            // A pane kept mounted while closed sees no onAppear when it reopens.
+            if pane == .evaluation, old != .evaluation { Task { await refreshEvaluationStatuses() } }
             let open = pane == .evaluation
             editorWebView?.evaluateJavaScript("window.setEvaluationPanelOpen?.(\(open))", completionHandler: nil)
+            // A fresh list on every open; on close the rows stay while the pane slides away.
+            if pane == .outline, old != .outline { resetOutline() }
+            if pane == .outline || old == .outline { requestOutline() }
+            if pane != .outline {
+                appState.outlineHasFocus = false
+                outlineFocusRequested = false
+            }
         }
+        .onChange(of: outlineToggleAction, initial: true) { appState.outlineToggleCloses = outlineToggleAction == .close }
+        .onChange(of: outlineLoadToken) { requestOutline() }
         .background(SplitItemCollapseFix(behavior: .inspector).frame(width: 0, height: 0))
         .background(SplitItemSizePin().frame(width: 0, height: 0))
         .inspector(isPresented: Binding(
@@ -391,10 +426,19 @@ public struct PostEditorView: View {
             }
             ToolbarSpacer(.fixed)
             ToolbarItem {
+                // No withAnimation on any inspector toggle: the slide plays the same without it, and
+                // inside it the hidden inspector's last pane fades out over the one opening.
                 Button {
-                    withAnimation {
-                        inspectorPane = inspectorPane == nil ? .settings : nil
-                    }
+                    inspectorPane = inspectorPane == .outline ? nil : .outline
+                } label: {
+                    Image(systemName: "list.bullet.indent")
+                }
+                .help("Outline")
+                .accessibilityLabel("Outline")
+            }
+            ToolbarItem {
+                Button {
+                    inspectorPane = inspectorPane == nil ? .settings : nil
                 } label: {
                     Image(systemName: "sidebar.right")
                 }
@@ -408,6 +452,11 @@ public struct PostEditorView: View {
             appState.persistOpenPost = (quitToken, { await persistOpenPost() })
         }
         .onDisappear {
+            // With no post open the View menu's disabled item reads Show Outline, not Hide.
+            appState.outlineToggleCloses = false
+            appState.outlineHasFocus = false
+            appState.outlineSectionMoveUpEnabled = false
+            appState.outlineSectionMoveDownEnabled = false
             autosaveTask?.cancel()
             evaluationTask?.cancel()
             aiTask?.cancel()
@@ -419,16 +468,10 @@ public struct PostEditorView: View {
             appState.triggerFindBar = false
             editorWebView?.evaluateJavaScript("openFindBar()", completionHandler: nil)
         }
-        .onChange(of: appState.triggerMoveBlockUp) { _, newValue in
-            guard newValue else { return }
-            appState.triggerMoveBlockUp = false
-            editorWebView?.evaluateJavaScript("moveBlock('up')", completionHandler: nil)
-        }
-        .onChange(of: appState.triggerMoveBlockDown) { _, newValue in
-            guard newValue else { return }
-            appState.triggerMoveBlockDown = false
-            editorWebView?.evaluateJavaScript("moveBlock('down')", completionHandler: nil)
-        }
+        .modifier(OutlineCommandHandlers(sectionMoveUpEnabled: outlineSectionMoveEnabled(up: true),
+                                         sectionMoveDownEnabled: outlineSectionMoveEnabled(up: false),
+                                         moveBlock: moveBlockOrOutlineRow, moveSection: moveOutlineSection,
+                                         toggle: toggleOutline))
         .onChange(of: appState.triggerPasteMarkdown) { _, newValue in
             guard newValue else { return }
             appState.triggerPasteMarkdown = false
@@ -464,9 +507,26 @@ public struct PostEditorView: View {
         .onChange(of: publishButtonTitle, initial: true) { appState.editorPublishTitle = publishButtonTitle }
     }
 
+    /// What the inspector draws: the open pane, or while closed the last one it showed.
+    private var shownInspectorPane: InspectorPane { inspectorPane ?? lastInspectorPane }
+
     @ViewBuilder
     private var inspectorContent: some View {
-        if inspectorPane == .evaluation {
+        if shownInspectorPane == .outline {
+            OutlinePanel(
+                snapshot: outlineSnapshot,
+                rows: outlineRows,
+                current: outlineCurrent,
+                isLoading: !outlineLoaded,
+                selection: $outlineSelection,
+                onReveal: revealOutlineRow,
+                isOpen: inspectorPane == .outline,
+                onEscape: focusEditor,
+                onMove: { rev, from, to, gap in Task { await moveFromOutline(rev: rev, from: from, to: to, gap: gap) } },
+                focusRequested: $outlineFocusRequested,
+                onFocusChange: { appState.outlineHasFocus = $0 }
+            )
+        } else if shownInspectorPane == .evaluation {
             EvaluationPanel(
                 state: evaluationPanelState,
                 onReEvaluate: { if !isEvaluating { evaluationTask = Task { await executeEvaluation() } } },
@@ -480,7 +540,12 @@ public struct PostEditorView: View {
                 onShowPage: { Task { await refreshEvaluationStatuses() } }
             )
             .onAppear { Task { await refreshEvaluationStatuses() } }
-            .onChange(of: htmlContent) { Task { await refreshEvaluationStatuses() } }
+            // The closed inspector keeps this pane mounted (lastInspectorPane): rescan only while
+            // it is shown; reopening it rescans (the inspectorPane onChange).
+            .onChange(of: htmlContent) {
+                guard inspectorPane == .evaluation else { return }
+                Task { await refreshEvaluationStatuses() }
+            }
         } else {
             PostSettingsPanel(
                 settings: $settings,
@@ -779,6 +844,10 @@ public struct PostEditorView: View {
         let requestedItem = item
         // Reset here, never in onChange(of: item.id) — that handler runs after this task starts.
         contentLoaded = false
+        resetOutline()
+        // A ⌃⌘O made on the last post (an empty one, with no list to focus) must not pull
+        // focus into this post's list once it loads.
+        outlineFocusRequested = false
         aiTask?.cancel()
         aiTask = nil
         resultPanel.dismiss()
@@ -867,6 +936,7 @@ public struct PostEditorView: View {
                 }
             }
             withAnimation(.easeOut(duration: 0.15)) { contentLoaded = true }
+            outlineLoadToken += 1
 
         case .local(let draft):
             // Read directly from SQLite to pick up any navigate-flush that updated the draft
@@ -890,6 +960,174 @@ public struct PostEditorView: View {
             cleanFootnotes = footnotesMeta
             cleanSettings = settings
             withAnimation(.easeOut(duration: 0.15)) { contentLoaded = true }
+            outlineLoadToken += 1
+        }
+    }
+
+    // MARK: - Outline
+
+    /// The pane lists nothing and accepts nothing until the post and the editor are both ready:
+    /// a remote post shows a cached copy first, and a move made on it would be lost.
+    private var outlineLoaded: Bool { editorReady && contentLoaded }
+
+    /// Code view is open: the pane says the outline is unavailable and acts on nothing.
+    private var outlineInCodeView: Bool { outlineSnapshot?.codeView ?? false }
+
+    private func resetOutline() {
+        outlineSnapshot = nil
+        outlineRows = []
+        outlineSelection = nil
+        outlineCurrent = -1
+        outlineAwaitedRev = nil
+        // The List goes with the rows, so it no longer holds focus.
+        appState.outlineHasFocus = false
+    }
+
+    /// Opens or closes the editor's side of the outline. Opening always posts a fresh snapshot,
+    /// even when the post looks the same as the last one.
+    private func requestOutline() {
+        let open = inspectorPane == .outline
+        editorWebView?.evaluateJavaScript(EditorCoordinator.outlineActiveScript(open), completionHandler: nil)
+    }
+
+    private func receiveOutline(_ snapshot: OutlineSnapshot) {
+        guard outlineLoaded, inspectorPane == .outline else { return }
+        if let last = outlineSnapshot, snapshot.rev < last.rev { return }
+        outlineRows = OutlineGeometry.rows(snapshot, previous: outlineRows)
+        outlineSnapshot = snapshot
+        if let awaited = outlineAwaitedRev, snapshot.rev >= awaited { outlineAwaitedRev = nil }
+        if let selected = outlineSelection, !outlineRows.contains(where: { $0.id == selected }) {
+            outlineSelection = nil
+        }
+    }
+
+    /// What ⌃⌘↑/↓ moves while the Outline list has focus: the selected row's block, heading or
+    /// not, one place. Nil sends the keys to the editor's own block move instead (not focused)
+    /// or beeps (nothing that can move).
+    static func outlineMoveTarget(selected: OutlineRow?, snapshot: OutlineSnapshot?, outlineFocused: Bool, up: Bool) -> (rev: Int, from: Int, to: Int, gap: Int)? {
+        guard outlineFocused, let selected, let snapshot else { return nil }
+        return OutlineGeometry.moveTarget(selected, snapshot, up: up)
+    }
+
+    /// Edit → Move Section Up/Down: enabled while the Outline list has focus, its selected row
+    /// is a heading, and its section can move that way (as the right-click menu disables them).
+    static func outlineSectionMoveEnabled(selected: OutlineRow?, snapshot: OutlineSnapshot?, outlineFocused: Bool, up: Bool) -> Bool {
+        outlineSectionMoveTarget(selected: selected, snapshot: snapshot, outlineFocused: outlineFocused, up: up) != nil
+    }
+
+    /// What ⇧⌃⌘↑/↓ moves: the selected heading's section, to the nearest section boundary.
+    static func outlineSectionMoveTarget(selected: OutlineRow?, snapshot: OutlineSnapshot?, outlineFocused: Bool, up: Bool) -> (rev: Int, from: Int, to: Int, gap: Int)? {
+        guard outlineFocused, let selected, let snapshot else { return nil }
+        return OutlineGeometry.sectionMoveTarget(selected, snapshot, up: up)
+    }
+
+    private var selectedOutlineRow: OutlineRow? {
+        outlineSelection.flatMap { id in outlineRows.first { $0.id == id } }
+    }
+
+    private func outlineSectionMoveEnabled(up: Bool) -> Bool {
+        Self.outlineSectionMoveEnabled(selected: selectedOutlineRow, snapshot: outlineSnapshot,
+                                       outlineFocused: appState.outlineHasFocus && inspectorPane == .outline, up: up)
+    }
+
+    private func moveOutlineSection(up: Bool) {
+        guard let target = Self.outlineSectionMoveTarget(selected: selectedOutlineRow, snapshot: outlineSnapshot,
+                                                         outlineFocused: appState.outlineHasFocus && inspectorPane == .outline, up: up) else {
+            NSSound.beep()
+            return
+        }
+        Task { await moveFromOutline(rev: target.rev, from: target.from, to: target.to, gap: target.gap) }
+    }
+
+    private func moveBlockOrOutlineRow(up: Bool) {
+        guard appState.outlineHasFocus, inspectorPane == .outline else {
+            editorWebView?.evaluateJavaScript("moveBlock('\(up ? "up" : "down")')", completionHandler: nil)
+            return
+        }
+        guard let target = Self.outlineMoveTarget(selected: selectedOutlineRow, snapshot: outlineSnapshot, outlineFocused: true, up: up) else {
+            NSSound.beep()
+            return
+        }
+        Task { await moveFromOutline(rev: target.rev, from: target.from, to: target.to, gap: target.gap) }
+    }
+
+    enum OutlineToggle: Equatable { case open, focusList, close }
+
+    /// ⌃⌘O: open the pane and focus its list; pressed in the list, or on a loaded post with
+    /// nothing to list, close it and go back to the editor. While a post loads, the focus
+    /// request waits for its rows.
+    static func outlineToggle(isOpen: Bool, listFocused: Bool, hasRows: Bool, settled: Bool) -> OutlineToggle {
+        if !isOpen { return .open }
+        if listFocused || (!hasRows && settled) { return .close }
+        return .focusList
+    }
+
+    private var outlineToggleAction: OutlineToggle {
+        Self.outlineToggle(isOpen: inspectorPane == .outline, listFocused: appState.outlineHasFocus,
+                           hasRows: !outlineRows.isEmpty && !outlineInCodeView, settled: outlineLoaded && outlineSnapshot != nil)
+    }
+
+    private func toggleOutline() {
+        switch outlineToggleAction {
+        case .open:
+            outlineFocusRequested = true
+            inspectorPane = .outline
+        case .focusList:
+            outlineFocusRequested = true
+        case .close:
+            inspectorPane = nil
+            focusEditor()
+        }
+    }
+
+    /// Sends a move to the editor, which refuses anything that no longer matches the post.
+    /// `rev` is the snapshot the indexes were computed from, never the latest one: a context menu
+    /// or drag built before a newer list arrived must be refused, not applied to that list.
+    /// Returns whether the post changed. A refusal beeps; a no-op does nothing.
+    @discardableResult
+    func moveFromOutline(rev: Int, from: Int, to: Int, gap: Int) async -> Bool {
+        guard outlineLoaded, let source = outlineSnapshot, let wv = editorWebView else { NSSound.beep(); return false }
+        // Ignored, not refused: the first move's own snapshot is about to arrive.
+        guard !outlineMovePending, outlineAwaitedRev == nil else { return false }
+        outlineMovePending = true
+        defer { outlineMovePending = false }
+        let result = try? await wv.evaluateJavaScript("window.moveFromOutline(\(rev), \(from), \(to), \(gap))")
+        guard let number = result as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+            NSSound.beep()
+            return false
+        }
+        let newRev = number.intValue
+        guard newRev != rev else { return false }
+        if outlineSnapshot.map({ $0.rev < newRev }) ?? false { outlineAwaitedRev = newRev }
+        if source.rev == rev { announceOutlineMove(from: from, to: to, gap: gap, in: source) }
+        return true
+    }
+
+    private func announceOutlineMove(from: Int, to: Int, gap: Int, in snapshot: OutlineSnapshot) {
+        let block = snapshot.blocks.first { $0.index == from }
+        let title = block?.text ?? ""
+        let kind = to > from + 1 ? "section" : block?.marker.label ?? "block"
+        let text = OutlineGeometry.announcement(movedTitle: title, kind: kind, gap: gap, in: snapshot)
+        NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    private func revealOutlineRow(_ row: OutlineRow, focusEditor: Bool) {
+        guard outlineLoaded, !outlineInCodeView else { return }
+        // The reveal focuses the editor itself after placing the caret, once the web view
+        // is first responder.
+        if focusEditor, let wv = editorWebView { wv.window?.makeFirstResponder(wv) }
+        editorWebView?.evaluateJavaScript("window.revealTopLevel?.(\(row.topIndex), \(focusEditor))", completionHandler: nil)
+    }
+
+    /// Hands keyboard focus from the pane to the editor, keeping its caret. Making the web view
+    /// first responder alone lets WebKit restore the page's old DOM selection over the caret the
+    /// outline placed, so the editor holds its selection first and writes it back after.
+    private func focusEditor() {
+        guard let wv = editorWebView else { return }
+        wv.evaluateJavaScript("window.outlineHoldSelection?.()") { _, _ in
+            wv.window?.makeFirstResponder(wv)
+            wv.evaluateJavaScript("window.outlineFocusEditor?.()", completionHandler: nil)
         }
     }
 
@@ -1929,5 +2167,48 @@ private struct EditorLoadingCover: View {
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.15)) { showsSpinner = true }
         }
+    }
+}
+
+/// The Edit and View menu commands that reach the open post's Outline: ⌃⌘↑/↓ (Move Block),
+/// ⇧⌃⌘↑/↓ (Move Section) and ⌃⌘O. A modifier of its own so `PostEditorView.body` stays within
+/// what the type checker can solve.
+private struct OutlineCommandHandlers: ViewModifier {
+    @EnvironmentObject private var appState: AppState
+    let sectionMoveUpEnabled: Bool
+    let sectionMoveDownEnabled: Bool
+    let moveBlock: (_ up: Bool) -> Void
+    let moveSection: (_ up: Bool) -> Void
+    let toggle: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: appState.triggerMoveBlockUp) { _, newValue in
+                guard newValue else { return }
+                appState.triggerMoveBlockUp = false
+                moveBlock(true)
+            }
+            .onChange(of: appState.triggerMoveBlockDown) { _, newValue in
+                guard newValue else { return }
+                appState.triggerMoveBlockDown = false
+                moveBlock(false)
+            }
+            .onChange(of: appState.triggerMoveSectionUp) { _, newValue in
+                guard newValue else { return }
+                appState.triggerMoveSectionUp = false
+                moveSection(true)
+            }
+            .onChange(of: appState.triggerMoveSectionDown) { _, newValue in
+                guard newValue else { return }
+                appState.triggerMoveSectionDown = false
+                moveSection(false)
+            }
+            .onChange(of: sectionMoveUpEnabled, initial: true) { appState.outlineSectionMoveUpEnabled = sectionMoveUpEnabled }
+            .onChange(of: sectionMoveDownEnabled, initial: true) { appState.outlineSectionMoveDownEnabled = sectionMoveDownEnabled }
+            .onChange(of: appState.triggerToggleOutline) { _, newValue in
+                guard newValue else { return }
+                appState.triggerToggleOutline = false
+                toggle()
+            }
     }
 }
