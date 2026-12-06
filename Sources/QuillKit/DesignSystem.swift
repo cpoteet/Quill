@@ -18,6 +18,42 @@ extension Color {
             : NSColor(srgbRed: 0xD8 / 255, green: 0xCD / 255, blue: 0xBD / 255, alpha: 1)
     })
 
+    /// The three strengths of amber wash. `editor.html` has the same three as `--amber-wash-*`;
+    /// both sit on the accent fill (#C77700 light, #BF801E dark), and they must move together.
+    enum AmberWash {
+        /// A hint: the ⌘ section a drag would carry, an onboarding info callout.
+        case faint
+        /// A selected row (`ListSelectionBackground`), a selected table cell.
+        case selection
+        /// The table-size picker's chosen cells.
+        case strong
+
+        nonisolated var opacity: (light: Double, dark: Double) {
+            switch self {
+            case .faint:     return (0.08, 0.11)
+            case .selection: return (0.20, 0.28)
+            case .strong:    return (0.30, 0.42)
+            }
+        }
+    }
+
+    static func amberWash(_ level: AmberWash) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let accent = NSColor.controlAccentColor
+            return accent.withAlphaComponent(dark ? level.opacity.dark : level.opacity.light)
+        })
+    }
+
+    /// An amber line or outline: a selected item's stroke, a drop target, the Outline's
+    /// current-block bar. The accent in light; in dark the brighter amber `editor.html` draws its
+    /// outlines in (`--accent`), because a thin #BF801E line is hard to see on a dark surface.
+    static let accentLine = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0xF0 / 255, green: 0xB4 / 255, blue: 0x50 / 255, alpha: 1)
+            : NSColor.controlAccentColor
+    })
+
     /// Maps a PostItem.statusBadge string to a display color.
     /// Local posts and pages share one colour; `PostListRow` already names the type in its subtitle.
     static func statusColor(_ badge: String) -> Color {

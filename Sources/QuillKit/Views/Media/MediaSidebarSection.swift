@@ -8,6 +8,7 @@ struct MediaSidebarSection: View {
             ForEach(MediaFilter.allCases) { filter in
                 Label(filter.title, systemImage: filter.icon)
                     .tag(filter)
+                    .listRowBackground(ListSelectionBackground(isSelected: appState.mediaFilter == filter, cornerRadius: 8))
             }
             if let error = appState.mediaError {
                 SidebarErrorRow(failure: error)

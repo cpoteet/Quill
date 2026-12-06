@@ -457,36 +457,40 @@ import Testing
         }
     }
 
-    @Test func lightRowsUseTheSystemsDynamicInkUnlessSelected() {
+    @Test func lightRowsUseTheSystemsDynamicInk() {
         // In light the drag image's redraw (of an unselected row) comes out dark, as wanted;
-        // dynamic colours also follow Increase Contrast.
+        // dynamic colours also follow Increase Contrast. A selected row keeps the same ink: its
+        // amber wash is pale (ListSelectionBackground), not the system's solid fill.
         for secondary in [false, true] {
-            #expect(OutlinePanel.fixedInkOpacity(dark: false, emphasized: false, increasedContrast: false, secondary: secondary) == nil)
+            #expect(OutlinePanel.fixedInkOpacity(dark: false, increasedContrast: false, secondary: secondary) == nil)
+            #expect(OutlinePanel.fixedInkOpacity(dark: false, increasedContrast: true, secondary: secondary) == nil)
         }
     }
 
     @Test func darkRowsUseFixedInkAtTheSystemsLabelLevels() {
         // The drag image redraws the dragged row as unselected and resolves AppKit's dynamic
         // colours in the light appearance (near-black on the dark list), so every dark row's ink
-        // comes from SwiftUI's own colour scheme instead.
-        #expect(OutlinePanel.fixedInkOpacity(dark: true, emphasized: false, increasedContrast: false, secondary: false) == 0.85)
-        #expect(OutlinePanel.fixedInkOpacity(dark: true, emphasized: false, increasedContrast: false, secondary: true) == 0.55)
-        #expect(OutlinePanel.fixedInkOpacity(dark: true, emphasized: false, increasedContrast: true, secondary: false) == 1)
-        #expect(OutlinePanel.fixedInkOpacity(dark: true, emphasized: false, increasedContrast: true, secondary: true) == 0.75)
+        // comes from SwiftUI's own colour scheme instead, selected or not.
+        #expect(OutlinePanel.fixedInkOpacity(dark: true, increasedContrast: false, secondary: false) == 0.85)
+        #expect(OutlinePanel.fixedInkOpacity(dark: true, increasedContrast: false, secondary: true) == 0.55)
+        #expect(OutlinePanel.fixedInkOpacity(dark: true, increasedContrast: true, secondary: false) == 1)
+        #expect(OutlinePanel.fixedInkOpacity(dark: true, increasedContrast: true, secondary: true) == 0.75)
     }
 
-    @Test func theSelectedRowIsWhiteInLightAndDarkAndFollowsIncreaseContrast() {
-        // SwiftUI whitens a selected row's text but leaves a glyph drawn inside a Text grey on
-        // the accent fill, in light as in dark.
-        for dark in [false, true] {
-            #expect(OutlinePanel.fixedInkOpacity(dark: dark, emphasized: true, increasedContrast: false, secondary: false) == 1)
-            #expect(OutlinePanel.fixedInkOpacity(dark: dark, emphasized: true, increasedContrast: false, secondary: true) == 0.75)
-            #expect(OutlinePanel.fixedInkOpacity(dark: dark, emphasized: true, increasedContrast: true, secondary: true) == 1)
-        }
+    @Test func aCaretMoveInTheEditorClearsAStaleSelection() {
+        // A click in the editor on another block: the grey selection would sit apart from the bar.
+        #expect(OutlinePanel.caretMoveClearsSelection(selectedTopIndex: 2, current: 5, listFocused: false))
+        // The caret is still in the selected row's block, or a reveal just put it there.
+        #expect(!OutlinePanel.caretMoveClearsSelection(selectedTopIndex: 5, current: 5, listFocused: false))
+        // Focus in the list: the selection is the user's (arrow keys, a move, an undo).
+        #expect(!OutlinePanel.caretMoveClearsSelection(selectedTopIndex: 2, current: 5, listFocused: true))
+        // Nothing selected, or no current block.
+        #expect(!OutlinePanel.caretMoveClearsSelection(selectedTopIndex: nil, current: 5, listFocused: false))
+        #expect(!OutlinePanel.caretMoveClearsSelection(selectedTopIndex: 2, current: -1, listFocused: false))
     }
 
     @Test func theCurrentRowBarIsHiddenOnTheSelectedRow() {
-        // The selection already marks that row, and its accent fill would swallow the bar.
+        // The selection already marks that row.
         #expect(OutlinePanel.showsCurrentBar(isCurrent: true, isSelected: false))
         #expect(!OutlinePanel.showsCurrentBar(isCurrent: true, isSelected: true))
         #expect(!OutlinePanel.showsCurrentBar(isCurrent: false, isSelected: false))

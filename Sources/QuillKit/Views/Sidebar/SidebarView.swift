@@ -25,6 +25,8 @@ public struct SidebarView: View {
 
     @Binding private var columnVisibility: NavigationSplitViewVisibility
     @State private var isFullyOnScreen = true
+    /// Finds the sidebar's own list for `focusSidebarList`.
+    @State private var sidebarAnchor = NearestTableAnchor()
 
     public init(columnVisibility: Binding<NavigationSplitViewVisibility>) {
         _columnVisibility = columnVisibility
@@ -63,20 +65,8 @@ public struct SidebarView: View {
     }
 
     private func focusSidebarList() {
-        guard let window = NSApp.keyWindow,
-              let root = window.contentView,
-              let table = Self.firstTableView(in: root) else { return }
+        guard let window = NSApp.keyWindow, let table = sidebarAnchor.nearestTable() else { return }
         window.makeFirstResponder(table)
-    }
-
-    // The sidebar's list is the first table in the window; the inspector has none. If one is
-    // ever added there, scope this instead of widening it.
-    private static func firstTableView(in view: NSView) -> NSTableView? {
-        if let table = view as? NSTableView { return table }
-        for sub in view.subviews {
-            if let found = firstTableView(in: sub) { return found }
-        }
-        return nil
     }
 
     private func releaseSearchFocus() {
@@ -117,6 +107,7 @@ public struct SidebarView: View {
         }
         .toolbar(removing: .sidebarToggle)
         .background(SplitItemCollapseFix(behavior: .sidebar).frame(width: 0, height: 0))
+        .background(NearestTableAnchorView(anchor: sidebarAnchor).frame(width: 0, height: 0))
         // Adding toolbar items while the column is still sliding in overflows them into a » menu.
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minX >= 0 } action: { isFullyOnScreen = $0 }
         .onChange(of: appState.selectedItem) { _, _ in
@@ -228,8 +219,9 @@ public struct SidebarView: View {
                 SidebarErrorRow(failure: error)
             }
             ForEach(appState.filteredItems) { item in
-                PostListRow(item: item, isSelected: appState.selectedItem?.id == item.id)
+                PostListRow(item: item)
                     .tag(item.id)
+                    .listRowBackground(ListSelectionBackground(isSelected: appState.selectedItem?.id == item.id, cornerRadius: 8))
                     .contextMenu {
                         Button(role: .destructive) {
                             itemPendingDelete = item
@@ -517,3 +509,43 @@ struct SectionEmptyState: View {
         }
     }
 }
+
+/// Finds the table nearest a view placed in the sidebar: up from the anchor, the first ancestor
+/// holding a table holds the sidebar's own list. Searching the whole window instead found the
+/// Outline's list when that pane was open, and a sidebar click then focused a list that the
+/// post load tears down, leaving no list focused and the new row grey.
+final class NearestTableAnchor {
+    weak var view: NSView?
+
+    func nearestTable() -> NSTableView? {
+        var ancestor = view?.superview
+        while let current = ancestor {
+            if let table = Self.firstTableView(in: current) { return table }
+            ancestor = current.superview
+        }
+        return nil
+    }
+
+    private static func firstTableView(in view: NSView) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        for sub in view.subviews {
+            if let found = firstTableView(in: sub) { return found }
+        }
+        return nil
+    }
+}
+
+struct NearestTableAnchorView: NSViewRepresentable {
+    let anchor: NearestTableAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        anchor.view = nsView
+    }
+}
+

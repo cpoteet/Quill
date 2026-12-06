@@ -191,7 +191,7 @@ struct MediaThumbnail: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(
                 RoundedRectangle(cornerRadius: 6)
-                    .stroke(isSelected ? Color.accentColor : Color(nsColor: .separatorColor), lineWidth: isSelected ? 2 : 0.5)
+                    .stroke(isSelected ? Color.accentLine : Color(nsColor: .separatorColor), lineWidth: isSelected ? 2 : 0.5)
             )
             .overlay(alignment: .topTrailing) {
                 if isSelected {

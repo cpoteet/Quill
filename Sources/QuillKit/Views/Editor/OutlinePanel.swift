@@ -39,7 +39,7 @@ struct OutlinePanel: View {
     @State private var flagsMonitor: Any?
 
     /// The editor's section tint (`#block-grip-tint` in editor.html).
-    static let sectionTint = Color.accentColor.opacity(0.08)
+    static let sectionTint = Color.amberWash(.faint)
 
     /// The editor grip's glyphs, so a row's marker is the one beside its block in the editor.
     /// A copy of `blockGlyphSVG`'s shapes in block-grip.js; `OutlineModelTests` fails if the two differ.
@@ -145,25 +145,32 @@ struct OutlinePanel: View {
     /// The List's drag image redraws the dragged row as unselected, and resolves AppKit's dynamic
     /// colours in the light appearance: in dark that is near-black on the dark list. SwiftUI's own
     /// colour scheme is still dark there, so dark rows take their ink from it, at the system's
-    /// dark label levels (85% / 55%, raised under Increase Contrast) and white on the selection.
-    /// Light keeps the dynamic styles, whose redraw comes out dark as wanted, except on the
-    /// selected row: SwiftUI turns its text white but leaves a glyph drawn inside a Text grey on
-    /// the accent fill, so a selected row is white in light as in dark. The drag image redraws
-    /// the row as unselected, so this never reaches it.
-    nonisolated static func fixedInkOpacity(dark: Bool, emphasized: Bool, increasedContrast: Bool, secondary: Bool) -> Double? {
-        guard dark || emphasized else { return nil }
-        switch (emphasized, secondary) {
-        case (true, false): return 1
-        case (true, true): return increasedContrast ? 1 : 0.75
-        case (false, false): return increasedContrast ? 1 : 0.85
-        case (false, true): return increasedContrast ? 0.75 : 0.55
+    /// dark label levels (85% / 55%, raised under Increase Contrast). Light keeps the dynamic
+    /// styles, whose redraw comes out dark as wanted. A selected row has the same ink as any
+    /// other: Quill draws its selection as a pale wash (`ListSelectionBackground`), not the
+    /// system's solid fill with white text.
+    nonisolated static func fixedInkOpacity(dark: Bool, increasedContrast: Bool, secondary: Bool) -> Double? {
+        guard dark else { return nil }
+        switch secondary {
+        case false: return increasedContrast ? 1 : 0.85
+        case true: return increasedContrast ? 0.75 : 0.55
         }
     }
 
     /// The bar beside the caret's row, except on the selected row: there the selection already
-    /// shows the place, and the accent fill would swallow the bar.
+    /// shows the place.
     nonisolated static func showsCurrentBar(isCurrent: Bool, isSelected: Bool) -> Bool {
         isCurrent && !isSelected
+    }
+
+    /// Whether the list's selection is stale and goes: yes when it is on another block than the
+    /// caret's (`current`) and the list does not have keyboard focus — after a click in the
+    /// editor, or Esc after arrowing — so a grey row is not left beside the current-row bar.
+    /// With focus in the list the selection is the user's (arrow keys, a move, an undo) and stays.
+    /// Coming back to the list selects the caret's row (`selectCurrentRowIfNone`).
+    nonisolated static func caretMoveClearsSelection(selectedTopIndex: Int?, current: Int, listFocused: Bool) -> Bool {
+        guard let selectedTopIndex, !listFocused, current >= 0 else { return false }
+        return selectedTopIndex != current
     }
 
     /// What a pending ⌃⌘O focus request does: taken when there are rows, kept while the post is
@@ -190,7 +197,11 @@ struct OutlinePanel: View {
         .background(colorScheme == .dark ? Color(nsColor: .windowBackgroundColor) : Color.clear)
         // On the root, not the List, which is removed whenever there is nothing to list: a
         // handler there would never see its own focus end, or a request it cannot take.
-        .onChange(of: listFocused) { onFocusChange(listFocused) }
+        .onChange(of: listFocused) {
+            onFocusChange(listFocused)
+            if listFocused { selectCurrentRowIfNone() } else { clearStaleSelection() }
+        }
+        .onChange(of: current) { clearStaleSelection() }
         .onChange(of: focusRequested, initial: true) { takeRequestedFocus() }
         .onChange(of: rows.isEmpty) { takeRequestedFocus() }
         .onChange(of: isLoading || snapshot == nil) { takeRequestedFocus() }
@@ -270,7 +281,8 @@ struct OutlinePanel: View {
                 rowView(row)
                     .tag(row.id)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(tinted.contains(row.id) ? Self.sectionTint : Color.clear)
+                    .listRowBackground(ListSelectionBackground(isSelected: row.id == selection,
+                                                               underlay: tinted.contains(row.id) ? Self.sectionTint : .clear))
             }
             .onMove { offsets, destination in moveRow(offsets, to: destination) }
         }
@@ -355,6 +367,20 @@ struct OutlinePanel: View {
         if !outcome.keep && focusRequested { focusRequested = false }
         guard outcome.focus else { return }
         listFocused = true
+        selectCurrentRowIfNone()
+    }
+
+    /// Drops a selection left on another block than the caret's once the list has lost focus
+    /// (Esc after arrowing, or a click in the editor), so only the current-row bar remains.
+    private func clearStaleSelection() {
+        let selectedTopIndex = rows.first { $0.id == selection }?.topIndex
+        if Self.caretMoveClearsSelection(selectedTopIndex: selectedTopIndex, current: current, listFocused: listFocused) {
+            selection = nil
+        }
+    }
+
+    /// Keyboard focus arriving in the list starts from the caret's row, not the top.
+    private func selectCurrentRowIfNone() {
         if selection == nil { selection = rows.first { $0.topIndex == current }?.id ?? rows.first?.id }
     }
 
@@ -372,7 +398,7 @@ struct OutlinePanel: View {
         .overlay(alignment: .leading) {
             if Self.showsCurrentBar(isCurrent: isCurrent(row), isSelected: row.id == selection) {
                 Capsule()
-                    .fill(Color.accentColor)
+                    .fill(Color.accentLine)
                     .frame(width: 3)
                     .padding(.vertical, 1)
                     .offset(x: -8)
@@ -457,16 +483,14 @@ private struct SectionMoveActions: ViewModifier {
     }
 }
 
-/// A row's ink, read inside the row: `backgroundProminence` is the row's, not the list's.
-/// See `OutlinePanel.fixedInkOpacity`.
+/// A row's ink. See `OutlinePanel.fixedInkOpacity`.
 private struct RowInkReader {
     let colorScheme: ColorScheme
     let contrast: ColorSchemeContrast
-    let prominence: BackgroundProminence
 
     func style(secondary: Bool) -> AnyShapeStyle {
-        if let opacity = OutlinePanel.fixedInkOpacity(dark: colorScheme == .dark, emphasized: prominence == .increased,
-                                                      increasedContrast: contrast == .increased, secondary: secondary) {
+        if let opacity = OutlinePanel.fixedInkOpacity(dark: colorScheme == .dark, increasedContrast: contrast == .increased,
+                                                      secondary: secondary) {
             return AnyShapeStyle(Color.white.opacity(opacity))
         }
         return secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)
@@ -478,10 +502,9 @@ private struct RowInk: ViewModifier {
     let secondary: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.backgroundProminence) private var prominence
 
     func body(content: Content) -> some View {
-        content.foregroundStyle(RowInkReader(colorScheme: colorScheme, contrast: contrast, prominence: prominence).style(secondary: secondary))
+        content.foregroundStyle(RowInkReader(colorScheme: colorScheme, contrast: contrast).style(secondary: secondary))
     }
 }
 
@@ -491,12 +514,11 @@ private struct RowLabel: View {
     let semibold: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         Text(label)
             .fontWeight(semibold ? .semibold : .regular)
-            .foregroundStyle(RowInkReader(colorScheme: colorScheme, contrast: contrast, prominence: prominence).style(secondary: false))
+            .foregroundStyle(RowInkReader(colorScheme: colorScheme, contrast: contrast).style(secondary: false))
             .lineLimit(1)
             .truncationMode(.tail)
     }

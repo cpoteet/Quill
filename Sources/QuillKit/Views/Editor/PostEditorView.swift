@@ -1150,10 +1150,12 @@ public struct PostEditorView: View {
 
     private func revealOutlineRow(_ row: OutlineRow, focusEditor: Bool) {
         guard outlineLoaded, !outlineInCodeView else { return }
-        // The reveal focuses the editor itself after placing the caret, once the web view
-        // is first responder.
-        if focusEditor, let wv = editorWebView { wv.window?.makeFirstResponder(wv) }
-        editorWebView?.evaluateJavaScript("window.revealTopLevel?.(\(row.topIndex), \(focusEditor))", completionHandler: nil)
+        // Place the caret first, then hand focus over as Esc does (`focusEditor()`): made first
+        // responder before the reveal, WebKit restored the page's old DOM selection after it, and
+        // Return or a double-click left the caret where it had been (on an image, at the top).
+        editorWebView?.evaluateJavaScript("window.revealTopLevel?.(\(row.topIndex), false)") { _, _ in
+            if focusEditor { self.focusEditor() }
+        }
     }
 
     /// Hands keyboard focus from the pane to the editor, keeping its caret. Making the web view

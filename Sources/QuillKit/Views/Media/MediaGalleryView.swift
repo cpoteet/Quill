@@ -13,7 +13,7 @@ struct MediaGalleryThumbnail: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay {
                     RoundedRectangle(cornerRadius: 6)
-                        .stroke(isSelected ? Color.accentColor : Color(nsColor: .separatorColor),
+                        .stroke(isSelected ? Color.accentLine : Color(nsColor: .separatorColor),
                                 lineWidth: isSelected ? 3 : 0.5)
                 }
             Text(displayName)

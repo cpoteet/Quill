@@ -12,6 +12,18 @@
     body.dark { --link: #f0b450; --accent: #f0b450; --caret: #eea737; }
     /* Matches the native .borderedProminent button (Assets.xcassets AccentColor). */
     :root { --accent-fill: #c77700; } body.dark { --accent-fill: #bf801e; }
+    /* The three amber washes, on the accent fill. Color.AmberWash in DesignSystem.swift has the
+       same three; they must move together. */
+    :root {
+      --amber-wash-faint: color-mix(in srgb, var(--accent-fill) 8%, transparent);
+      --amber-wash-selection: color-mix(in srgb, var(--accent-fill) 20%, transparent);
+      --amber-wash-strong: color-mix(in srgb, var(--accent-fill) 30%, transparent);
+    }
+    body.dark {
+      --amber-wash-faint: color-mix(in srgb, var(--accent-fill) 11%, transparent);
+      --amber-wash-selection: color-mix(in srgb, var(--accent-fill) 28%, transparent);
+      --amber-wash-strong: color-mix(in srgb, var(--accent-fill) 42%, transparent);
+    }
     /* Shared by the second toolbar row, the image toolbar and the inline image popover. */
     :root { --tb-gap: 6px; --tb-pad: 0 8px; --tb-h: 26px; --tb-radius: 6px; --tb-divider: #ddd; }
     body.dark { --tb-divider: #444; }
@@ -342,7 +354,7 @@
     .table-size-cell.in-range,
     body.dark .table-size-cell.in-range {
       border-color: var(--accent);
-      background: color-mix(in srgb, var(--accent) 30%, transparent);
+      background: var(--amber-wash-strong);
     }
     body.dark #table-size-menu {
       background: rgba(42,42,45,0.98);
@@ -526,7 +538,7 @@
       position: absolute;
       display: none;
       border-radius: 6px;
-      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      background: var(--amber-wash-faint);
       pointer-events: none;
     }
     body.block-dragging, body.block-dragging #block-grip { cursor: grabbing; }
@@ -967,7 +979,7 @@
       background: transparent;
     }
 
-    .ProseMirror .selectedCell { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    .ProseMirror .selectedCell { background: var(--amber-wash-selection); }
 
     /* Placeholder */
     .ProseMirror p.is-editor-empty:first-child::before {
@@ -8293,6 +8305,9 @@
     let _outlineTimer = null
     // The current row is the caret's block only; scrolling the editor does not move it.
     let _outlineCurrentSent = null
+    // The document the last post described, and whether a current index is waiting for the next one.
+    let _outlinePostedDoc = null
+    let _outlineCurrentWaiting = false
 
     function _outlineBuild() {
       return blocksSnapshot(editor.state.doc, TRAILING_PARAGRAPH_AFTER)
@@ -8312,7 +8327,8 @@
       const snapshot = _outlineBuild()
       const json = JSON.stringify(snapshot)
       const changed = json !== _outlineLastJSON
-      if (!changed && !force && !moved) return
+      _outlinePostedDoc = editor.state.doc
+      if (!changed && !force && !moved) { _outlineSendWaitingCurrent(); return }
       if (changed || moved || newDocument) _outlineRev++
       _outlineLastJSON = json
       const message = { rev: _outlineRev, snapshot }
@@ -8320,6 +8336,13 @@
       // The visual editor is hidden: the list can neither reveal nor move a block.
       if (codeViewActive) message.codeView = true
       window.webkit?.messageHandlers?.outlineChanged?.postMessage(message)
+      _outlineSendWaitingCurrent()
+    }
+
+    function _outlineSendWaitingCurrent() {
+      if (!_outlineCurrentWaiting) return
+      _outlineCurrentWaiting = false
+      _outlineOnSelection()
     }
 
     // Every move posts at once with `moved`, whether the Outline, the grip or ⌃⌘↑/↓ in the editor
@@ -8353,7 +8376,10 @@
       window.webkit?.messageHandlers?.outlineCurrent?.postMessage(index)
     }
 
+    // An index into a document Swift has no rows for yet waits for the post that sends them, so the
+    // list never pairs the new index with old rows: Return at a paragraph's start moves its index.
     function _outlineOnSelection() {
+      if (editor.state.doc !== _outlinePostedDoc) { _outlineCurrentWaiting = true; return }
       const { doc, selection } = editor.state
       _outlineSendCurrent(topLevelIndexAt(doc, selection.from))
     }
@@ -8367,6 +8393,8 @@
       }
       _outlineCancelBuild()
       _outlineCurrentSent = null
+      _outlinePostedDoc = null
+      _outlineCurrentWaiting = false
       _outlineOpen = next
       if (!next) {
         _outlineLastJSON = null

@@ -66,7 +66,7 @@ struct OnboardingNote: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 9)
         .padding(.horizontal, 11)
-        .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 8))
+        .background(Color.amberWash(.faint), in: .rect(cornerRadius: 8))
     }
 }
 

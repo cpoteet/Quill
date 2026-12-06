@@ -21,6 +21,8 @@ let win
 const sentToSwift = []
 const posted = []
 const currents = []
+// How many snapshots had been posted when each current index was.
+const snapshotsBeforeCurrent = []
 const histories = []
 
 before(async () => {
@@ -53,7 +55,7 @@ before(async () => {
   win.webkit = { messageHandlers: {
     contentChanged: { postMessage: html => sentToSwift.push(html) },
     outlineChanged: { postMessage: m => posted.push(m) },
-    outlineCurrent: { postMessage: i => currents.push(i) },
+    outlineCurrent: { postMessage: i => { currents.push(i); snapshotsBeforeCurrent.push(posted.length) } },
     historyChanged: { postMessage: m => histories.push(m) },
   } }
 
@@ -72,6 +74,7 @@ afterEach(() => {
   win.setOutlineActive?.(false)
   posted.length = 0
   currents.length = 0
+  snapshotsBeforeCurrent.length = 0
   histories.length = 0
 })
 
@@ -814,6 +817,20 @@ describe('bridge', () => {
     const count = currents.length
     editor.commands.setTextSelection(endOfBlock(0) - 1)
     assert.equal(currents.length, count, 'posted only when it changes')
+  })
+
+  test('an index into an edited document waits for the post with its rows', async () => {
+    load([P('Intro'), P('Second')].join('\n\n'))
+    win.setOutlineActive(true)
+    editor.commands.setTextSelection(win.topLevelPos(doc(), 1) + 1)
+    assert.equal(currents.at(-1), 1)
+    // Return at the paragraph's start: an empty paragraph goes above, the caret stays in "Second".
+    editor.commands.splitBlock()
+    assert.equal(currents.at(-1), 1, 'not paired with the rows Swift still holds')
+    await wait(300)
+    assert.equal(currents.at(-1), 2)
+    assert.equal(posted.at(-1).snapshot.blocks.length, 3)
+    assert.equal(snapshotsBeforeCurrent.at(-1), posted.length, 'sent after the post with its rows')
   })
 
   test('outlineCurrent marks a container\'s row for a caret inside it', () => {

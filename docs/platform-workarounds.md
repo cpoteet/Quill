@@ -179,11 +179,11 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 
 ### Focus handed back to the editor loses the Outline's caret
 
-- **Bug:** when the web view becomes first responder, WebKit restores the page's previous DOM selection, and ProseMirror reads it back over the caret the Outline placed while the pane had focus. Esc from the Outline then put the caret at the start of the post.
-- **Code:** `window.outlineHoldSelection` / `window.outlineFocusEditor` in `editor.html`, called around `makeFirstResponder` by `PostEditorView.focusEditor()` (Esc, and ⌃⌘O closing the pane).
-- **Test:** on a new local draft with a few headings, open the Outline, click a heading row further down, press Esc and type a letter. It must land at the start of that heading.
+- **Bug:** when the web view becomes first responder, WebKit restores the page's previous DOM selection, and ProseMirror reads it back over the caret the Outline placed while the pane had focus. Esc from the Outline then put the caret at the start of the post. Return or a double-click on a row did the same, a moment after the reveal (seen on an image row and a heading row, 2026-12-06): it made the web view first responder before placing the caret.
+- **Code:** `window.outlineHoldSelection` / `window.outlineFocusEditor` in `editor.html`, called around `makeFirstResponder` by `PostEditorView.focusEditor()` (Esc, ⌃⌘O closing the pane, and Return or a double-click on a row: `revealOutlineRow` reveals without focus, then calls `focusEditor()`).
+- **Test:** on a new local draft with a few headings and an image, open the Outline, click a heading row further down, press Esc and type a letter. It must land at the start of that heading. Then click an image row and press Return: the image is selected in the editor and the bar sits beside its row; Return on a paragraph row, then type, lands at its start.
 - **Detail:** `docs/editor-gotchas.md`, "The Outline acts on the editor while keyboard focus is in the native pane".
-- **Last checked:** macOS 27.0, 2026-12-05.
+- **Last checked:** macOS 27.0, 2026-12-06.
 
 ### A SwiftUI `List` row never receives a custom drop
 
@@ -196,10 +196,18 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 ### A `List` row's drag image keeps a symbol's selected tint and redraws text in the light appearance
 
 - **Bug:** the image the `List` drags is a snapshot of the row in which `Text` with a dynamic colour is redrawn in the unselected style and the light (aqua) appearance, while an `Image` (an SF Symbol, or a template `NSImage`) keeps the white it had on the selected row, and fixed colours stay as they are. In light the symbol vanished on the image's light background; in dark the text and symbols came out near-black on the dark list.
-- **Code:** `OutlinePanel.blockLabel` draws glyph markers (the editor grip's SVGs as template images) as `Text(Image(nsImage:))`. The redraw is of an unselected row whose SwiftUI colour scheme is still dark, so in dark every row takes white from that scheme (`OutlinePanel.fixedInkOpacity`): 85% / 55% (100% / 75% under Increase Contrast), and on the selection 100% / 75% (100% under Increase Contrast). Light keeps `.primary` / `.secondary`. Limiting the fixed ink to the selected row was tried and failed: the drag image is drawn as unselected.
+- **Code:** `OutlinePanel.blockLabel` draws glyph markers (the editor grip's SVGs as template images) as `Text(Image(nsImage:))`. The redraw is of an unselected row whose SwiftUI colour scheme is still dark, so in dark every row takes white from that scheme (`OutlinePanel.fixedInkOpacity`): 85% / 55% (100% / 75% under Increase Contrast), selected or not, since the selection is Quill's pale wash with normal text (next entry). Light keeps `.primary` / `.secondary`. Limiting the fixed ink to the selected row was tried and failed: the drag image is drawn as unselected.
 - **Test:** on a new local draft with a table, select its Outline row and start a drag (mouse down, move, no drop); capture mid-drag in light and in dark. With `Image` markers, or `.primary` / `.secondary` in dark, the marker or text is unreadable; if both stay legible without them, the workaround can go. Not fixable from SwiftUI: the drag image is translucent, so in light it reads fainter than the row.
 - **Detail:** `docs/swift-gotchas.md`, "The Outline's rows are drawn so the List's drag image stays legible, and the pane paints the window background".
 - **Last checked:** macOS 27.0, 2026-12-05.
+
+### A `List`'s selection is a solid accent fill with white text, muted differently by each list style
+
+- **Bug:** not a defect so much as a look the system won't let us change: a `List` draws its selection as a solid fill derived from the accent, with white text, and `.listRowBackground` cannot replace it. Each style mutes the accent its own way, so the sidebar's and the Outline's selections did not match (the Outline's measured about #B37829 against the asset's #C77700), and white on #C77700 is about 3.5:1. The inset style also stays emphasized with Quill in the background; the sidebar style turns grey.
+- **Code:** `ListSelectionBackground` (`Views/ListSelection.swift`) is each selectable row's `.listRowBackground` in the post list, the Media filter list and the Outline. Its `TableProbe` walks up from the row to its own `NSTableView`, sets `selectionHighlightStyle = .none`, and watches the window's `firstResponder` (KVO) and key state; the row background draws `Color.amberWash(.selection)` while that table, or a view inside it, is first responder of the key window — AppKit's own test for an emphasized selection — and `unemphasizedSelectedContentBackgroundColor` otherwise. With the highlight off, SwiftUI leaves the row's text in its normal colour.
+- **Test:** select a row in each list with Quill frontmost, in light and dark: a pale amber wash with dark (light: black) text means it holds; a solid fill with white text means SwiftUI reset the highlight style, which would also show if a later macOS draws the selection outside `NSTableRowView`. Click into the editor: the row turns grey. Arrow keys, a drag in the Outline and ⌘Z must still work.
+- **Detail:** `docs/swift-gotchas.md`, "Quill draws its lists' selection: a pale amber wash, not the system's solid fill"; design in `docs/superpowers/specs/2026-12-06-amber-selection-tint-design.md`.
+- **Last checked:** macOS 27.0, 2026-12-06, light and dark.
 
 ### An inspector holding a `List` shows the sidebar's material, which in dark is not Post Settings' grey
 

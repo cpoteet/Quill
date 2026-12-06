@@ -75,7 +75,7 @@ struct FeaturedImageSection: View {
         .background {
             RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(
-                    isDropTargeted ? Color.accentColor : Color(nsColor: .separatorColor),
+                    isDropTargeted ? Color.accentLine : Color(nsColor: .separatorColor),
                     style: StrokeStyle(lineWidth: isDropTargeted ? 2 : 1, dash: [4, 3])
                 )
         }
@@ -94,7 +94,7 @@ struct FeaturedImageSection: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .overlay {
             RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(isDropTargeted ? Color.accentColor : .clear, lineWidth: 2)
+                .strokeBorder(isDropTargeted ? Color.accentLine : .clear, lineWidth: 2)
         }
         .frame(maxWidth: .infinity, maxHeight: 240, alignment: .leading)
     }

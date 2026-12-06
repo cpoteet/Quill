@@ -35,7 +35,7 @@ Runs every Swift and JS test. Current counts, every suite, the test-suite gotcha
 - **API:** WordPress REST API with Application Passwords (no plugin required)
 - **Login:** WordPress's browser approval (`authorize-application.php`), calling back on `quill://authorize`; manual application-password entry is the fallback
 - **Storage:** SQLite.swift for local drafts/autosaves; credentials as JSON in `~/Library/Application Support/Quill/credentials.json` (chmod 600, not the system keychain — avoids password prompts)
-- **Accent:** amber `#C77700` light / `#BF801E` dark via `Assets.xcassets` + `NSAccentColorName`, *not* `.tint()` — `List` selection reads the bundle's accent and ignores the view tree. macOS honours it only while the system accent is "Multicolor".
+- **Accent:** amber `#C77700` light / `#BF801E` dark via `Assets.xcassets` + `NSAccentColorName`, *not* `.tint()` — AppKit controls read the bundle's accent and ignore the view tree. macOS honours it only while the system accent is "Multicolor". Washes are `Color.amberWash` / `--amber-wash-*` (three strengths), strokes `Color.accentLine`, and list selections Quill's own pale wash (`ListSelectionBackground`), not the system's solid fill.
 - **URLSession:** always `URLSessionConfiguration.ephemeral` (default in `WordPressClient`) — keeps URLSession away from the keychain credential store
 - **Deferred design decisions** are GitHub issues on `cpoteet/Quill`, not files in `docs/`
 
