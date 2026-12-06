@@ -119,7 +119,9 @@ public enum OutlineGeometry {
     /// The snapshot's rows, reusing IDs from `previous` so typing never rebuilds the list and a
     /// moved block or section keeps its selection. The first rule that fits:
     /// 1. a move: each previous row's ID follows its block through `indexAfterMove`;
-    /// 2. the same (topIndex, kind, level) sequence: IDs by position;
+    /// 2. the same (topIndex, kind, level) sequence with at most one title changed (typing): IDs by
+    ///    position. More than one changed title is blocks trading places with no `moved` (an undo of
+    ///    a move), which position would hand to the wrong block;
     /// 3. otherwise: each new row takes the first unused previous row with its (kind, level, title).
     public static func rows(_ s: OutlineSnapshot, previous: [OutlineRow]) -> [OutlineRow] {
         let fresh = s.blocks.map {
@@ -138,7 +140,8 @@ public enum OutlineGeometry {
                 ids[i] = old.id
             }
         } else if fresh.count == previous.count,
-                  zip(fresh, previous).allSatisfy({ $0.topIndex == $1.topIndex && $0.kind == $1.kind && $0.level == $1.level }) {
+                  zip(fresh, previous).allSatisfy({ $0.topIndex == $1.topIndex && $0.kind == $1.kind && $0.level == $1.level }),
+                  zip(fresh, previous).filter({ $0.title != $1.title }).count <= 1 {
             ids = previous.map(\.id)
         } else {
             var used = Set<Int>()

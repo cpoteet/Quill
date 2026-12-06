@@ -1,6 +1,6 @@
 # Quill — Test Suite Reference
 
-_Last updated: 2026-12-06 — 989 Swift tests + 2,822 JS tests (2,821 pass, 1 skipped), no failures._
+_Last updated: 2026-12-06 — 991 Swift tests + 2,826 JS tests (2,825 pass, 1 skipped), no failures._
 
 This document is the authoritative reference for Quill's automated test suite and manual testing checklists. It covers how to run every test, what each test covers, and which manual checks to run before a release.
 
@@ -16,7 +16,7 @@ This document is the authoritative reference for Quill's automated test suite an
 
 `test.sh` runs both test layers in sequence and prints a pass/fail summary:
 
-1. **Swift tests** — `swift test` (989 tests)
+1. **Swift tests** — `swift test` (991 tests)
 2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (76 tests — pure Node, compared against WordPress's own parser)
 3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (154 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
@@ -26,7 +26,7 @@ This document is the authoritative reference for Quill's automated test suite an
 8. **JS gallery tests** — `node --test Scripts/test-editor-gallery.js` (73 tests — live Tiptap editor in jsdom)
 9. **JS container tests** — `node --test Scripts/test-editor-containers.js` (758 tests — live Tiptap editor in jsdom)
 10. **JS block move tests** — `node --test Scripts/test-editor-block-move.js` (124 tests — live Tiptap editor in jsdom; `block-move.js`, `block-grip.js` and the moves, grip and drop wiring in `editor.html`)
-11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (55 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
+11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (59 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
 12. **JS change bar tests** — `node --test Scripts/test-editor-change-bars.js` (103 tests — live Tiptap editor in jsdom; `change-bars.js` and the baseline, bridge and overlay wiring in `editor.html`)
 13. **JS passthrough tests** — `node --test Scripts/test-editor-passthrough.js` (65 tests — live Tiptap editor in jsdom)
 14. **JS footnote tests** — `node --test Scripts/test-editor-footnotes.js` (60 tests — live Tiptap editor in jsdom)
@@ -134,7 +134,7 @@ Requires `node` and the `jsdom` package, installed in **`Scripts/`** (`Scripts/p
 
 ---
 
-## Swift test suite (989 tests, 64 suites)
+## Swift test suite (991 tests, 64 suites)
 
 One file can hold more than one suite: `EditorCoordinatorTests.swift` holds four (`EditorCoordinatorTests`, `EditorPushDecisionTests`, `EditorCoordinatorBridgeTests`, `SyncedPatternScriptTests`), and `PostEditorHelpersTests.swift` holds three (`PostEditorHelpersTests`, `GalleryEditTests`, `SyncedPatternResultTests`), and `TitleTextFieldTests.swift` holds two (`TitleTextFieldTests`, `TitleTextFieldCoordinatorTests`); each suite gets a row.
 
@@ -183,7 +183,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 35 | `AppAuthorizationTests` | `AppAuthorizationTests.swift` | 10 | `AppAuthorization`: nonce shape, every approval-URL parameter and its encoding, a unique `app_name` per attempt, and callback parsing (approved with `+` and `%2B`, rejected, and every ignored case) |
 | 36 | `ConnectSiteTests` | `ConnectSiteTests.swift` | 2 | `ConnectSite.verifyAndSave`: credentials are saved only after the check call succeeds |
 | 37 | `OnboardingModelTests` | `OnboardingModelTests.swift` | 29 | `OnboardingModel` state transitions: discovery, browser approval and its callbacks, manual entry (with and without an earlier discovery, and its failures), the optional AI key step, when the panel shows, and the site icon |
-| 38 | `EditorCoordinatorBridgeTests` | `EditorCoordinatorTests.swift` | 23 | `EditorCoordinator.flushPendingContent`, the `setContent` guard, the `insertImage` call (caption included), the change-bar baseline and dirty flag, the Outline's `outlineChanged`/`outlineCurrent` messages and `setOutlineActive` resend, and the `codeViewChanged` message, driven through a `WKWebView` subclass that scripts `evaluateJavaScript` replies |
+| 38 | `EditorCoordinatorBridgeTests` | `EditorCoordinatorTests.swift` | 24 | `EditorCoordinator.flushPendingContent`, the `setContent` guard, the `insertImage` call (caption included), the change-bar baseline and dirty flag, the Outline's `outlineChanged`/`outlineCurrent` messages and `setOutlineActive` resend, the `codeViewChanged` and `historyChanged` messages, driven through a `WKWebView` subclass that scripts `evaluateJavaScript` replies |
 | 39 | `NetworkFailureTests` | `NetworkFailureTests.swift` | 8 | `NetworkFailure.isConnectivity` decides by `URLError` code (incl. one bridged through `NSError`), never by English description text; the `APIError` and `AnthropicError` connectivity messages it drives, incl. `APIError`'s separate message for a Mac with no connection |
 | 40 | `ErrorMessageTests` | `ErrorMessageTests.swift` | 19 | `APIError.isFixedInSettings` and `LoadFailure` (which load failures show Open Blog Settings…), `AnthropicError.httpError` read as sentences rather than JSON, `PostEditorView.aiFailureMessage`, `EditorBanner.clearing`, and `ToastStyle.duration` |
 | 41 | `AppStateStatusFilterTests` | `AppStateTests.swift` | 16 | The Posts/Pages status filter: each filter, filter plus search, a separate filter per section, Pending/Private offered only when present and falling back to All (and back again), counts that ignore search, Scheduled sorted soonest first by UTC; `sectionListError` hidden only on Local Drafts |
@@ -207,7 +207,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 59 | `MastheadCopyTests` | `MastheadTests.swift` | 6 | `Masthead.displayName` falls back to the host; `emptyLine` asks for a selection, or says the section is empty; `emptyDetail` says new work stays on this Mac; `newItemTypes` gives the empty state's New Post/New Page buttons; `spokenLabel` joins the VoiceOver label with commas |
 | 60 | `MastheadRecentlyEditedTests` | `MastheadTests.swift` | 5 | `Masthead.recentlyEdited`: the fallback when Continue writing is empty; any status but scheduled, newest `modified_gmt` first, at most three; another author's post left out once the user is known; Posts and Pages stay in their own section, Drafts has none |
 | 61 | `TitlebarDoubleClickActionTests` | `TitlebarDoubleClickActionTests.swift` | 8 | `TitlebarDoubleClickAction`: each Desktop & Dock value of `AppleActionOnDoubleClick` (Fill zooms, None does nothing), the legacy `AppleMiniaturizeOnDoubleClick` fallback, and `current(_:)` reading the setting from the defaults it is given |
-| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 47 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag), row IDs that survive typing and follow a moved section (`moved`), `indexAfterMove`, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light, white on a selected row; fixed at the system's levels in dark, so the drag image stays legible) |
+| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 48 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag), row IDs that survive typing, follow a moved section (`moved`) and stay on their blocks through an undo, `indexAfterMove`, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light, white on a selected row; fixed at the system's levels in dark, so the drag image stays legible) |
 
 ---
 
@@ -1339,7 +1339,7 @@ File: `Tests/QuillTests/OnboardingModelTests.swift`. Every effect goes through r
 | `theSiteIconShowsWhileWaiting` | The discovered icon is shown on the waiting screen |
 | `anIconThatArrivesAfterCancellingIsDropped` | An icon that loads after Cancel is not shown |
 
-### 38. Editor — `EditorCoordinatorBridgeTests` (23 tests)
+### 38. Editor — `EditorCoordinatorBridgeTests` (24 tests)
 
 File: `Tests/QuillTests/EditorCoordinatorTests.swift`. A `WKWebView` subclass records each script and answers it from canned replies (or holds a `setContent` reply back), and a `WKScriptMessage` subclass delivers `contentChanged`/`footnotesChanged`, so no page loads.
 
@@ -1364,6 +1364,7 @@ File: `Tests/QuillTests/EditorCoordinatorTests.swift`. A `WKWebView` subclass re
 | `outlineChangedMessageReachesTheCallback` | An `outlineChanged` body reaches `onOutlineChanged` as an `OutlineSnapshot` with its `rev`, rows and `moved` |
 | `malformedOutlineMessageIsIgnored` | A body with a string `rev`, or one that is not a dictionary, calls nothing |
 | `outlineCurrentMessageReachesTheCallback` | `outlineCurrent` passes an `Int` (including `-1`) to `onOutlineCurrent`; a string is dropped |
+| `historyChangedMessageReachesTheCallback` | `historyChanged` passes `undo` and `redo` to `onHistoryChanged` (the Outline list's Edit → Undo / Redo); a body without two `Bool`s is dropped |
 | `codeViewMessageReachesTheCallback` | `codeViewChanged` passes a `Bool` to `onCodeViewChanged` (the View menu's Show/Hide Code View title); a string is dropped |
 | `editorReadyReopensTheOutlineFeedAfterTheContent` | With the pane open, `editorReady` sends `window.setOutlineActive?(true)` after the pending `setContent`, so a reloaded editor posts the post's snapshot, not the empty page's |
 | `editorReadySendsNoOutlineCallWhileThePaneIsClosed` | With the pane closed, no outline call is made (keeps the ready order test unchanged) |
@@ -1721,7 +1722,7 @@ File: `Tests/QuillTests/TitlebarDoubleClickActionTests.swift`. The values are th
 
 ---
 
-### 62. Editor — `OutlineModelTests` (47 tests)
+### 62. Editor — `OutlineModelTests` (48 tests)
 
 File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H2 A (1), a, H3 A1 (3), a1, H2 B (5), b, Accordion (7), H2 C (8), c — `movableCount` 10, each heading with its `sectionEnd`. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md`.
 
@@ -1732,6 +1733,7 @@ File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H
 | `malformedMessagesDecodeAsNil` | A string, a body without a snapshot, one without `blocks`, or the old Headings shape decodes as `nil` |
 | `rowIDsSurviveATextEdit` | Typing in a block keeps every row ID, so SwiftUI never rebuilds the list |
 | `rowIDsAfterAMoveFollowTheirRows` | After A's section is moved below B, every row keeps its ID through `moved` |
+| `undoingASwapOfSameShapedSectionsKeepsEachRowOnItsBlock` | An undo carries no `moved`: two (H2, paragraph) sections trading places, with more than one title changed, match by title, not position |
 | `swappingSameShapedSectionsKeepsIdentity` | Two same-shaped sections swapped: each ID follows its own section (positional reuse would swap them) |
 | `swappingSameTitledSectionsKeepsTheMovedRowsID` | Two sections that read the same swapped: only `moved` tells them apart, and the IDs follow |
 | `indexAfterMoveMapsInsideAndOutsideTheRange` | `indexAfterMove` for a move down and a move up, every index |
@@ -4114,7 +4116,7 @@ From the branch review on 2026-10-31.
 | `a drag near the bottom edge scrolls down` | |
 | `the tooltip names the block, and a heading adds the section hint` | "Heading 2 · Drag to move, ⌘ for the section" on a heading, "Paragraph · Drag to move" on a paragraph, shown after a delay and hidden on `mouseleave` |
 
-## JS outline tests (55 tests)
+## JS outline tests (59 tests)
 
 File: `Scripts/test-editor-outline.js`
 Editor files: `Sources/QuillKit/Resources/outline.js`, `editor.html` (the Outline bridge beside `window.moveBlock`)
@@ -4142,7 +4144,7 @@ Loads the real `editor.html` in jsdom and captures `outlineChanged` and `outline
 | `outlineFirstLine collapses whitespace and gives "" for a block with no text` | Whitespace collapsed; a separator gives `""` |
 | `outlineSectionEnd matches sectionEnd except before the generated paragraph` | One less than `sectionEnd` only when the section ends in the generated paragraph |
 
-### bridge (44 tests)
+### bridge (48 tests)
 
 | Test | What it checks |
 |---|---|
@@ -4182,6 +4184,10 @@ Loads the real `editor.html` in jsdom and captures `outlineChanged` and `outline
 | `revealTopLevel does nothing in code view` | The hidden visual editor's selection is left alone |
 | `a no-op drop returns the current rev and adds no undo step` | A section dropped inside itself, or a block on its own place, changes nothing |
 | `a move is one undo step` | One ⌘Z restores the post |
+| `undoFromOutline undoes and redoes a move without focusing the editor` | ⌘Z / ⇧⌘Z from the list: one step each way, and keyboard focus stays in the pane |
+| `undoFromOutline returns false with nothing to undo, and refuses in code view` | Swift beeps on `false` |
+| `undoFromOutline still undoes with the find bar open` | As the editor's own ⌘Z does; only code view and an AI operation refuse it |
+| `historyChanged posts whether undo and redo can run, only when that changes` | A selection change or more typing posts nothing; a load always posts |
 | `moveFromOutline leaves the editor unfocused` | Keyboard focus stays in the pane; the grip's path still focuses (the check can fail) |
 | `revealTopLevel puts the caret at the block start, node-selects an atom` | A paragraph gets a caret, a separator a node selection |
 | `reveal scrolls with the editor unfocused` | The block's own `scrollIntoView` runs, since ProseMirror's does nothing without focus |
@@ -4846,7 +4852,13 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - **Test files.** Make a folder with a PNG, a JPEG, a GIF, a TIFF, `IMG_1234.HEIC` and `other.heic` (`sips -s format heic in.png --out x.heic`), a 12 MB PNG, a `.pdf`, a `.docx` (`textutil -convert docx`), a `.txt` and a `.csv`.
 - **Drag from Finder** with `left_mouse_down`, three or four `mouse_move` steps with a 0.2–0.3 s `wait` between them, and `left_mouse_up`; without the waits Finder rubber-bands a selection instead of dragging, and `left_click_drag` is too fast. (`left_click_drag` does work for the image resize handles and for a gallery-sheet row grip dragged downwards.) Click a Finder row once to select it, then drag at once. A second click on an already-selected row starts a rename. Drop where the Quill editor is visible, not under the Finder window.
 - **Slow or failing network without touching Wi-Fi.** `Scripts/qa-fault-injector.php` is a throw-away mu-plugin: copy it to `wp-content/mu-plugins/`, then write `wp-content/qa-fault.json` (`{"status":503,"match":"/media","method":"POST"}`, `{"delay_ms":5000,"match":"/posts/297","method":"PUT"}`, `{"warn":true}` for a PHP warning in the reply, `"log":true` to log requests to `qa-fault.log`). Quill saves with PUT and uploads with POST. Delete `qa-fault.json` to switch it off, and remove the plugin afterwards. `studio site stop` and `start` give a true "can't connect".
-- **Needs a person.** WordPress's Authorize Application page (browsers are read-only for the agent; replay the redirect instead: `open "quill://authorize?nonce=<nonce from the authorize URL>&site_url=…&user_login=admin&password=<new application password>"`), switching System Settings to Dark (a system setting), VoiceOver, and any step that needs a second site.
+- **Test files** live in `~/Documents/Claude/QuillTestFiles/` (the set above, plus `rich.rtf` and `rich.html`).
+- **Forcing the block-risk banner (§7.22):** in code view, replace the content with a paragraph plus `<!-- wp:heading --><p>Not a heading</p><!-- /wp:heading -->` and leave code view. Deleting a card does not raise it.
+- **UI traps.** A toolbar button keeps its hover highlight while the pointer is on it; move the caret to see its true state. The sidebar search stays set across ⌘N and section switches; clear it before a test that needs the full list. Settings buttons shift when a caption line appears; screenshot again before clicking Save.
+- **A second site** (only for checks that need one): `studio site start` in `~/Studio/codex` (port 8882), make a throw-away application password with `studio wp user application-password create admin "<name>" --porcelain`, and revoke it with `… delete admin <uuid>`. It answers in several seconds per request.
+- **Media paging and the 500+ grid:** seed with a loop of tiny PNG `POST /media` calls, then delete them by ID at the end.
+- **Thumbnail bandwidth:** `nettop` does not count Quill's loopback traffic, but `nettop -m tcp -n -x -s 1 -L 14 -J bytes_in,bytes_out` shows the Studio node and PHP processes' byte counts.
+- **Needs a person.** WordPress's Authorize Application page (browsers are read-only for the agent; replay the redirect instead: `open "quill://authorize?nonce=<nonce from the authorize URL>&site_url=…&user_login=admin&password=<new application password>"`), switching System Settings to Dark (a system setting), and VoiceOver.
 - **Timing.** A toolbar click within about a second of typing was ignored on several runs; pause a second after typing before clicking Save Draft, Connect or similar. A Finder `open` leaves Quill behind Finder's window: click Quill's sidebar or press the Finder Dock icon to bring the right one forward before the next drag. In an open panel the first click on **Open** after selecting a row is swallowed; click it twice.
 - **Clipboards.** Plain text: `write_clipboard`. A PNG: `osascript -e 'set the clipboard to (read (POSIX file "…/second.png") as «class PNGf»)'`. HTML with its plain-text flavor (what a web page or app puts there): `swiftc -O Scripts/paste-harness/setpb.swift -o setpb`, then `setpb clip.html clip.txt`; the pairs in `Scripts/fixtures/paste/` work as they are. Overwrite the clipboard when you are done with anything secret on it.
 - **Typed paths.** `⌘⇧G` in an open panel takes a path (`~/Documents/…/file.png`), then Return.
@@ -4974,10 +4986,10 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] **Move Block Up / Down from the keyboard.** With the caret mid-paragraph, press ⌃⌘↑ and ⌃⌘↓ (not Edit menu clicks) → the paragraph moves and the caret keeps its place.
 - [ ] **Autoscroll during a drag.** In a post with about 60 paragraphs, drag the last paragraph's marker to the top edge of the editor and hold → the editor scrolls up and the amber line follows; let go → the block lands at the top.
 - [ ] **Other drags are unchanged.** Drag selected text within the post → the normal thin drop cursor shows, not the amber line, and the text moves. Grab an embed itself (not its marker) and drop it inside a column → it lands inside the column as before. Drop an image from Finder → it still uploads.
-- [ ] **Toolbar pane buttons.** On a new local draft: with the Outline open, click Post Settings → settings show (the panel stays open); click it again → the panel closes. With Evaluate's results showing, Post Settings switches to settings, and the Evaluate button closes the results (it is disabled while a review runs). Outline from Post Settings switches to the Outline. The View menu lists Hide Sidebar (⌃⌘S), Show Outline and Show Post Settings (⌥⌘I) in that order; with the Outline open, Show Post Settings switches to settings and the sidebar stays, and the item then reads Hide Post Settings. ⌃⌘S hides and shows the sidebar from the editor. In Media the item reads Show Media Info, is disabled with no file selected, and opens file details once one is.
+- [ ] **Toolbar pane buttons.** On a new local draft: with the Outline open, click Post Settings → settings show (the panel stays open); click it again → the panel closes. With Evaluate's results showing, Post Settings switches to settings, and the Evaluate button closes the results (it is disabled while a review runs). Outline from Post Settings switches to the Outline. The View menu lists Hide Sidebar (⌃⌘S), Show Code View, Show Outline and Show Post Settings (⌥⌘I) in that order; with the Outline open, Show Post Settings switches to settings and the sidebar stays, and the item then reads Hide Post Settings. ⌃⌘S hides and shows the sidebar from the editor. In Media the item reads Show Media Info, is disabled with no file selected, and opens file details once one is.
 - [ ] **Outline: opening, rows and navigation.** On a new local draft with an intro, three H2 sections (one with an H3), an Accordion and a final table: the toolbar's Outline button and ⌃⌘O open and close the pane; it lists every top-level block, not the empty paragraph after the table, with no Headings/Blocks switch. A heading row shows its text in semibold; every other row names its type alone ("Paragraph", "Table"), and each row's marker is the one beside its block in the editor. The list sits on the same grey as Post Settings in light and dark, with no row separators. Typing in a heading updates its row. A click selects a row, puts the caret there and leaves keyboard focus in the list; ↑/↓ move the selection without moving the editor; Return or a double-click goes there with focus in the editor; Esc hands focus back with the caret where the outline put it. The bar beside a row follows the caret's block, and is hidden while that row is the selected one; scrolling the editor leaves it where it is. With the pane open, switch to another post → its rows show, nothing selected.
 - [ ] **Outline: moving** (the ⌘ steps need a person: computer use's `left_click_drag` holds no modifier). In a post of about 40 blocks: drag a paragraph row and a heading row without ⌘ → each moves alone. Select a heading row and hold ⌘ → its section is tinted (through the block before the next heading of the same or a higher level); let go → the tint goes; on a paragraph row ⌘ tints nothing. Hold ⌘, then drag the heading row → the whole section moves, including to a gap before a lower heading (an H2 before an H3). Drop a row or section on its own place → nothing happens and ⌘Z has no new step. Each move is one ⌘Z and shows as a move in the change bars. Mid-drag, the dragged row's icon and text are legible in light and dark. The right-click menu has Go to Block, Move Block Up/Down and, on a heading, Move Section Up/Down, each disabled where it can't move. With code view open, a move beeps and changes nothing. Agent note: a plain drag only completes with computer use's `left_click_drag`, at least ~60pt long.
-- [ ] **Outline: keyboard.** ⌃⌘O from the editor opens the pane with the list focused. Click a heading row and press ⌃⌘↑ twice quickly → the heading moves up two blocks and focus stays in the list; ⇧⌃⌘↑ and ⇧⌃⌘↓ move its whole section to the next section boundary. Edit → Move Section Up/Down are enabled only with a heading selected in the focused list, each only when the section can move that way; Move Block Up/Down always read so. With a paragraph selected, ⇧⌃⌘↓ beeps and leaves the selection where it is. In the editor ⌃⌘↑ moves only the caret's block and ⇧⌃⌘↑ does nothing. ⌃⌘O in the focused list closes the pane and the next keystroke lands at the editor's caret. A pass with no mouse: ⌃⌘O, ↓, ⌃⌘↓, Return, type.
+- [ ] **Outline: keyboard.** ⌃⌘O from the editor opens the pane with the list focused. Click a heading row and press ⌃⌘↑ twice quickly → the heading moves up two blocks and focus stays in the list; ⇧⌃⌘↑ and ⇧⌃⌘↓ move its whole section to the next section boundary. Edit → Move → Section Up/Down are enabled only with a heading selected in the focused list, each only when the section can move that way; Move Block Up/Down always read so. With a paragraph selected, ⇧⌃⌘↓ beeps and leaves the selection where it is. In the editor ⌃⌘↑ moves only the caret's block and ⇧⌃⌘↑ does nothing. After a move from the list, ⌘Z undoes it and ⇧⌘Z redoes it with focus still in the list (↓ moves the row selection), and Edit → Undo / Redo there are enabled only when there is something to undo or redo. ⌃⌘O in the focused list closes the pane and the next keystroke lands at the editor's caret. A pass with no mouse: ⌃⌘O, ↓, ⌃⌘↓, Return, type.
 - [ ] **Outline: ⌃⌘O three times.** With the caret in the editor, press ⌃⌘O (the pane opens, list focused), ⌃⌘O again (it closes, the next keystroke lands at the caret), then ⌃⌘O a third time → the pane opens with keyboard focus in the list (↓ moves the row selection, not the caret) and the View menu reads Hide Outline; a fourth ⌃⌘O closes the pane rather than just focusing the list (regression row 359).
 - [ ] **Outline: the editor's own moves and the list's end.** With the pane open and a row selected, type a new paragraph at the top and, at once, drag another block by its grip in the editor → the rows show the new paragraph and the move, and the selection stays on its own block. In a post that ends in a table, drag a row below the last row → the block lands after the table, with no empty paragraph left between them. Switch to another post with the pane open, then to a second post with the same body → each time the bar shows beside the row of the block holding the caret (regression rows 355, 357, 358).
 - [ ] **Outline: a long post.** With the pane open in a post of a few hundred blocks, type steadily → no visible lag.
@@ -6036,6 +6048,8 @@ Each row is a documented gotcha from `CLAUDE.md`. ✅ = automated test, 👁 = m
 | 359 | ⌃⌘O to open, close and reopen the Outline left the reopened pane without list focus: the View menu still read Show Outline and the next ⌃⌘O focused the list instead of closing it. `OutlinePanel` read the focus request against the rows left from the close, then `onChange(of: inspectorPane)`'s `resetOutline()` removed that `List`. `toggleOutline`'s `.open` now calls `resetOutline()` before raising `outlineFocusRequested` | 👁 §7.3 (SwiftUI focus; no unit seam) |
 | 360 | `revealTopLevel` (a click or Return on an Outline row) takes an index from Swift, so one outside the movable blocks (-1, `movableCount`, 1.5, a string) must leave the caret alone; `focusEditor: true` places the caret and focuses the editor | ✅ `test-editor-outline.js` `'revealTopLevel ignores an index outside the movable blocks, and focusEditor focuses'` + 👁 §7.3 |
 | 361 | When the Outline matches rows by (kind, level, title), with no move to follow, two rows that read the same (two separators) must each take a different previous row, or the `List` gets a duplicate ID | ✅ `OutlineModelTests.repeatedRowsEachKeepTheirOwnIDWhenMatchedByTitle` |
+| 362 | ⌘Z and Edit → Undo did nothing with keyboard focus in the Outline list (the menu item was greyed out): Undo is the editor page's own history, and the list is not in the web view's responder chain. The list now answers `undo:` / `redo:` with `.onCommand`, calling `window.undoFromOutline`, enabled from the page's `historyChanged` message (run log 2026-12-06, issue 1) | ✅ `test-editor-outline.js` `'undoFromOutline undoes and redoes a move without focusing the editor'`, `'undoFromOutline returns false with nothing to undo, and refuses in code view'`, `'undoFromOutline still undoes with the find bar open'`, `'historyChanged posts whether undo and redo can run, only when that changes'` + `EditorCoordinatorBridgeTests.historyChangedMessageReachesTheCallback` + 👁 §7.3 |
+| 363 | Undoing a move of a section past a same-shaped one (H2 and a paragraph each) moved the Outline's selection to the other heading: an undo sends no `moved`, and `OutlineGeometry.rows` kept IDs by position whenever the (kind, level) sequence matched. Position is now used only when at most one title changed (typing); otherwise rows match by title | ✅ `OutlineModelTests.undoingASwapOfSameShapedSectionsKeepsEachRowOnItsBlock` (and `rowIDsSurviveATextEdit` for typing) |
 
 ---
 

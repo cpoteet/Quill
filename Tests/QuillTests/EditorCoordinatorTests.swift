@@ -434,6 +434,18 @@ private final class Box<T>: @unchecked Sendable {
         #expect(received.value == [5, -1])
     }
 
+    @Test func historyChangedMessageReachesTheCallback() async {
+        // The Outline list's Edit → Undo / Redo are enabled from this.
+        let received = Box<[[Bool]]>([])
+        coordinator.onHistoryChanged = { received.value.append([$0, $1]) }
+        deliver("historyChanged", ["undo": true, "redo": false])
+        deliver("historyChanged", ["undo": false, "redo": true])
+        deliver("historyChanged", ["undo": "yes"])
+        deliver("historyChanged", "nonsense")
+        await drainMainQueue()
+        #expect(received.value == [[true, false], [false, true]])
+    }
+
     @Test func codeViewMessageReachesTheCallback() async {
         // View → Show/Hide Code View names itself from this.
         let received = Box<[Bool]>([])

@@ -100,6 +100,8 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
     var onOutlineChanged: ((OutlineSnapshot) -> Void)?
     var onOutlineCurrent: ((Int) -> Void)?
     var onCodeViewChanged: ((Bool) -> Void)?
+    /// Whether the editor can undo and redo: the Outline list's Edit → Undo / Redo follow it.
+    var onHistoryChanged: ((_ undo: Bool, _ redo: Bool) -> Void)?
     var aiEnabled: Bool = false
     /// The Outline pane is open: its feed is re-opened when the editor (re)loads.
     var outlineOpen: Bool = false
@@ -273,6 +275,10 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
             DispatchQueue.main.async { self.onTriggerGenerate?() }
         case "triggerEvaluate":
             DispatchQueue.main.async { self.onTriggerEvaluate?() }
+        case "historyChanged":
+            guard let body = message.body as? [String: Any],
+                  let undo = body["undo"] as? Bool, let redo = body["redo"] as? Bool else { return }
+            DispatchQueue.main.async { self.onHistoryChanged?(undo, redo) }
         case "codeViewChanged":
             guard let active = message.body as? Bool else { return }
             DispatchQueue.main.async { self.onCodeViewChanged?(active) }

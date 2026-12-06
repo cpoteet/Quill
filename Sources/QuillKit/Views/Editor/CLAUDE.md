@@ -46,6 +46,7 @@ Entries shown as a title only have their full text in `docs/swift-gotchas.md`, o
 - The Outline pane trusts nothing it hasn't just been sent
 - The Outline's ⌘ section drag is the List's own single-row `.onMove`
 - The Outline's rows are drawn so the List's drag image stays legible, and the pane paints the window background
+- **The Outline list answers Edit → Undo / Redo itself** — it is outside the web view's responder chain, so without `OutlinePanel`'s `.onCommand(undo:/redo:)` the menu items grey out and ⌘Z does nothing there. They call `window.undoFromOutline` and are enabled from the page's `historyChanged` message; a `nil` action greys the item.
 - **Refresh reloads the open post** — `SidebarView`'s refresh bumps `appState.editorReloadToken`; `PostEditorView.reloadIfClean()` fetches the post and applies it only when nothing is unsaved, no save is running and the server copy changed (`applyRemotePost`). A post load is hidden behind `EditorLoadingCover` (private to `PostEditorView.swift`).
 
 ## Cross-cutting gotchas that apply here

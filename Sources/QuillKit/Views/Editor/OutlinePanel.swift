@@ -26,6 +26,11 @@ struct OutlinePanel: View {
     @Binding var focusRequested: Bool
     /// Reports whether the list holds keyboard focus.
     let onFocusChange: (Bool) -> Void
+    /// Edit → Undo / Redo (⌘Z, ⇧⌘Z) with keyboard focus in the list, which is outside the web
+    /// view's responder chain: without these the menu items are greyed out and the keys do
+    /// nothing. nil when there is nothing to undo or redo, which greys the item.
+    let onUndo: (() -> Void)?
+    let onRedo: (() -> Void)?
 
     @FocusState private var listFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
@@ -284,6 +289,8 @@ struct OutlinePanel: View {
             onReveal(row, true)
         }
         .onExitCommand { onEscape() }
+        .onCommand(Selector(("undo:")), perform: onUndo)
+        .onCommand(Selector(("redo:")), perform: onRedo)
         // ⌃⌘↑/↓ and ⇧⌃⌘↑/↓ are Edit menu commands. One that reaches the list is a disabled
         // Move Section (a non-heading row selected), and the List would read it as an arrow and
         // move the selection: a second press could then land on a heading and move its section.

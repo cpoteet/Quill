@@ -70,6 +70,11 @@ public struct PostEditorView: View {
     // Set from a move's request until the snapshot it produced has arrived, so a second move is
     // never computed from rows the first one has already changed.
     @State private var outlineMovePending = false
+    // Whether the editor can undo and redo, from the page's historyChanged; the Outline list's
+    // Edit → Undo / Redo follow it. Not reset in loadItem(): it mirrors the page, which posts it
+    // again on every setContent, and keeps its history when a post with the same body skips one.
+    @State private var editorCanUndo = false
+    @State private var editorCanRedo = false
     @State private var outlineAwaitedRev: Int? = nil
     @State private var outlineFocusRequested = false
 
@@ -228,6 +233,10 @@ public struct PostEditorView: View {
                         outlineCurrent = index
                     },
                     onCodeViewChanged: { appState.editorInCodeView = $0 },
+                    onHistoryChanged: { undo, redo in
+                        editorCanUndo = undo
+                        editorCanRedo = redo
+                    },
                     outlineOpen: inspectorPane == .outline,
                     aiEnabled: appState.aiEnabled,
                     hasTextSelection: hasTextSelection
@@ -529,7 +538,9 @@ public struct PostEditorView: View {
                 onEscape: focusEditor,
                 onMove: { rev, from, to, gap in Task { await moveFromOutline(rev: rev, from: from, to: to, gap: gap) } },
                 focusRequested: $outlineFocusRequested,
-                onFocusChange: { appState.outlineHasFocus = $0 }
+                onFocusChange: { appState.outlineHasFocus = $0 },
+                onUndo: outlineLoaded && !outlineInCodeView && editorCanUndo ? { undoFromOutline(redo: false) } : nil,
+                onRedo: outlineLoaded && !outlineInCodeView && editorCanRedo ? { undoFromOutline(redo: true) } : nil
             )
         } else if shownInspectorPane == .evaluation {
             EvaluationPanel(
@@ -977,6 +988,15 @@ public struct PostEditorView: View {
 
     /// Code view is open: the pane says the outline is unavailable and acts on nothing.
     private var outlineInCodeView: Bool { outlineSnapshot?.codeView ?? false }
+
+    /// ⌘Z / ⇧⌘Z from the Outline list. Keyboard focus stays in the list, as after a move.
+    private func undoFromOutline(redo: Bool) {
+        guard let wv = editorWebView else { NSSound.beep(); return }
+        Task {
+            let done = try? await wv.evaluateJavaScript("window.undoFromOutline(\(redo))")
+            if (done as? Bool) != true { NSSound.beep() }
+        }
+    }
 
     private func resetOutline() {
         outlineSnapshot = nil

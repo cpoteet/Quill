@@ -6792,6 +6792,21 @@
       }).run()
     })
 
+    // The toolbar's Undo and Redo, and Swift's copy for the Outline list's Edit → Undo / Redo,
+    // which the list answers itself: it is not in the web view's responder chain. Posted only
+    // when the pair changes; setContent clears _historySent so every load posts it.
+    let _historySent = null
+    function _syncHistoryState() {
+      const undo = editor.can().undo()
+      const redo = editor.can().redo()
+      _undoBtn.disabled = !undo
+      _redoBtn.disabled = !redo
+      const key = `${undo}${redo}`
+      if (key === _historySent) return
+      _historySent = key
+      window.webkit?.messageHandlers?.historyChanged?.postMessage({ undo, redo })
+    }
+
     function updateToolbar() {
       if (codeViewActive) return
       if (_toolbarIdle) { _clearToolbarContext(); return }
@@ -6818,8 +6833,7 @@
         item.classList.toggle('active', item.dataset.headingLevel === headingLevel)
       })
       // Undo / Redo
-      _undoBtn.disabled = !editor.can().undo()
-      _redoBtn.disabled = !editor.can().redo()
+      _syncHistoryState()
       // Embed / footnote buttons
       _embedBtn.disabled = inFootnote
       _footnoteBtn.disabled = inFootnote
@@ -6928,8 +6942,7 @@
       })
       _row2Groups.forEach(el => { if (el) el.style.display = 'none' })
       _row2.classList.remove('visible')
-      _undoBtn.disabled = !editor.can().undo()
-      _redoBtn.disabled = !editor.can().redo()
+      _syncHistoryState()
     }
 
     editor.on('focus', () => {
@@ -7707,6 +7720,7 @@
       _postStats()
       if (_outlineOpen) { _outlineCurrentSent = null; _outlinePost(true, null, true); _outlineOnSelection() }
       _toolbarIdle = true
+      _historySent = null
       updateToolbar()
     }
     window.openFindBar = _openFindBar
@@ -8239,6 +8253,15 @@
       editor.view.dispatch(result.tr)
       _selectAfterMove(result.start, null)
       _outlineMoved(range.from, range.to, result.start)
+    }
+
+    // ⌘Z / ⇧⌘Z and Edit → Undo / Redo with keyboard focus in the Outline list. No focus():
+    // keyboard focus stays in the native pane, as after a move from it. Not _blockMoveAllowed():
+    // the editor's own ⌘Z works with the find bar or a menu open, and historyChanged, which
+    // enables the menu items, knows nothing of them.
+    window.undoFromOutline = redo => {
+      if (codeViewActive || _aiOperation()) return false
+      return redo ? editor.commands.redo() : editor.commands.undo()
     }
 
     window.moveBlock = direction => {

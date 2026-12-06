@@ -21,6 +21,7 @@ let win
 const sentToSwift = []
 const posted = []
 const currents = []
+const histories = []
 
 before(async () => {
   const html = fs.readFileSync(htmlPath, 'utf8')
@@ -53,6 +54,7 @@ before(async () => {
     contentChanged: { postMessage: html => sentToSwift.push(html) },
     outlineChanged: { postMessage: m => posted.push(m) },
     outlineCurrent: { postMessage: i => currents.push(i) },
+    historyChanged: { postMessage: m => histories.push(m) },
   } }
 
   editor = await new Promise((resolve, reject) => {
@@ -70,6 +72,7 @@ afterEach(() => {
   win.setOutlineActive?.(false)
   posted.length = 0
   currents.length = 0
+  histories.length = 0
 })
 
 const TRAILING = () => new Set(['table', 'galleryBlock', 'embedBlock', 'gutenbergPassthrough', 'horizontalRule'])
@@ -647,6 +650,78 @@ describe('bridge', () => {
     assert.notEqual(saved(), before)
     editor.commands.undo()
     assert.equal(saved(), before)
+  })
+
+  // ⌘Z and Edit → Undo with keyboard focus in the Outline list: the list is not in the web
+  // view's responder chain, so Swift calls this instead (run log 2026-12-06, issue 1).
+  test('undoFromOutline undoes and redoes a move without focusing the editor', async () => {
+    load([H(2, 'A'), P('a'), H(2, 'B'), P('b')].join('\n\n'))
+    const before = saved()
+    win.setOutlineActive(true)
+    await wait(50) // a focus the load scheduled for the next frame
+    const view = editor.view
+    view.dom.blur()
+    const original = view.focus
+    let focused = 0
+    view.focus = function () { focused++; return original.call(this) }
+    try {
+      assert.ok(win.moveFromOutline(lastRev(), 2, 4, 0))
+      const moved = saved()
+      assert.equal(win.undoFromOutline(false), true)
+      assert.equal(saved(), before)
+      assert.equal(win.undoFromOutline(true), true)
+      assert.equal(saved(), moved)
+      await wait(50)
+      assert.equal(focused, 0)
+      assert.equal(view.hasFocus(), false)
+    } finally {
+      view.focus = original
+    }
+  })
+
+  test('undoFromOutline returns false with nothing to undo, and refuses in code view', () => {
+    load([H(2, 'A'), P('a'), H(2, 'B'), P('b')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.equal(win.undoFromOutline(false), false, 'nothing to undo')
+    assert.equal(win.undoFromOutline(true), false, 'nothing to redo')
+    assert.ok(win.moveFromOutline(lastRev(), 2, 4, 0))
+    const moved = saved()
+    codeView()
+    try {
+      assert.equal(win.undoFromOutline(false), false)
+    } finally {
+      codeView()
+    }
+    assert.equal(saved(), moved)
+  })
+
+  test('undoFromOutline still undoes with the find bar open', () => {
+    load([H(2, 'A'), P('a'), H(2, 'B'), P('b')].join('\n\n'))
+    const before = saved()
+    win.setOutlineActive(true)
+    assert.ok(win.moveFromOutline(lastRev(), 2, 4, 0))
+    win.openFindBar()
+    try {
+      assert.equal(win.undoFromOutline(false), true)
+    } finally {
+      win.document.getElementById('find-close').click()
+    }
+    assert.equal(saved(), before)
+  })
+
+  test('historyChanged posts whether undo and redo can run, only when that changes', () => {
+    load([H(2, 'A'), P('a'), H(2, 'B'), P('b')].join('\n\n'))
+    assert.deepEqual({ ...histories.at(-1) }, { undo: false, redo: false })
+    const count = histories.length
+    editor.commands.setTextSelection(endOfBlock(1))
+    assert.equal(histories.length, count, 'a selection change alone posts nothing')
+    editor.commands.insertContent('x')
+    assert.deepEqual({ ...histories.at(-1) }, { undo: true, redo: false })
+    const typed = histories.length
+    editor.commands.insertContent('y')
+    assert.equal(histories.length, typed, 'more typing posts nothing')
+    editor.commands.undo()
+    assert.deepEqual({ ...histories.at(-1) }, { undo: false, redo: true })
   })
 
   test('moveFromOutline leaves the editor unfocused', async () => {

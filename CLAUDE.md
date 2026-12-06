@@ -26,7 +26,7 @@ Runs every Swift and JS test. Current counts, every suite, the test-suite gotcha
 
 **Requirements:** Swift 6.4, macOS 27, full Xcode (`build.sh` runs `actool`, which the Command Line Tools lack). `node` + `jsdom` are installed in **`Scripts/`**, not the project root, which has no `package.json` — an ad-hoc jsdom probe script must also live in `Scripts/`, or it dies with `Cannot find module 'jsdom'`.
 
-**Computer-use testing goes on a new local draft.** Click "+ New Post" first and discard it when done. Never test edits on a published post or page — one Cmd+Z too many undoes the initial content load and empties the editor. Read the testing gotchas under "Running the manual pass with an agent" in `docs/testing-plan.md` first.
+**Computer-use testing goes on the local Studio site (`http://localhost:8881`), never production.** On Studio anything goes: edit, publish or delete any post, page or media item, since its content is disposable. Check Quill is connected to Studio before the first edit. Elsewhere, test only on a new local draft: one Cmd+Z too many undoes the initial content load and empties the editor. Quill's local drafts on this Mac aren't Studio content; leave the ones you didn't make. Read the testing gotchas under "Running the manual pass with an agent" in `docs/testing-plan.md` first.
 
 ## Key decisions
 

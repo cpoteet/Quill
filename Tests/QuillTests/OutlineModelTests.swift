@@ -133,6 +133,21 @@ import Testing
         #expect(after.first { $0.topIndex == 0 }!.id == before.first { $0.title == "Y" }!.id)
     }
 
+    @Test func undoingASwapOfSameShapedSectionsKeepsEachRowOnItsBlock() {
+        // An undo carries no `moved`, and both sections are (H2, paragraph): position alone would
+        // hand X's ID to Y, and the selection would move to the other heading.
+        let before = OutlineGeometry.rows(Self.snapshot([
+            Self.h(0, "Y", 2, end: 2), Self.p(1, "y"), Self.h(2, "X", 2, end: 4), Self.p(3, "x"),
+        ]), previous: [])
+        let after = OutlineGeometry.rows(Self.snapshot([
+            Self.h(0, "X", 2, end: 2), Self.p(1, "x"), Self.h(2, "Y", 2, end: 4), Self.p(3, "y"),
+        ], rev: 2), previous: before)
+        let id = { (rows: [OutlineRow], title: String) in rows.first { $0.title == title }!.id }
+        for title in ["X", "x", "Y", "y"] {
+            #expect(id(after, title) == id(before, title), "\(title)")
+        }
+    }
+
     @Test func swappingSameTitledSectionsKeepsTheMovedRowsID() {
         // Two sections that read the same: only `moved` can tell them apart.
         let same = Self.snapshot([
