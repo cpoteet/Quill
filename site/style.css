@@ -14,8 +14,6 @@
   --color-accent-line:  rgba(162, 104, 20, 0.35);
   --color-code-bg:      rgba(26, 26, 26, 0.06);
   --color-on-accent:    #FFFFFF;
-  --color-button:       #A66300;
-  --color-button-hover: #8F5500;
   --color-selection:    rgba(199, 119, 0, 0.26);
 
   --font-sans: 'IBM Plex Sans', sans-serif;
@@ -233,7 +231,7 @@ kbd {
 
 /* ── Buttons ── */
 .btn-primary {
-  background: var(--color-button);
+  background: var(--color-accent);
   color: var(--color-on-accent);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -246,7 +244,7 @@ kbd {
 }
 
 .btn-primary:hover {
-  background: var(--color-button-hover);
+  background: var(--color-accent-hover);
 }
 
 .btn-primary--large {
@@ -428,7 +426,7 @@ kbd {
 }
 
 .nav--open .nav__toggle {
-  background: var(--color-button);
+  background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
