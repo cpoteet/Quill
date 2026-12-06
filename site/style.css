@@ -8,12 +8,14 @@
   --color-hairline:     rgba(26, 26, 26, 0.09);
   --color-accent:       #C77700;
   --color-accent-hover: #AD6800;
-  --color-accent-text:  #A26814;
+  --color-accent-text:  #965E12;
   --color-label:        #8F5B0E;
   --color-accent-soft:  rgba(199, 119, 0, 0.10);
   --color-accent-line:  rgba(162, 104, 20, 0.35);
   --color-code-bg:      rgba(26, 26, 26, 0.06);
   --color-on-accent:    #FFFFFF;
+  --color-button:       #A66300;
+  --color-button-hover: #8F5500;
   --color-selection:    rgba(199, 119, 0, 0.26);
 
   --font-sans: 'IBM Plex Sans', sans-serif;
@@ -223,9 +225,15 @@ kbd {
   .t-learn-chevron, .t-learn-arm { transition: none !important; }
 }
 
+/* ── Focus ── */
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
 /* ── Buttons ── */
 .btn-primary {
-  background: var(--color-accent);
+  background: var(--color-button);
   color: var(--color-on-accent);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -238,7 +246,7 @@ kbd {
 }
 
 .btn-primary:hover {
-  background: var(--color-accent-hover);
+  background: var(--color-button-hover);
 }
 
 .btn-primary--large {
@@ -420,7 +428,7 @@ kbd {
 }
 
 .nav--open .nav__toggle {
-  background: var(--color-accent);
+  background: var(--color-button);
   color: var(--color-on-accent);
 }
 

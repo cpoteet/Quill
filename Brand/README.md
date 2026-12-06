@@ -11,5 +11,5 @@ website, press, future icon work).
 Three copies are derived from this file. If the logo changes, regenerate all three:
 
 - `AppIcon.icon/Assets/feather.svg`: the same paths, scaled onto a 1024 canvas and recoloured white for the app icon
-- `site/images/quill-icon.svg`: the same paths and scale, black on an `#F4F4F4` square, for the website's favicon, nav and footer
+- `site/images/quill-icon.svg`: the same paths and scale, white on the app icon's `#C77700` amber square, for the website's favicon, nav, footer and closing section
 - `Sources/QuillKit/QuillMark.swift`: the same paths as a SwiftUI `Shape`, drawn in the empty states
