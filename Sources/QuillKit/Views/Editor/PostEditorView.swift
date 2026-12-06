@@ -204,11 +204,11 @@ public struct PostEditorView: View {
                         }
                     },
                     onTriggerEvaluate: {
-                        if !isEvaluating {
-                            inspectorPane = .evaluation
-                            if evaluation == nil && evaluationSetupError == nil {
-                                evaluationTask = Task { await executeEvaluation() }
-                            }
+                        // The editor disables the button while a review runs.
+                        guard !isEvaluating else { return }
+                        inspectorPane = Self.paneButton(.evaluation, current: inspectorPane)
+                        if inspectorPane == .evaluation && evaluation == nil && evaluationSetupError == nil {
+                            evaluationTask = Task { await executeEvaluation() }
                         }
                     },
                     onImagesPasted: { images in
@@ -429,7 +429,7 @@ public struct PostEditorView: View {
                 // No withAnimation on any inspector toggle: the slide plays the same without it, and
                 // inside it the hidden inspector's last pane fades out over the one opening.
                 Button {
-                    inspectorPane = inspectorPane == .outline ? nil : .outline
+                    inspectorPane = Self.paneButton(.outline, current: inspectorPane)
                 } label: {
                     Image(systemName: "list.bullet.indent")
                 }
@@ -438,7 +438,7 @@ public struct PostEditorView: View {
             }
             ToolbarItem {
                 Button {
-                    inspectorPane = inspectorPane == nil ? .settings : nil
+                    inspectorPane = Self.paneButton(.settings, current: inspectorPane)
                 } label: {
                     Image(systemName: "sidebar.right")
                 }
@@ -1049,6 +1049,13 @@ public struct PostEditorView: View {
             return
         }
         Task { await moveFromOutline(rev: target.rev, from: target.from, to: target.to, gap: target.gap) }
+    }
+
+    /// A pane's toolbar button (Outline, Post Settings, Evaluate): shows its pane, or closes the
+    /// inspector when that pane is already showing. Never a plain show/hide, which from another
+    /// pane would close it rather than switch.
+    static func paneButton(_ pane: InspectorPane, current: InspectorPane?) -> InspectorPane? {
+        current == pane ? nil : pane
     }
 
     enum OutlineToggle: Equatable { case open, focusList, close }

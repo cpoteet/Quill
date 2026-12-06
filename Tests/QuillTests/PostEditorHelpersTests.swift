@@ -606,6 +606,28 @@ import Testing
         #expect(PostEditorView.outlineSectionMoveTarget(selected: rows[1], snapshot: s, outlineFocused: true, up: false) == nil)
     }
 
+    // MARK: - Toolbar pane buttons
+
+    @Test func paneButtonOpensAClosedInspectorOnItsPane() {
+        for pane in [InspectorPane.settings, .outline, .evaluation] {
+            #expect(PostEditorView.paneButton(pane, current: nil) == pane)
+        }
+    }
+
+    @Test func paneButtonSwitchesFromAnotherPane() {
+        // Post Settings from the Outline or Evaluate shows settings; it used to close the inspector.
+        #expect(PostEditorView.paneButton(.settings, current: .outline) == .settings)
+        #expect(PostEditorView.paneButton(.settings, current: .evaluation) == .settings)
+        #expect(PostEditorView.paneButton(.outline, current: .settings) == .outline)
+        #expect(PostEditorView.paneButton(.evaluation, current: .outline) == .evaluation)
+    }
+
+    @Test func paneButtonClosesItsOwnPane() {
+        for pane in [InspectorPane.settings, .outline, .evaluation] {
+            #expect(PostEditorView.paneButton(pane, current: pane) == nil)
+        }
+    }
+
     // MARK: - ⌃⌘O
 
     @Test func controlCommandOOpensAClosedPane() {
