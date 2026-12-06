@@ -8264,7 +8264,7 @@
       _trackMove(result.tr, range.from, range.to, result.start)
       editor.view.dispatch(result.tr)
       _selectAfterMove(result.start, null)
-      _outlineMoved(range.from, range.to, result.start)
+      _outlineMoved(range.from, range.to, result.start, result.tr.before)
     }
 
     // ⌘Z / ⇧⌘Z and Edit → Undo / Redo with keyboard focus in the Outline list. No focus():
@@ -8291,7 +8291,7 @@
       _trackMove(result.tr, index, index + 1, result.start)
       editor.view.dispatch(result.tr)
       _selectAfterMove(result.start, offset, !!selection.node)
-      _outlineMoved(index, index + 1, result.start)
+      _outlineMoved(index, index + 1, result.start, result.tr.before)
       return true
     }
 
@@ -8300,6 +8300,8 @@
     // 2026-12-05-outline-single-view-design.md. Nothing is built, posted or listened for while
     // the pane is closed (_outlineOpen false).
     let _outlineOpen = false
+    // Moves and pane deletes, newest last, for _outlineReplayed.
+    let _outlineEdits = []
     let _outlineRev = 0
     let _outlineLastJSON = null
     let _outlineTimer = null
@@ -8318,21 +8320,34 @@
       _outlineTimer = null
     }
 
-    // rev counts the snapshots that differ from the one before, plus every move and every new
-    // post: two same-shaped sections swapped, or two empty drafts, leave the snapshot as it was,
-    // but its rows now mean other text.
-    function _outlinePost(force, moved, newDocument) {
+    // rev counts the snapshots that differ from the one before, plus every move, every delete
+    // from the pane and every new post: two same-shaped sections swapped, or two empty drafts,
+    // leave the snapshot as it was, but its rows now mean other text.
+    // `removed` ({ from, to }) is a delete from the pane, so Swift's row IDs follow their blocks
+    // past it rather than a deleted row's ID passing to a same-looking row below. An undo or redo
+    // of a move or a pane delete posts that edit's mapping (`_outlineReplayed`), `inserted` for an
+    // undone delete.
+    function _outlinePost(force, moved, newDocument, removed) {
       if (!_outlineOpen) return
       _outlineCancelBuild()
+      const doc = editor.state.doc
+      let inserted = null
+      if (newDocument) _outlineEdits = []
+      else if (!moved && !removed) {
+        const replay = _outlineReplayed(_outlinePostedDoc, doc)
+        if (replay) { moved = replay.moved || null; removed = replay.removed || null; inserted = replay.inserted || null }
+      }
       const snapshot = _outlineBuild()
       const json = JSON.stringify(snapshot)
       const changed = json !== _outlineLastJSON
-      _outlinePostedDoc = editor.state.doc
-      if (!changed && !force && !moved) { _outlineSendWaitingCurrent(); return }
-      if (changed || moved || newDocument) _outlineRev++
+      _outlinePostedDoc = doc
+      if (!changed && !force && !moved && !removed && !inserted) { _outlineSendWaitingCurrent(); return }
+      if (changed || moved || newDocument || removed || inserted) _outlineRev++
       _outlineLastJSON = json
       const message = { rev: _outlineRev, snapshot }
       if (moved) message.moved = moved
+      if (removed) message.removed = removed
+      if (inserted) message.inserted = inserted
       // The visual editor is hidden: the list can neither reveal nor move a block.
       if (codeViewActive) message.codeView = true
       window.webkit?.messageHandlers?.outlineChanged?.postMessage(message)
@@ -8349,8 +8364,35 @@
     // made it: swapping two same-looking blocks leaves the snapshot as it was, so without the rev
     // a list move computed before the swap would land on the other block, and the selected row
     // would stay put instead of following its block.
-    function _outlineMoved(from, to, start) {
-      _outlinePost(true, { from, to, newFrom: topLevelIndexAt(editor.state.doc, start) })
+    function _outlineMoved(from, to, start, before) {
+      const moved = { from, to, newFrom: topLevelIndexAt(editor.state.doc, start) }
+      _outlinePost(true, moved)
+      _outlineRecord(before, { moved })
+    }
+
+    // Every move and every delete from the pane while it is open, by the documents on either side
+    // of it, so an undo or redo that lands on one posts its mapping and a new rev. Undoing a swap
+    // of two same-looking blocks leaves the snapshot as it was, so without a new rev a delete or
+    // move computed before the undo would land on the other block; and an undone delete brings
+    // back a row that would take a same-looking row's ID, and its selection, by title.
+    function _outlineRecord(before, edit) {
+      if (!_outlineOpen) return
+      _outlineEdits.push({ before, after: editor.state.doc, ...edit })
+      if (_outlineEdits.length > 50) _outlineEdits.shift()
+    }
+
+    function _outlineReplayed(prev, now) {
+      if (!prev || prev === now) return null
+      for (let i = _outlineEdits.length - 1; i >= 0; i--) {
+        const e = _outlineEdits[i]
+        if (prev.eq(e.after) && now.eq(e.before)) {
+          if (e.removed) return { inserted: e.removed }
+          const n = e.moved.to - e.moved.from
+          return { moved: { from: e.moved.newFrom, to: e.moved.newFrom + n, newFrom: e.moved.from } }
+        }
+        if (prev.eq(e.before) && now.eq(e.after)) return e.removed ? { removed: e.removed } : { moved: e.moved }
+      }
+      return null
     }
 
     // Posts an edit still inside the throttle before a move, so the list Swift holds is the one
@@ -8396,6 +8438,7 @@
       _outlinePostedDoc = null
       _outlineCurrentWaiting = false
       _outlineOpen = next
+      _outlineEdits = []
       if (!next) {
         _outlineLastJSON = null
         return
@@ -8469,7 +8512,36 @@
       editor.view.dispatch(result.tr)
       _selectAfterMove(result.start, null, false, false)
       _outlineScrollTo(result.start)
-      _outlineMoved(from, to, result.start)
+      _outlineMoved(from, to, result.start, result.tr.before)
+      return _outlineRev
+    }
+
+    // Delete Block and Delete Section from the pane, with every check a move makes. Returns the
+    // new rev, or false when refused. The caret goes to the block that took the deleted ones'
+    // place, or the last listed block when they were the last; Swift selects that row by the same
+    // rule (OutlineGeometry.selectionAfterRemoval). Keyboard focus stays in the pane.
+    window.deleteFromOutline = (rev, from, to) => {
+      if (!_outlineOpen) return false
+      if (!_blockMoveAllowed() || rev !== _outlineRev) return _outlineRefuse()
+      if (JSON.stringify(_outlineBuild()) !== _outlineLastJSON) return _outlineRefuse()
+      const doc = editor.state.doc
+      const count = movableCount(doc)
+      if (![from, to].every(Number.isInteger) || from < 0 || from >= count || to <= from || to > count) return _outlineRefuse()
+      const block = to === from + 1 && from !== generatedTrailingIndex(doc, TRAILING_PARAGRAPH_AFTER)
+      const section = doc.child(from).type.name === 'heading' && to === outlineSectionEnd(doc, from, TRAILING_PARAGRAPH_AFTER)
+      if (!block && !section) return _outlineRefuse()
+      const result = deleteTopLevelBlocks(editor.state, from, to, TRAILING_PARAGRAPH_AFTER)
+      // Null only for the post's one empty paragraph: nothing to delete, and no undo step.
+      if (!result) return _outlineRev
+      editor.view.dispatch(result.tr)
+      const after = editor.state.doc
+      let at = Math.min(from, movableCount(after) - 1)
+      if (at > 0 && at === generatedTrailingIndex(after, TRAILING_PARAGRAPH_AFTER)) at--
+      const start = topLevelPos(after, at)
+      _selectAfterMove(start, null, false, false)
+      _outlineScrollTo(start)
+      _outlinePost(true, null, false, { from, to })
+      _outlineRecord(result.tr.before, { removed: { from, to } })
       return _outlineRev
     }
 

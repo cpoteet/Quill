@@ -537,6 +537,7 @@ public struct PostEditorView: View {
                 isOpen: inspectorPane == .outline,
                 onEscape: focusEditor,
                 onMove: { rev, from, to, gap in Task { await moveFromOutline(rev: rev, from: from, to: to, gap: gap) } },
+                onDelete: { rev, from, to in Task { await deleteFromOutline(rev: rev, from: from, to: to) } },
                 focusRequested: $outlineFocusRequested,
                 onFocusChange: { appState.outlineHasFocus = $0 },
                 onUndo: outlineLoaded && !outlineInCodeView && editorCanUndo ? { undoFromOutline(redo: false) } : nil,
@@ -1018,9 +1019,15 @@ public struct PostEditorView: View {
     private func receiveOutline(_ snapshot: OutlineSnapshot) {
         guard outlineLoaded, inspectorPane == .outline else { return }
         if let last = outlineSnapshot, snapshot.rev < last.rev { return }
-        outlineRows = OutlineGeometry.rows(snapshot, previous: outlineRows)
+        let previous = outlineRows
+        outlineRows = OutlineGeometry.rows(snapshot, previous: previous)
         outlineSnapshot = snapshot
         if let awaited = outlineAwaitedRev, snapshot.rev >= awaited { outlineAwaitedRev = nil }
+        // Here, not after deleteFromOutline's await: this message and that result can come in
+        // either order.
+        if let removed = snapshot.removed {
+            outlineSelection = OutlineGeometry.selectionAfterRemoval(outlineSelection, previous: previous, rows: outlineRows, removed: removed)
+        }
         if let selected = outlineSelection, !outlineRows.contains(where: { $0.id == selected }) {
             outlineSelection = nil
         }
@@ -1122,28 +1129,52 @@ public struct PostEditorView: View {
     /// Returns whether the post changed. A refusal beeps; a no-op does nothing.
     @discardableResult
     func moveFromOutline(rev: Int, from: Int, to: Int, gap: Int) async -> Bool {
-        guard outlineLoaded, let source = outlineSnapshot, let wv = editorWebView else { NSSound.beep(); return false }
-        // Ignored, not refused: the first move's own snapshot is about to arrive.
-        guard !outlineMovePending, outlineAwaitedRev == nil else { return false }
-        outlineMovePending = true
-        defer { outlineMovePending = false }
-        let result = try? await wv.evaluateJavaScript("window.moveFromOutline(\(rev), \(from), \(to), \(gap))")
-        guard let number = result as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
-            NSSound.beep()
-            return false
-        }
-        let newRev = number.intValue
-        guard newRev != rev else { return false }
-        if outlineSnapshot.map({ $0.rev < newRev }) ?? false { outlineAwaitedRev = newRev }
+        guard let source = await sendOutlineEdit(rev: rev, "window.moveFromOutline(\(rev), \(from), \(to), \(gap))") else { return false }
         if source.rev == rev { announceOutlineMove(from: from, to: to, gap: gap, in: source) }
         return true
+    }
+
+    /// Delete Block, Delete Section and ⌫ from the Outline: top-level blocks `from..<to`, with the
+    /// same checks and refusals as a move. The selection follows in `receiveOutline`.
+    @discardableResult
+    func deleteFromOutline(rev: Int, from: Int, to: Int) async -> Bool {
+        guard let source = await sendOutlineEdit(rev: rev, "window.deleteFromOutline(\(rev), \(from), \(to))") else { return false }
+        if source.rev == rev {
+            let block = source.blocks.first { $0.index == from }
+            let kind = to > from + 1 ? "section" : block?.marker.label ?? "block"
+            announce(OutlineGeometry.deletionAnnouncement(title: block?.text ?? "", kind: kind))
+        }
+        return true
+    }
+
+    /// Runs a move or delete in the editor, one at a time. The editor returns the new rev, the
+    /// current rev for a no-op, or false for a refusal, which beeps. Returns the snapshot the edit
+    /// was sent against when the post changed, nil otherwise.
+    private func sendOutlineEdit(rev: Int, _ script: String) async -> OutlineSnapshot? {
+        guard outlineLoaded, let source = outlineSnapshot, let wv = editorWebView else { NSSound.beep(); return nil }
+        // Ignored, not refused: the first edit's own snapshot is about to arrive.
+        guard !outlineMovePending, outlineAwaitedRev == nil else { return nil }
+        outlineMovePending = true
+        defer { outlineMovePending = false }
+        let result = try? await wv.evaluateJavaScript(script)
+        guard let number = result as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+            NSSound.beep()
+            return nil
+        }
+        let newRev = number.intValue
+        guard newRev != rev else { return nil }
+        if outlineSnapshot.map({ $0.rev < newRev }) ?? false { outlineAwaitedRev = newRev }
+        return source
     }
 
     private func announceOutlineMove(from: Int, to: Int, gap: Int, in snapshot: OutlineSnapshot) {
         let block = snapshot.blocks.first { $0.index == from }
         let title = block?.text ?? ""
         let kind = to > from + 1 ? "section" : block?.marker.label ?? "block"
-        let text = OutlineGeometry.announcement(movedTitle: title, kind: kind, gap: gap, in: snapshot)
+        announce(OutlineGeometry.announcement(movedTitle: title, kind: kind, gap: gap, in: snapshot))
+    }
+
+    private func announce(_ text: String) {
         NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }

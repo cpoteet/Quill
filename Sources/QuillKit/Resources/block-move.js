@@ -81,6 +81,34 @@ function moveTopLevelBlocks(state, from, to, gap, trailingAfter) {
   return { tr, start: topLevelPos(tr.doc, order.indexOf(from)) }
 }
 
+// Deletes top-level blocks from..<to: the Outline's Delete Block and Delete Section. Deleting
+// every movable block leaves one empty paragraph, as the editor's own delete does, and deleting
+// that paragraph again is null: it would only replace it with itself and add an undo step. A generated
+// paragraph left after a block it is not generated for (the table above it deleted) would become
+// a real empty block and a new row, so it goes too, as after a move.
+function deleteTopLevelBlocks(state, from, to, trailingAfter) {
+  const doc = state.doc
+  const count = movableCount(doc)
+  if (![from, to].every(Number.isInteger) || from < 0 || to <= from || to > count) return null
+  const generated = generatedTrailingIndex(doc, trailingAfter)
+  const startPos = topLevelPos(doc, from)
+  const endPos = topLevelPos(doc, to)
+  const rest = count - (to - from)
+  if (rest === 0 && to - from === 1 && doc.child(from).eq(state.schema.nodes.paragraph.create())) return null
+  const tr = state.tr
+  if (rest === 0) tr.replaceWith(startPos, endPos, state.schema.nodes.paragraph.create())
+  else tr.delete(startPos, endPos)
+  if (generated >= to && rest > 1) {
+    const index = generated - (to - from)
+    if (!trailingAfter.has(tr.doc.child(index - 1).type.name)) {
+      const pos = topLevelPos(tr.doc, index)
+      tr.delete(pos, pos + tr.doc.child(index).nodeSize)
+    }
+  }
+  tr.setMeta('closeHistory$', true)
+  return { tr }
+}
+
 function firstTextblockPos(doc, start) {
   const node = doc.nodeAt(start)
   if (!node) return null

@@ -1,6 +1,6 @@
 # Quill — Test Suite Reference
 
-_Last updated: 2026-12-06 — 991 Swift tests + 2,827 JS tests (2,826 pass, 1 skipped), no failures._
+_Last updated: 2026-12-06 — 1,004 Swift tests + 2,845 JS tests (2,844 pass, 1 skipped), no failures._
 
 This document is the authoritative reference for Quill's automated test suite and manual testing checklists. It covers how to run every test, what each test covers, and which manual checks to run before a release.
 
@@ -16,7 +16,7 @@ This document is the authoritative reference for Quill's automated test suite an
 
 `test.sh` runs both test layers in sequence and prints a pass/fail summary:
 
-1. **Swift tests** — `swift test` (991 tests)
+1. **Swift tests** — `swift test` (1,004 tests)
 2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (76 tests — pure Node, compared against WordPress's own parser)
 3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (154 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
@@ -26,7 +26,7 @@ This document is the authoritative reference for Quill's automated test suite an
 8. **JS gallery tests** — `node --test Scripts/test-editor-gallery.js` (73 tests — live Tiptap editor in jsdom)
 9. **JS container tests** — `node --test Scripts/test-editor-containers.js` (758 tests — live Tiptap editor in jsdom)
 10. **JS block move tests** — `node --test Scripts/test-editor-block-move.js` (124 tests — live Tiptap editor in jsdom; `block-move.js`, `block-grip.js` and the moves, grip and drop wiring in `editor.html`)
-11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (60 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
+11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (78 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
 12. **JS change bar tests** — `node --test Scripts/test-editor-change-bars.js` (103 tests — live Tiptap editor in jsdom; `change-bars.js` and the baseline, bridge and overlay wiring in `editor.html`)
 13. **JS passthrough tests** — `node --test Scripts/test-editor-passthrough.js` (65 tests — live Tiptap editor in jsdom)
 14. **JS footnote tests** — `node --test Scripts/test-editor-footnotes.js` (60 tests — live Tiptap editor in jsdom)
@@ -134,7 +134,7 @@ Requires `node` and the `jsdom` package, installed in **`Scripts/`** (`Scripts/p
 
 ---
 
-## Swift test suite (991 tests, 64 suites)
+## Swift test suite (1,004 tests, 64 suites)
 
 One file can hold more than one suite: `EditorCoordinatorTests.swift` holds four (`EditorCoordinatorTests`, `EditorPushDecisionTests`, `EditorCoordinatorBridgeTests`, `SyncedPatternScriptTests`), and `PostEditorHelpersTests.swift` holds three (`PostEditorHelpersTests`, `GalleryEditTests`, `SyncedPatternResultTests`), and `TitleTextFieldTests.swift` holds two (`TitleTextFieldTests`, `TitleTextFieldCoordinatorTests`); each suite gets a row.
 
@@ -207,7 +207,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 59 | `MastheadCopyTests` | `MastheadTests.swift` | 6 | `Masthead.displayName` falls back to the host; `emptyLine` asks for a selection, or says the section is empty; `emptyDetail` says new work stays on this Mac; `newItemTypes` gives the empty state's New Post/New Page buttons; `spokenLabel` joins the VoiceOver label with commas |
 | 60 | `MastheadRecentlyEditedTests` | `MastheadTests.swift` | 5 | `Masthead.recentlyEdited`: the fallback when Continue writing is empty; any status but scheduled, newest `modified_gmt` first, at most three; another author's post left out once the user is known; Posts and Pages stay in their own section, Drafts has none |
 | 61 | `TitlebarDoubleClickActionTests` | `TitlebarDoubleClickActionTests.swift` | 8 | `TitlebarDoubleClickAction`: each Desktop & Dock value of `AppleActionOnDoubleClick` (Fill zooms, None does nothing), the legacy `AppleMiniaturizeOnDoubleClick` fallback, and `current(_:)` reading the setting from the defaults it is given |
-| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 48 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag), row IDs that survive typing, follow a moved section (`moved`) and stay on their blocks through an undo, `indexAfterMove`, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light; fixed at the system's levels in dark, so the drag image stays legible; a selected row's the same) |
+| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 61 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag, `removed`, `inserted`), row IDs that survive typing, follow a moved section (`moved`), follow their blocks past a delete (`removed`) and its undo (`inserted`) and stay on their blocks through an undo, `indexAfterMove`, `indexAfterRemoval`, `indexAfterInsertion`, the selection after a delete, Delete Block and Delete Section targets and the section item's title, the deletion announcement, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light; fixed at the system's levels in dark, so the drag image stays legible; a selected row's the same) |
 
 ---
 
@@ -1722,7 +1722,7 @@ File: `Tests/QuillTests/TitlebarDoubleClickActionTests.swift`. The values are th
 
 ---
 
-### 62. Editor — `OutlineModelTests` (48 tests)
+### 62. Editor — `OutlineModelTests` (61 tests)
 
 File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H2 A (1), a, H3 A1 (3), a1, H2 B (5), b, Accordion (7), H2 C (8), c — `movableCount` 10, each heading with its `sectionEnd`. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md`.
 
@@ -1776,6 +1776,19 @@ File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H
 | `aFocusRequestWaitsWhileThePostLoads` | The request is kept until the post's rows arrive |
 | `aFocusRequestIsDroppedWhenThereIsNothingToFocus` | On a loaded post with nothing listed the request is dropped, so the first block typed doesn't pull focus into the list |
 | `noRequestDoesNothing` | No request, no focus change |
+| `decodesARemovedRange` | A delete's `removed` range decodes; a message without one has none |
+| `indexAfterRemovalShiftsLaterBlocksAndDropsDeletedOnes` | Indexes before the range stay, deleted ones are `nil`, later ones move up by its length |
+| `aDeletedRowsIDDoesNotPassToASameLookingRowBelow` | Deleting the middle of three separators (empty titles) drops its ID; by title alone it would pass to the next one |
+| `rowIDsAfterASectionDeleteFollowTheirRows` | After A's section is deleted, every remaining row keeps its ID through `removed` |
+| `aDeletedSelectionPassesToTheRowThatTookItsPlace` | A selected row inside a deleted section passes to the row now at its index; a selection elsewhere (a right-click delete on another row) stays; none stays none |
+| `deletingTheLastRowSelectsTheRowAbove` | With nothing after the deleted row, the row above is selected, as the editor's caret goes there |
+| `deleteTargetIsTheRowsBlockAloneEvenForAHeading` | Delete Block (and ⌫) on a heading is its one block, with the snapshot's `rev` |
+| `sectionDeleteTargetCoversTheSectionAndItsSubsections` | Delete Section on H2 A covers 1..<5 (its H3 included), on H3 A1 3..<5; nil for a paragraph; the item reads "Delete Section (4 Blocks)" |
+| `aHeadingWithNothingUnderItHasNoSectionDelete` | A heading straight before the next heading of its level has no Delete Section (it would equal Delete Block), and the item reads plainly |
+| `deletionAnnouncementNamesWhatWent` | "Deleted section Setup"; an empty block reads its type alone |
+| `decodesAnInsertedRange` | An undone delete's `inserted` range decodes |
+| `indexAfterInsertionShiftsBlocksFromTheRangeOn` | Indexes before the range stay; the rest move down by its length |
+| `undoingADeleteKeepsTheSelectionOnTheSurvivingRow` | Two captionless images, the second selected and the first deleted from its menu, then undone: the selection stays on the second image, and the restored one gets a new ID rather than the selection (by title it would take it) |
 
 ---
 
@@ -4116,7 +4129,7 @@ From the branch review on 2026-10-31.
 | `a drag near the bottom edge scrolls down` | |
 | `the tooltip names the block, and a heading adds the section hint` | "Heading 2 · Drag to move, ⌘ for the section" on a heading, "Paragraph · Drag to move" on a paragraph, shown after a delay and hidden on `mouseleave` |
 
-## JS outline tests (59 tests)
+## JS outline tests (78 tests)
 
 File: `Scripts/test-editor-outline.js`
 Editor files: `Sources/QuillKit/Resources/outline.js`, `editor.html` (the Outline bridge beside `window.moveBlock`)
@@ -4197,6 +4210,31 @@ Loads the real `editor.html` in jsdom and captures `outlineChanged` and `outline
 | `outlineCurrent marks the caret's block` | The bar follows the caret's block, posted only on change |
 | `an index into an edited document waits for the post with its rows` | Return at a paragraph's start moves its index while the caret stays in its text; the new index is held until the throttled post with the new rows, then sent after it, so Swift never pairs it with the old rows |
 | `outlineCurrent marks a container's row for a caret inside it` | A caret in an Accordion title marks the Accordion's row |
+
+### deleteFromOutline (18 tests)
+
+Delete Block, Delete Section and ⌫ from the Outline, through `window.deleteFromOutline(rev, from, to)` and `deleteTopLevelBlocks` in `block-move.js`. It makes every check `moveFromOutline` makes.
+
+| Test | What it checks |
+|---|---|
+| `a heading deleted alone leaves its section's body to the section above` | Delete Block on an H2 removes only its line; the post carries `removed: { from, to }` |
+| `a section delete takes its subsections and stops at the next heading of its level` | Delete Section saves exactly as deleting the range by hand: the H2, its body and its H3 subsection go; the next H2 stays |
+| `the caret goes to the block that took the deleted one's place, without focusing the editor` | The caret is in the next block, `outlineCurrent` reports it, and focus stays out of the editor |
+| `deleting the last block puts the caret in the block above` | With nothing after it, the caret goes to the block above |
+| `deleting the only block leaves one empty paragraph` | The post is never left with no block |
+| `deleting a whole post's only section above its footnotes leaves one empty paragraph and no notes` | The footnotes list goes with its last marker |
+| `a deleted block's footnote goes with it, and one undo brings both back` | One ⌘Z restores the block and its note |
+| `a delete straight after typing is its own undo step` | `closeHistory$`: undoing the delete keeps the typing |
+| `deleting a final table drops the generated paragraph after it` | The empty paragraph after a table never becomes a real row |
+| `deleting a last section that ends in a table drops the generated paragraph` | The same for a section, whose end stops before that paragraph |
+| `deleting the block between a table and its generated paragraph keeps the paragraph` | A table still last keeps its paragraph, and it stays unlisted |
+| `deleting the block above a final table leaves the table its paragraph` | |
+| `the generated paragraph itself is refused` | It is not a row, so an index to it is refused |
+| `an old rev, a changed document and a range that is not a block or a section are refused` | Two paragraphs, part of a section, a range from a paragraph, an empty or past-the-end range, a non-integer, an edit inside the throttle and an old rev all change nothing |
+| `deleting the post's one empty paragraph again changes nothing and adds no undo step` | It would only replace the paragraph with itself, and the first ⌘Z would then do nothing visible |
+| `undoing a pane delete posts the rows it brings back, and redoing it posts the delete` | `inserted` on the undo, `removed` on the redo, so Swift's row IDs and selection follow their blocks (`_outlineReplayed`) |
+| `undoing a swap of two same-looking blocks posts the reverse move and refuses the pre-undo rev` | The rows read the same after the undo, but a new rev and the reverse `moved` are posted, so a delete or move computed before the undo is refused instead of landing on the other image |
+| `deleteFromOutline refuses in code view and while the pane is closed` | |
 
 ## JS change bar tests (103 tests)
 
@@ -4990,12 +5028,13 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] **Other drags are unchanged.** Drag selected text within the post → the normal thin drop cursor shows, not the amber line, and the text moves. Grab an embed itself (not its marker) and drop it inside a column → it lands inside the column as before. Drop an image from Finder → it still uploads.
 - [ ] **Toolbar pane buttons.** On a new local draft: with the Outline open, click Post Settings → settings show (the panel stays open); click it again → the panel closes. With Evaluate's results showing, Post Settings switches to settings, and the Evaluate button closes the results (it is disabled while a review runs). Outline from Post Settings switches to the Outline. The View menu lists Hide Sidebar (⌃⌘S), Show Code View, Show Outline and Show Post Settings (⌥⌘I) in that order; with the Outline open, Show Post Settings switches to settings and the sidebar stays, and the item then reads Hide Post Settings. ⌃⌘S hides and shows the sidebar from the editor. In Media the item reads Show Media Info, is disabled with no file selected, and opens file details once one is.
 - [ ] **Outline: opening, rows and navigation.** On a new local draft with an intro, three H2 sections (one with an H3), an Accordion and a final table: the toolbar's Outline button and ⌃⌘O open and close the pane; it lists every top-level block, not the empty paragraph after the table, with no Headings/Blocks switch. A heading row shows its text in semibold; every other row names its type alone ("Paragraph", "Table"), and each row's marker is the one beside its block in the editor. The list sits on the same grey as Post Settings in light and dark, with no row separators. Typing in a heading updates its row. A click selects a row, puts the caret there and leaves keyboard focus in the list; ↑/↓ move the selection without moving the editor; Return or a double-click goes there with focus in the editor; Esc hands focus back with the caret where the outline put it. The bar beside a row follows the caret's block, and is hidden while that row is the selected one; scrolling the editor leaves it where it is. Select a row, then click into a different block in the editor (or arrow to another row and press Esc) → the grey selection goes and only the bar remains; ⌃⌘O or Tab back into the list selects the caret's row. With the pane open, switch to another post → its rows show, nothing selected.
-- [ ] **Outline: moving** (the ⌘ steps need a person: computer use's `left_click_drag` holds no modifier). In a post of about 40 blocks: drag a paragraph row and a heading row without ⌘ → each moves alone. Select a heading row and hold ⌘ → its section is tinted (through the block before the next heading of the same or a higher level); let go → the tint goes; on a paragraph row ⌘ tints nothing. Hold ⌘, then drag the heading row → the whole section moves, including to a gap before a lower heading (an H2 before an H3). Drop a row or section on its own place → nothing happens and ⌘Z has no new step. Each move is one ⌘Z and shows as a move in the change bars. Mid-drag, the dragged row's icon and text are legible in light and dark. The right-click menu has Go to Block, Move Block Up/Down and, on a heading, Move Section Up/Down, each disabled where it can't move. With code view open, a move beeps and changes nothing. Agent note: a plain drag only completes with computer use's `left_click_drag`, at least ~60pt long.
+- [ ] **Outline: moving** (the ⌘ steps need a person: computer use's `left_click_drag` holds no modifier). In a post of about 40 blocks: drag a paragraph row and a heading row without ⌘ → each moves alone. Select a heading row and hold ⌘ → its section is tinted (through the block before the next heading of the same or a higher level); let go → the tint goes; on a paragraph row ⌘ tints nothing. Hold ⌘, then drag the heading row → the whole section moves, including to a gap before a lower heading (an H2 before an H3). Drop a row or section on its own place → nothing happens and ⌘Z has no new step. Each move is one ⌘Z and shows as a move in the change bars. Mid-drag, the dragged row's icon and text are legible in light and dark. The right-click menu has Go to Block, Move Block Up/Down and, on a heading, Move Section Up/Down, each disabled where it can't move, then Delete Block and, on a heading, Delete Section (see Outline: deleting). With code view open, a move beeps and changes nothing. Agent note: a plain drag only completes with computer use's `left_click_drag`, at least ~60pt long.
 - [ ] **Outline: keyboard.** ⌃⌘O from the editor opens the pane with the list focused. Click a heading row and press ⌃⌘↑ twice quickly → the heading moves up two blocks and focus stays in the list; ⇧⌃⌘↑ and ⇧⌃⌘↓ move its whole section to the next section boundary. Edit → Move → Section Up/Down are enabled only with a heading selected in the focused list, each only when the section can move that way; Move Block Up/Down always read so. With a paragraph selected, ⇧⌃⌘↓ beeps and leaves the selection where it is. In the editor ⌃⌘↑ moves only the caret's block and ⇧⌃⌘↑ does nothing. After a move from the list, ⌘Z undoes it and ⇧⌘Z redoes it with focus still in the list (↓ moves the row selection), and Edit → Undo / Redo there are enabled only when there is something to undo or redo. ⌃⌘O in the focused list closes the pane and the next keystroke lands at the editor's caret. A pass with no mouse: ⌃⌘O, ↓, ⌃⌘↓, Return, type.
+- [ ] **Outline: deleting.** On a new local draft with an intro, H2 A (a paragraph and an H3 with its own paragraph), H2 B and a final table: right-click H2 A → after the Move items, Delete Block and "Delete Section (4 Blocks)". Delete Block → only the heading line goes, its body stays. ⌘Z, then Delete Section → A, its paragraph and the H3 subsection go, B stays; ⌘Z brings all of it back in one step. On a heading straight above the next heading of its level, Delete Section is disabled; a paragraph row has no Delete Section. Select a row and press ⌫ → only its block goes, the row that took its place is selected, and keyboard focus stays in the list, so ⌫ again deletes the next one. ⌫ on a selected heading deletes the heading alone. Delete the table → no empty paragraph row is left behind. Right-click a row other than the selected one and delete it → the selection stays where it was. With the caret in the editor, ⌫ deletes text as usual and never reaches the list. Delete a block with a footnote → its note goes; ⌘Z restores both. In code view, a delete beeps and changes nothing.
 - [ ] **Outline: ⌃⌘O three times.** With the caret in the editor, press ⌃⌘O (the pane opens, list focused), ⌃⌘O again (it closes, the next keystroke lands at the caret), then ⌃⌘O a third time → the pane opens with keyboard focus in the list (↓ moves the row selection, not the caret) and the View menu reads Hide Outline; a fourth ⌃⌘O closes the pane rather than just focusing the list (regression row 359).
 - [ ] **Outline: the editor's own moves and the list's end.** With the pane open, type a new paragraph at the top and, at once, drag another block by its grip in the editor → the rows show the new paragraph and the move. (A selected row no longer survives this: the caret leaving its block clears it, since 2026-12-06. Row IDs following their blocks are covered by `OutlineModelTests`.) In a post that ends in a table, drag a row below the last row → the block lands after the table, with no empty paragraph left between them. Switch to another post with the pane open, then to a second post with the same body → each time the bar shows beside the row of the block holding the caret (regression rows 355, 357, 358).
 - [ ] **Outline: a long post.** With the pane open in a post of a few hundred blocks, type steadily → no visible lag.
-- [ ] **Outline: VoiceOver** (needs a person). Rows read their type and text; a heading reads its text, then "Heading N" once; the Move Up, Move Down and Go to actions work, headings also have Move Section Up and Move Section Down, and a section move announces "Moved section … above …".
+- [ ] **Outline: VoiceOver** (needs a person). Rows read their type and text; a heading reads its text, then "Heading N" once; the Move Up, Move Down and Go to actions work, headings also have Move Section Up and Move Section Down, and a section move announces "Moved section … above …". Every row has a Delete action and headings a Delete Section action; a delete announces "Deleted section …" or "Deleted Paragraph …".
 - [ ] **Clicking in the gutter.** In a post with a few paragraphs, click in the blank area to the left and right of the text column, level with a paragraph, and type → the caret lands at the start (left) or end (right) of that line and the text goes there. A click below the last line puts the caret in the last paragraph. A click on the editor's scroll bar still scrolls.
 - [ ] **⌃⌘F is not Find.** With the caret in the editor, press ⌃⌘F → the find bar does not open (macOS 27 shows full screen as 🌐F; View → Enter Full Screen works). ⌘F still opens it.
 - [ ] **Style menu opens on mouse-down.** Click the Paragraph/Heading button, choose Heading 2, wait 2 s, and click the button once → the menu opens on that first click, as it does on any other single click. Space or Return on the focused button opens and closes it too.
@@ -6053,6 +6092,7 @@ Each row is a documented gotcha from `CLAUDE.md`. ✅ = automated test, 👁 = m
 | 362 | ⌘Z and Edit → Undo did nothing with keyboard focus in the Outline list (the menu item was greyed out): Undo is the editor page's own history, and the list is not in the web view's responder chain. The list now answers `undo:` / `redo:` with `.onCommand`, calling `window.undoFromOutline`, enabled from the page's `historyChanged` message (run log 2026-12-06, issue 1) | ✅ `test-editor-outline.js` `'undoFromOutline undoes and redoes a move without focusing the editor'`, `'undoFromOutline returns false with nothing to undo, and refuses in code view'`, `'undoFromOutline still undoes with the find bar open'`, `'historyChanged posts whether undo and redo can run, only when that changes'` + `EditorCoordinatorBridgeTests.historyChangedMessageReachesTheCallback` + 👁 §7.3 |
 | 363 | Undoing a move of a section past a same-shaped one (H2 and a paragraph each) moved the Outline's selection to the other heading: an undo sends no `moved`, and `OutlineGeometry.rows` kept IDs by position whenever the (kind, level) sequence matched. Position is now used only when at most one title changed (typing); otherwise rows match by title | ✅ `OutlineModelTests.undoingASwapOfSameShapedSectionsKeepsEachRowOnItsBlock` (and `rowIDsSurviveATextEdit` for typing) |
 | 364 | A selected Outline row is cleared once the caret is in another block with the list unfocused (2026-12-06). `outlineCurrent` was posted at once but the rows only after the 250 ms throttle, so Return at a paragraph's start paired the paragraph's new index with its old row and cleared a selection the caret had never left. An index into a document Swift has no rows for now waits for that post | ✅ `test-editor-outline.js` `'an index into an edited document waits for the post with its rows'` + `OutlineModelTests.aCaretMoveInTheEditorClearsAStaleSelection` (found by Codex review) |
+| 365 | Undoing a swap of two same-looking blocks (two captionless images) posted no snapshot, since the rows read the same, so a delete or move computed before the undo kept its rev and landed on the other image; and undoing a pane delete gave the restored image the surviving one's row ID, and its selection, by title (Codex review, 2026-12-06). The editor now records each move and pane delete by the documents on either side, and an undo or redo that lands on one posts a new rev with the reverse `moved` or `inserted` (`_outlineReplayed`) | ✅ `test-editor-outline.js` `'undoing a swap of two same-looking blocks posts the reverse move and refuses the pre-undo rev'`, `'undoing a pane delete posts the rows it brings back, and redoing it posts the delete'` + `OutlineModelTests.undoingADeleteKeepsTheSelectionOnTheSurvivingRow` |
 
 ---
 

@@ -26,8 +26,8 @@ import Testing
         OutlineBlock(index: index, marker: marker(value, label, kind: "glyph"), text: text, level: nil, sectionEnd: nil)
     }
 
-    private static func snapshot(_ blocks: [OutlineBlock], count: Int? = nil, rev: Int = 1, moved: OutlineMove? = nil) -> OutlineSnapshot {
-        OutlineSnapshot(rev: rev, movableCount: count ?? blocks.count, blocks: blocks, moved: moved)
+    private static func snapshot(_ blocks: [OutlineBlock], count: Int? = nil, rev: Int = 1, moved: OutlineMove? = nil, removed: OutlineRange? = nil, inserted: OutlineRange? = nil) -> OutlineSnapshot {
+        OutlineSnapshot(rev: rev, movableCount: count ?? blocks.count, blocks: blocks, moved: moved, removed: removed, inserted: inserted)
     }
 
     /// Intro (0), H2 A (1), a (2), H3 A1 (3), a1 (4), H2 B (5), b (6), Accordion (7), H2 C (8), c (9).
@@ -517,6 +517,130 @@ import Testing
                 == "Moved Image above Intro")
         #expect(OutlineGeometry.announcement(movedTitle: "Intro", kind: "Paragraph", gap: 4, in: s)
                 == "Moved Paragraph Intro below Image")
+    }
+
+    // MARK: - Deleting
+
+    @Test func decodesARemovedRange() throws {
+        let body: [String: Any] = [
+            "rev": 4,
+            "snapshot": ["movableCount": 1, "blocks": [
+                ["index": 0, "marker": ["kind": "text", "value": "¶", "label": "Paragraph"], "text": "a"],
+            ]] as [String: Any],
+            "removed": ["from": 1, "to": 3],
+        ]
+        let s = try #require(OutlineSnapshot.decode(body))
+        #expect(s.removed == OutlineRange(from: 1, to: 3))
+        #expect(s.moved == nil)
+        #expect(try #require(OutlineSnapshot.decode(["rev": 1, "snapshot": ["movableCount": 0, "blocks": [] as [Any]] as [String: Any]])).removed == nil)
+    }
+
+    @Test func indexAfterRemovalShiftsLaterBlocksAndDropsDeletedOnes() {
+        let r = OutlineRange(from: 2, to: 5)
+        #expect(OutlineGeometry.indexAfterRemoval(1, r) == 1)
+        #expect(OutlineGeometry.indexAfterRemoval(2, r) == nil)
+        #expect(OutlineGeometry.indexAfterRemoval(4, r) == nil)
+        #expect(OutlineGeometry.indexAfterRemoval(5, r) == 2)
+        #expect(OutlineGeometry.indexAfterRemoval(9, r) == 6)
+    }
+
+    @Test func aDeletedRowsIDDoesNotPassToASameLookingRowBelow() {
+        // Three separators read the same (empty title); the middle one is deleted.
+        let sep = { (i: Int) in Self.glyph(i, "separator", "Separator") }
+        let before = Self.rows(Self.snapshot([Self.p(0, "a"), sep(1), sep(2), sep(3)]))
+        let after = OutlineGeometry.rows(Self.snapshot([Self.p(0, "a"), sep(1), sep(2)], rev: 2,
+                                                       removed: OutlineRange(from: 2, to: 3)), previous: before)
+        #expect(after.map(\.id) == [before[0].id, before[1].id, before[3].id])
+    }
+
+    @Test func rowIDsAfterASectionDeleteFollowTheirRows() {
+        let before = Self.rows(Self.post())
+        // A's section (1..<5) deleted.
+        let after = OutlineGeometry.rows(Self.snapshot([
+            Self.p(0, "Intro"), Self.h(1, "B", 2, end: 4), Self.p(2, "b"), Self.glyph(3, "accordion", "Accordion", "One"),
+            Self.h(4, "C", 2, end: 6), Self.p(5, "c"),
+        ], rev: 2, removed: OutlineRange(from: 1, to: 5)), previous: before)
+        let id = { (rows: [OutlineRow], title: String) in rows.first { $0.title == title }!.id }
+        for title in ["Intro", "B", "b", "One", "C", "c"] {
+            #expect(id(after, title) == id(before, title), "\(title)")
+        }
+    }
+
+    @Test func aDeletedSelectionPassesToTheRowThatTookItsPlace() {
+        let before = Self.rows(Self.post())
+        let after = OutlineGeometry.rows(Self.snapshot([
+            Self.p(0, "Intro"), Self.h(1, "B", 2, end: 4), Self.p(2, "b"), Self.glyph(3, "accordion", "Accordion", "One"),
+            Self.h(4, "C", 2, end: 6), Self.p(5, "c"),
+        ], rev: 2, removed: OutlineRange(from: 1, to: 5)), previous: before)
+        let removed = OutlineRange(from: 1, to: 5)
+        let a1 = before.first { $0.title == "A1" }!.id
+        #expect(OutlineGeometry.selectionAfterRemoval(a1, previous: before, rows: after, removed: removed)
+                == after.first { $0.title == "B" }!.id)
+        let c = before.first { $0.title == "c" }!.id
+        #expect(OutlineGeometry.selectionAfterRemoval(c, previous: before, rows: after, removed: removed) == c,
+                "a right-click delete on another row keeps the selection")
+        #expect(OutlineGeometry.selectionAfterRemoval(nil, previous: before, rows: after, removed: removed) == nil)
+    }
+
+    @Test func deletingTheLastRowSelectsTheRowAbove() {
+        let before = Self.rows(Self.snapshot([Self.p(0, "a"), Self.p(1, "b"), Self.p(2, "c")]))
+        let removed = OutlineRange(from: 2, to: 3)
+        let after = OutlineGeometry.rows(Self.snapshot([Self.p(0, "a"), Self.p(1, "b")], rev: 2, removed: removed), previous: before)
+        #expect(OutlineGeometry.selectionAfterRemoval(before[2].id, previous: before, rows: after, removed: removed) == before[1].id)
+    }
+
+    @Test func decodesAnInsertedRange() throws {
+        let body: [String: Any] = [
+            "rev": 5,
+            "snapshot": ["movableCount": 0, "blocks": [] as [Any]] as [String: Any],
+            "inserted": ["from": 0, "to": 2],
+        ]
+        #expect(try #require(OutlineSnapshot.decode(body)).inserted == OutlineRange(from: 0, to: 2))
+    }
+
+    @Test func indexAfterInsertionShiftsBlocksFromTheRangeOn() {
+        let r = OutlineRange(from: 2, to: 4)
+        #expect(OutlineGeometry.indexAfterInsertion(1, r) == 1)
+        #expect(OutlineGeometry.indexAfterInsertion(2, r) == 4)
+        #expect(OutlineGeometry.indexAfterInsertion(5, r) == 7)
+    }
+
+    @Test func undoingADeleteKeepsTheSelectionOnTheSurvivingRow() {
+        // Two captionless images; the second is selected and the first deleted from its menu.
+        let img = { (i: Int) in Self.glyph(i, "image", "Image") }
+        let start = Self.rows(Self.snapshot([img(0), img(1)]))
+        let selected = start[1].id
+        let afterDelete = OutlineGeometry.rows(Self.snapshot([img(0)], rev: 2, removed: OutlineRange(from: 0, to: 1)), previous: start)
+        #expect(afterDelete.map(\.id) == [selected])
+        let afterUndo = OutlineGeometry.rows(Self.snapshot([img(0), img(1)], rev: 3, inserted: OutlineRange(from: 0, to: 1)), previous: afterDelete)
+        #expect(afterUndo[1].id == selected, "the surviving image keeps its row")
+        #expect(afterUndo[0].id != selected, "the restored image gets a new one, not the selection")
+    }
+
+    @Test func deleteTargetIsTheRowsBlockAloneEvenForAHeading() {
+        let s = Self.post(rev: 3)
+        #expect(OutlineGeometry.deleteTarget(Self.row("A", in: s), s)! == (3, 1, 2))
+        #expect(OutlineGeometry.deleteTarget(Self.row("c", in: s), s)! == (3, 9, 10))
+    }
+
+    @Test func sectionDeleteTargetCoversTheSectionAndItsSubsections() {
+        let s = Self.post(rev: 3)
+        #expect(OutlineGeometry.sectionDeleteTarget(Self.row("A", in: s), s)! == (3, 1, 5))
+        #expect(OutlineGeometry.sectionDeleteTarget(Self.row("A1", in: s), s)! == (3, 3, 5))
+        #expect(OutlineGeometry.sectionDeleteTarget(Self.row("a", in: s), s) == nil, "not a heading")
+        #expect(OutlineGeometry.sectionDeleteTitle(Self.row("A", in: s)) == "Delete Section (4 Blocks)")
+    }
+
+    @Test func aHeadingWithNothingUnderItHasNoSectionDelete() {
+        let s = Self.snapshot([Self.h(0, "A", 2, end: 1), Self.h(1, "B", 2, end: 3), Self.p(2, "b")])
+        #expect(OutlineGeometry.sectionDeleteTarget(Self.row("A", in: s), s) == nil)
+        #expect(OutlineGeometry.sectionDeleteTitle(Self.row("A", in: s)) == "Delete Section")
+        #expect(OutlineGeometry.deleteTarget(Self.row("A", in: s), s) != nil)
+    }
+
+    @Test func deletionAnnouncementNamesWhatWent() {
+        #expect(OutlineGeometry.deletionAnnouncement(title: "Setup", kind: "section") == "Deleted section Setup")
+        #expect(OutlineGeometry.deletionAnnouncement(title: "", kind: "Image") == "Deleted Image")
     }
 
     // MARK: - Focus requests

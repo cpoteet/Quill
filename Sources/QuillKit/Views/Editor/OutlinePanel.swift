@@ -22,6 +22,8 @@ struct OutlinePanel: View {
     /// Move top-level blocks `from..<to` to `gap`; the editor checks it against the post first.
     /// `rev` is the snapshot the indexes came from; the editor refuses it once a newer one exists.
     let onMove: (_ rev: Int, _ from: Int, _ to: Int, _ gap: Int) -> Void
+    /// Delete top-level blocks `from..<to`, checked by the editor as a move is.
+    let onDelete: (_ rev: Int, _ from: Int, _ to: Int) -> Void
     /// Set by ⌃⌘O to put keyboard focus in the list; the panel clears it once it has.
     @Binding var focusRequested: Bool
     /// Reports whether the list holds keyboard focus.
@@ -301,6 +303,8 @@ struct OutlinePanel: View {
             onReveal(row, true)
         }
         .onExitCommand { onEscape() }
+        // ⌫ and ⌦ delete the selected row's block, never its section: that takes the menu.
+        .onDeleteCommand { deleteSelected() }
         .onCommand(Selector(("undo:")), perform: onUndo)
         .onCommand(Selector(("redo:")), perform: onRedo)
         // ⌃⌘↑/↓ and ⇧⌃⌘↑/↓ are Edit menu commands. One that reaches the list is a disabled
@@ -335,6 +339,23 @@ struct OutlinePanel: View {
         onMove(target.rev, target.from, target.to, target.gap)
     }
 
+    // MARK: Deleting
+
+    private func deleteTarget(_ row: OutlineRow, section: Bool) -> (rev: Int, from: Int, to: Int)? {
+        guard let snapshot, !isLoading else { return nil }
+        return section ? OutlineGeometry.sectionDeleteTarget(row, snapshot) : OutlineGeometry.deleteTarget(row, snapshot)
+    }
+
+    private func delete(_ row: OutlineRow, section: Bool) {
+        guard let target = deleteTarget(row, section: section) else { NSSound.beep(); return }
+        onDelete(target.rev, target.from, target.to)
+    }
+
+    private func deleteSelected() {
+        guard let row = rows.first(where: { $0.id == selection }) else { NSSound.beep(); return }
+        delete(row, section: false)
+    }
+
     @ViewBuilder
     private func rowMenu(_ row: OutlineRow) -> some View {
         Button("Go to Block") { onReveal(row, true) }
@@ -349,6 +370,13 @@ struct OutlinePanel: View {
                 .disabled(sectionMoveTarget(row, up: true) == nil)
             Button("Move Section Down") { moveSection(row, up: false) }
                 .disabled(sectionMoveTarget(row, up: false) == nil)
+        }
+        Divider()
+        Button("Delete Block") { delete(row, section: false) }
+            .disabled(deleteTarget(row, section: false) == nil)
+        if row.level != nil {
+            Button(OutlineGeometry.sectionDeleteTitle(row)) { delete(row, section: true) }
+                .disabled(deleteTarget(row, section: true) == nil)
         }
     }
 
@@ -414,7 +442,9 @@ struct OutlinePanel: View {
         .accessibilityAction(named: "Go to") { onReveal(row, true) }
         .accessibilityAction(named: "Move Up") { move(row, up: true) }
         .accessibilityAction(named: "Move Down") { move(row, up: false) }
-        .modifier(SectionMoveActions(enabled: row.level != nil, up: { moveSection(row, up: true) }, down: { moveSection(row, up: false) }))
+        .accessibilityAction(named: "Delete") { delete(row, section: false) }
+        .modifier(SectionActions(enabled: row.level != nil, up: { moveSection(row, up: true) }, down: { moveSection(row, up: false) },
+                                 delete: deleteTarget(row, section: true) == nil ? nil : { delete(row, section: true) }))
     }
 
     /// What VoiceOver reads: a heading's text, with its level as the value (once, not also in
@@ -466,14 +496,21 @@ struct OutlinePanel: View {
     }
 }
 
-/// VoiceOver's Move Section Up / Move Section Down on heading rows.
-private struct SectionMoveActions: ViewModifier {
+/// VoiceOver's Move Section Up / Move Section Down on heading rows, and Delete Section on those
+/// with a section to delete (nil `delete`), as the right-click menu enables it.
+private struct SectionActions: ViewModifier {
     let enabled: Bool
     let up: () -> Void
     let down: () -> Void
+    let delete: (() -> Void)?
 
     func body(content: Content) -> some View {
-        if enabled {
+        if enabled, let delete {
+            content
+                .accessibilityAction(named: "Move Section Up", up)
+                .accessibilityAction(named: "Move Section Down", down)
+                .accessibilityAction(named: "Delete Section", delete)
+        } else if enabled {
             content
                 .accessibilityAction(named: "Move Section Up", up)
                 .accessibilityAction(named: "Move Section Down", down)

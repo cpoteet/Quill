@@ -49,20 +49,37 @@ public struct OutlineMove: Decodable, Equatable, Sendable {
     }
 }
 
+/// Top-level blocks `from..<to` deleted from the pane (`removed`: every block after them is
+/// `to - from` places earlier), or brought back by undoing that delete (`inserted`: every block
+/// from `from` on is `to - from` places later).
+public struct OutlineRange: Decodable, Equatable, Sendable {
+    public let from: Int
+    public let to: Int
+
+    public init(from: Int, to: Int) {
+        self.from = from
+        self.to = to
+    }
+}
+
 public struct OutlineSnapshot: Equatable, Sendable {
     public let rev: Int
     public let movableCount: Int
     public let blocks: [OutlineBlock]
     public let moved: OutlineMove?
+    public let removed: OutlineRange?
+    public let inserted: OutlineRange?
     /// Code view is open: the visual editor is hidden, so the pane can neither reveal nor move a
     /// block, and says so instead of listing rows that would do nothing.
     public let codeView: Bool
 
-    public init(rev: Int, movableCount: Int, blocks: [OutlineBlock], moved: OutlineMove?, codeView: Bool = false) {
+    public init(rev: Int, movableCount: Int, blocks: [OutlineBlock], moved: OutlineMove?, removed: OutlineRange? = nil, inserted: OutlineRange? = nil, codeView: Bool = false) {
         self.rev = rev
         self.movableCount = movableCount
         self.blocks = blocks
         self.moved = moved
+        self.removed = removed
+        self.inserted = inserted
         self.codeView = codeView
     }
 
@@ -74,6 +91,8 @@ public struct OutlineSnapshot: Equatable, Sendable {
         let rev: Int
         let snapshot: Body
         let moved: OutlineMove?
+        let removed: OutlineRange?
+        let inserted: OutlineRange?
         let codeView: Bool?
     }
 
@@ -83,7 +102,8 @@ public struct OutlineSnapshot: Equatable, Sendable {
               let data = try? JSONSerialization.data(withJSONObject: body),
               let wire = try? JSONDecoder().decode(Wire.self, from: data) else { return nil }
         return OutlineSnapshot(rev: wire.rev, movableCount: wire.snapshot.movableCount,
-                               blocks: wire.snapshot.blocks, moved: wire.moved, codeView: wire.codeView ?? false)
+                               blocks: wire.snapshot.blocks, moved: wire.moved, removed: wire.removed, inserted: wire.inserted,
+                               codeView: wire.codeView ?? false)
     }
 }
 
@@ -118,7 +138,10 @@ public enum OutlineGeometry {
 
     /// The snapshot's rows, reusing IDs from `previous` so typing never rebuilds the list and a
     /// moved block or section keeps its selection. The first rule that fits:
-    /// 1. a move: each previous row's ID follows its block through `indexAfterMove`;
+    /// 1. a move, a delete from the pane, or an undo or redo of either (the editor sends each
+    ///    one's mapping): each previous row's ID follows its block (`indexFollowed`). A deleted
+    ///    row's ID goes with it, and a row an undo brings back gets a new one: by title either
+    ///    would pass to the next separator, image or empty paragraph, which all read as "";
     /// 2. the same (topIndex, kind, level) sequence with at most one title changed (typing): IDs by
     ///    position. More than one changed title is blocks trading places with no `moved` (an undo of
     ///    a move), which position would hand to the wrong block;
@@ -131,11 +154,11 @@ public enum OutlineGeometry {
         var nextID = (previous.map(\.id).max() ?? -1) + 1
         var ids = [Int?](repeating: nil, count: fresh.count)
 
-        if let move = s.moved {
+        if s.moved != nil || s.removed != nil || s.inserted != nil {
             var slot: [Int: Int] = [:]
             for (i, row) in fresh.enumerated() { slot[row.topIndex] = i }
             for old in previous {
-                guard let i = slot[indexAfterMove(old.topIndex, move)], ids[i] == nil,
+                guard let index = indexFollowed(old.topIndex, s), let i = slot[index], ids[i] == nil,
                       fresh[i].kind == old.kind, fresh[i].level == old.level else { continue }
                 ids[i] = old.id
             }
@@ -167,6 +190,36 @@ public enum OutlineGeometry {
         if i >= m.from && i < m.to { return m.newFrom + (i - m.from) }
         let j = i >= m.to ? i - n : i
         return j >= m.newFrom ? j + n : j
+    }
+
+    /// Where top-level index `i` sits after the snapshot's own edit; nil for a deleted block.
+    static func indexFollowed(_ i: Int, _ s: OutlineSnapshot) -> Int? {
+        if let m = s.moved { return indexAfterMove(i, m) }
+        if let r = s.removed { return indexAfterRemoval(i, r) }
+        if let r = s.inserted { return indexAfterInsertion(i, r) }
+        return i
+    }
+
+    /// Where top-level index `i` sits once blocks `r` are back.
+    public static func indexAfterInsertion(_ i: Int, _ r: OutlineRange) -> Int {
+        i < r.from ? i : i + (r.to - r.from)
+    }
+
+    /// Where top-level index `i` sits after `r`; nil for a deleted block.
+    public static func indexAfterRemoval(_ i: Int, _ r: OutlineRange) -> Int? {
+        if i < r.from { return i }
+        return i < r.to ? nil : i - (r.to - r.from)
+    }
+
+    /// The selection after a delete from the pane. A selected row that was deleted passes to the
+    /// row that took its place, or the last row above when it was the last; the editor's caret
+    /// goes to the same block (`deleteFromOutline`). Any other selection stays: a right-click
+    /// delete on another row leaves it where it was.
+    public static func selectionAfterRemoval(_ selected: OutlineRow.ID?, previous: [OutlineRow], rows: [OutlineRow], removed: OutlineRange) -> OutlineRow.ID? {
+        guard let selected else { return nil }
+        if rows.contains(where: { $0.id == selected }) { return selected }
+        guard let old = previous.first(where: { $0.id == selected }), indexAfterRemoval(old.topIndex, removed) == nil else { return nil }
+        return (rows.first { $0.topIndex == removed.from } ?? rows.last { $0.topIndex < removed.from })?.id
     }
 
     /// What a row reads: a heading's text, the list's landmarks; any other block, and an empty
@@ -242,7 +295,35 @@ public enum OutlineGeometry {
         return (s.rev, row.topIndex, row.topIndex + 1, gap)
     }
 
+    // MARK: Deleting
+
+    /// Delete Block (and ⌫): the row's block alone, a heading's line without its section.
+    /// `rev` is the snapshot's, as for a move.
+    public static func deleteTarget(_ row: OutlineRow, _ s: OutlineSnapshot) -> (rev: Int, from: Int, to: Int)? {
+        guard s.blocks.contains(where: { $0.index == row.topIndex }) else { return nil }
+        return (s.rev, row.topIndex, row.topIndex + 1)
+    }
+
+    /// Delete Section: a heading and everything up to the next heading of its level or higher.
+    /// Nil for a non-heading, and for a heading with nothing under it, where it would delete
+    /// what Delete Block does.
+    public static func sectionDeleteTarget(_ row: OutlineRow, _ s: OutlineSnapshot) -> (rev: Int, from: Int, to: Int)? {
+        guard let range = sectionRange(of: row), range.count > 1 else { return nil }
+        return (s.rev, range.lowerBound, range.upperBound)
+    }
+
+    /// The menu item for a section delete, with the number of blocks it takes.
+    public static func sectionDeleteTitle(_ row: OutlineRow) -> String {
+        guard let range = sectionRange(of: row), range.count > 1 else { return "Delete Section" }
+        return "Delete Section (\(range.count) Blocks)"
+    }
+
     // MARK: Announcements
+
+    /// The VoiceOver announcement after a delete: "Deleted section Setup", "Deleted Paragraph Hi".
+    public static func deletionAnnouncement(title: String, kind: String) -> String {
+        "Deleted " + [kind, title].filter { !$0.isEmpty }.joined(separator: " ")
+    }
 
     /// The VoiceOver announcement after a move: "Moved section Duet above Humidor", or "below"
     /// the last row when the move lands at the end. `kind` is "section" for a section move and

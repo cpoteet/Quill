@@ -841,3 +841,220 @@ describe('bridge', () => {
     assert.equal(currents.at(-1), 2)
   })
 })
+
+// Delete Block and Delete Section from the pane's right-click menu, and ⌫ on a selected row.
+describe('deleteFromOutline', () => {
+  const ID2 = 'fn-66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const texts = () => Array.from(posted.at(-1).snapshot.blocks, b => b.text)
+  const caretIndex = () => win.topLevelIndexAt(doc(), editor.state.selection.from)
+
+  test('a heading deleted alone leaves its section\'s body to the section above', () => {
+    load([H(2, 'A'), P('a'), H(2, 'B'), P('b'), H(3, 'B1'), P('b1'), H(2, 'C')].join('\n\n'))
+    win.setOutlineActive(true)
+    const rev = lastRev()
+    assert.equal(win.deleteFromOutline(rev, 2, 3), rev + 1)
+    assert.deepEqual(texts(), ['A', 'a', 'b', 'B1', 'b1', 'C'])
+    assert.deepEqual({ ...posted.at(-1).removed }, { from: 2, to: 3 })
+  })
+
+  test('a section delete takes its subsections and stops at the next heading of its level', () => {
+    const html = [H(2, 'A'), P('a'), H(2, 'B'), P('b'), H(3, 'B1'), P('b1'), H(2, 'C'), P('c')].join('\n\n')
+    load(html)
+    editor.view.dispatch(editor.state.tr.delete(win.topLevelPos(doc(), 2), win.topLevelPos(doc(), 6)))
+    const expected = saved()
+    load(html)
+    win.setOutlineActive(true)
+    const b = Array.from(posted.at(-1).snapshot.blocks)[2]
+    assert.deepEqual([b.index, b.sectionEnd], [2, 6])
+    assert.equal(win.deleteFromOutline(lastRev(), b.index, b.sectionEnd), lastRev())
+    assert.equal(saved(), expected)
+    assert.deepEqual(texts(), ['A', 'a', 'C', 'c'])
+    assert.deepEqual({ ...posted.at(-1).removed }, { from: 2, to: 6 })
+  })
+
+  test('the caret goes to the block that took the deleted one\'s place, without focusing the editor', () => {
+    load([P('a'), P('b'), P('c')].join('\n\n'))
+    win.setOutlineActive(true)
+    editor.view.dom.blur()
+    assert.notEqual(win.document.activeElement, editor.view.dom)
+    assert.ok(win.deleteFromOutline(lastRev(), 1, 2))
+    assert.equal(caretIndex(), 1)
+    assert.equal(doc().child(1).textContent, 'c')
+    assert.equal(currents.at(-1), 1)
+    assert.notEqual(win.document.activeElement, editor.view.dom)
+  })
+
+  test('deleting the last block puts the caret in the block above', () => {
+    load([P('a'), P('b'), P('c')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 2, 3))
+    assert.equal(caretIndex(), 1)
+    assert.deepEqual(texts(), ['a', 'b'])
+  })
+
+  test('deleting the only block leaves one empty paragraph', () => {
+    load(P('only'))
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 0, 1))
+    assert.deepEqual(types(), ['paragraph'])
+    assert.equal(doc().textContent, '')
+    assert.equal(posted.at(-1).snapshot.blocks.length, 1)
+  })
+
+  test('deleting a whole post\'s only section above its footnotes leaves one empty paragraph and no notes', () => {
+    load([H(2, 'A'), P('a' + marker(ID)), FOOTNOTES].join('\n\n'), META(ID))
+    win.setOutlineActive(true)
+    const b = Array.from(posted.at(-1).snapshot.blocks)[0]
+    assert.deepEqual([b.index, b.sectionEnd], [0, 2])
+    assert.ok(win.deleteFromOutline(lastRev(), 0, 2))
+    assert.deepEqual(types(), ['paragraph'])
+    win.flushContent()
+    assert.deepEqual(JSON.parse(win.getFootnotes()), [])
+  })
+
+  test('a deleted block\'s footnote goes with it, and one undo brings both back', () => {
+    load([P('First' + marker(ID)), P('Second' + marker(ID2)), FOOTNOTES].join('\n\n'), META(ID, ID2))
+    const before = doc().toJSON()
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 0, 1))
+    win.flushContent()
+    assert.deepEqual(JSON.parse(win.getFootnotes()).map(n => n.id), [ID2])
+    editor.commands.undo()
+    assert.deepEqual(doc().toJSON(), before)
+    win.flushContent()
+    assert.deepEqual(JSON.parse(win.getFootnotes()).map(n => n.id), [ID, ID2])
+  })
+
+  test('a delete straight after typing is its own undo step', () => {
+    load([P('A'), P('B')].join('\n\n'))
+    editor.commands.setTextSelection(2)
+    editor.commands.insertContent('x')
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 1, 2))
+    editor.commands.undo()
+    assert.deepEqual(Array.from({ length: doc().childCount }, (_, i) => doc().child(i).textContent), ['Ax', 'B'])
+  })
+
+  test('deleting a final table drops the generated paragraph after it', () => {
+    load([P('a'), TABLE].join('\n\n'))
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'])
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 1, 2))
+    assert.deepEqual(types(), ['paragraph'])
+    assert.deepEqual(texts(), ['a'])
+  })
+
+  test('deleting a last section that ends in a table drops the generated paragraph', () => {
+    load([P('intro'), H(2, 'A'), P('a'), TABLE].join('\n\n'))
+    win.setOutlineActive(true)
+    const a = Array.from(posted.at(-1).snapshot.blocks)[1]
+    assert.deepEqual([a.index, a.sectionEnd], [1, 4], 'the section stops before the generated paragraph')
+    assert.ok(win.deleteFromOutline(lastRev(), 1, 4))
+    assert.deepEqual(types(), ['paragraph'])
+    assert.equal(caretIndex(), 0)
+  })
+
+  test('deleting the block between a table and its generated paragraph keeps the paragraph', () => {
+    load([TABLE, SEP].join('\n\n'))
+    assert.deepEqual(types(), ['table', 'horizontalRule', 'paragraph'])
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 1, 2))
+    assert.deepEqual(types(), ['table', 'paragraph'])
+    assert.equal(posted.at(-1).snapshot.blocks.length, 1, 'still the unlisted generated paragraph')
+    assert.equal(caretIndex(), 0)
+  })
+
+  test('deleting the block above a final table leaves the table its paragraph', () => {
+    load([P('a'), TABLE].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 0, 1))
+    assert.deepEqual(types(), ['table', 'paragraph'])
+    assert.equal(caretIndex(), 0)
+  })
+
+  test('the generated paragraph itself is refused', () => {
+    load([P('a'), TABLE].join('\n\n'))
+    win.setOutlineActive(true)
+    const before = saved()
+    assert.equal(win.deleteFromOutline(lastRev(), 2, 3), false)
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'])
+    assert.equal(saved(), before)
+  })
+
+  test('an old rev, a changed document and a range that is not a block or a section are refused', async () => {
+    load([P('a'), P('b'), H(2, 'C'), P('c'), P('c2')].join('\n\n'))
+    win.setOutlineActive(true)
+    const before = saved()
+    const rev = lastRev()
+    assert.equal(win.deleteFromOutline(rev, 0, 2), false, 'two paragraphs')
+    assert.equal(win.deleteFromOutline(rev, 2, 4), false, 'part of a section')
+    assert.equal(win.deleteFromOutline(rev, 1, 4), false, 'a range starting at a paragraph')
+    assert.equal(win.deleteFromOutline(rev, 0, 0), false, 'empty')
+    assert.equal(win.deleteFromOutline(rev, 4, 6), false, 'past the end')
+    assert.equal(win.deleteFromOutline(rev, '0', 1), false, 'not an integer')
+    assert.equal(saved(), before)
+    editor.commands.insertContentAt(endOfBlock(0), 'x')
+    assert.equal(win.deleteFromOutline(rev, 1, 2), false, 'edited inside the throttle')
+    await wait(300)
+    assert.equal(win.deleteFromOutline(rev, 1, 2), false, 'an older rev')
+    assert.equal(doc().childCount, 5)
+  })
+
+  test('deleting the post\'s one empty paragraph again changes nothing and adds no undo step', () => {
+    load(P('only'))
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 0, 1))
+    const rev = lastRev()
+    const count = posted.length
+    assert.equal(win.deleteFromOutline(rev, 0, 1), rev, 'a no-op returns the current rev')
+    assert.equal(posted.length, count)
+    editor.commands.undo()
+    assert.equal(doc().textContent, 'only', 'the first undo brings the deleted text back')
+  })
+
+  test('undoing a pane delete posts the rows it brings back, and redoing it posts the delete', async () => {
+    load([H(2, 'A'), P('a'), H(2, 'C'), P('c')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 0, 2))
+    assert.equal(win.undoFromOutline(false), true)
+    await wait(300)
+    assert.deepEqual({ ...posted.at(-1).inserted }, { from: 0, to: 2 })
+    assert.deepEqual(texts(), ['A', 'a', 'C', 'c'])
+    assert.equal(win.undoFromOutline(true), true)
+    await wait(300)
+    assert.deepEqual({ ...posted.at(-1).removed }, { from: 0, to: 2 })
+    assert.equal(posted.at(-1).inserted, undefined)
+    assert.deepEqual(texts(), ['C', 'c'])
+  })
+
+  test('undoing a swap of two same-looking blocks posts the reverse move and refuses the pre-undo rev', async () => {
+    const IMG = src => block('image', `<figure class="wp-block-image"><img src="${src}" alt=""/></figure>`)
+    load([IMG('a.png'), IMG('b.png')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.moveFromOutline(lastRev(), 0, 1, 2))
+    const swapped = lastRev()
+    const json = JSON.stringify(posted.at(-1).snapshot)
+    assert.equal(win.undoFromOutline(false), true)
+    await wait(300)
+    assert.equal(JSON.stringify(posted.at(-1).snapshot), json, 'the rows read the same')
+    assert.equal(lastRev(), swapped + 1)
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 1, to: 2, newFrom: 0 })
+    assert.equal(win.deleteFromOutline(swapped, 1, 2), false)
+    assert.equal(doc().child(1).attrs.src, 'b.png')
+  })
+
+  test('deleteFromOutline refuses in code view and while the pane is closed', () => {
+    load([P('a'), P('b')].join('\n\n'))
+    win.setOutlineActive(true)
+    const rev = lastRev()
+    codeView()
+    try {
+      assert.equal(win.deleteFromOutline(rev, 0, 1), false)
+    } finally {
+      codeView()
+    }
+    win.setOutlineActive(false)
+    assert.equal(win.deleteFromOutline(rev, 0, 1), false)
+    assert.equal(doc().childCount, 2)
+  })
+})
