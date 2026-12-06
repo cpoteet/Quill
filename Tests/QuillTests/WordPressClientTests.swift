@@ -1130,7 +1130,7 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
         #expect(results[0].type == .tag)
     }
 
-    @Test func searchLinksUnknownTermSubtypeFallsToCategory() async throws {
+    @Test func searchLinksUnknownTermTypeFallsToCategory() async throws {
         MockURLProtocol.requestHandler = { request in
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             let path = request.url?.path ?? ""

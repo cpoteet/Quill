@@ -1070,6 +1070,10 @@ public struct PostEditorView: View {
     private func toggleOutline() {
         switch outlineToggleAction {
         case .open:
+            // Clear the rows left from the last close before asking for focus: the panel reads
+            // the request before onChange(of: inspectorPane) resets them, and would spend it on a
+            // List the reset is about to remove.
+            resetOutline()
             outlineFocusRequested = true
             inspectorPane = .outline
         case .focusList:

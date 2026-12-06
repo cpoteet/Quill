@@ -1070,6 +1070,38 @@ describe('text beside a block in a paste is a paragraph of its own', () => {
     }
   })
 
+  // hoistBlockImages hoists a textless piece's images "each with the link around it": hoisted
+  // bare, the image lost its link, and a link holding two images must come out once, not twice.
+  test('an image hoisted out of a piece with no text keeps the link around it', () => {
+    const linked = '<a href="https://l.test/"><img src="https://e.test/1.png" alt=""></a>'
+    assert.equal(win.cleanPastedHTML('<p>a</p><b><a href="https://l.test/"><img src="https://e.test/1.png"></a></b><img src="https://e.test/2.png">tail'),
+      `<p>a</p>${linked}<img src="https://e.test/2.png" alt=""><p>tail</p>`)
+    assert.equal(win.cleanPastedHTML('<p><b><a href="https://l.test/"><img src="https://e.test/1.png"><img src="https://e.test/3.png"></a></b><img src="https://e.test/2.png">tail</p>'),
+      '<a href="https://l.test/"><img src="https://e.test/1.png" alt=""><img src="https://e.test/3.png" alt=""></a><img src="https://e.test/2.png" alt=""><p>tail</p>')
+    editor.commands.setContent('<p>q</p><p>after</p>')
+    editor.commands.setTextSelection(2)
+    paste({ 'text/html': '<p>a</p><b><a href="https://l.test/"><img src="https://e.test/1.png"></a></b><img src="https://e.test/2.png">tail', 'text/plain': 'a tail' })
+    assert.equal(doc(), 'paragraph("qa") | image() | image() | paragraph("tail") | paragraph("after")')
+    const images = []
+    editor.state.doc.forEach(n => { if (n.type.name === 'image') images.push([n.attrs.src, n.attrs.linkHref]) })
+    assert.deepEqual(images, [['https://e.test/1.png', 'https://l.test/'], ['https://e.test/2.png', null]])
+  })
+
+  // A video or audio player becomes a figure between wp: comments. A comment ends a run, so the
+  // closing delimiter stays outside the paragraph the text after it becomes; inside it, the
+  // video block lost its close and the saved post broke.
+  test('text after a pasted player becomes a paragraph after the player\'s closing delimiter', () => {
+    assert.equal(win.cleanPastedHTML('<p>a</p><video src="https://e.test/v.mp4"></video>tail'),
+      '<p>a</p><!-- wp:video --><figure class="wp-block-video"><video controls="" src="https://e.test/v.mp4"></video></figure><!-- /wp:video --><p>tail</p>')
+    editor.commands.setContent('<p>q</p><p>after</p>')
+    editor.commands.setTextSelection(2)
+    paste({ 'text/html': '<p>a</p><video src="https://e.test/v.mp4"></video>tail', 'text/plain': 'a tail' })
+    const saved = win.toWordPressHTML(editor.getHTML())
+    assert.deepEqual([...saved.matchAll(/<!-- (\/?)wp:([\w/-]+)/g)].map(m => m[1] + m[2]),
+      ['paragraph', '/paragraph', 'video', '/video', 'paragraph', '/paragraph', 'paragraph', '/paragraph'])
+    assert.match(saved, /<!-- \/wp:video -->\n\n<!-- wp:paragraph -->\n<p>tail<\/p>/)
+  })
+
   // A <br> between a block and the text after it is layout; wrapped in, it began the paragraph.
   test('a break at the edge of the text after a block is dropped, one inside it is kept', () => {
     editor.commands.setContent('<p>q</p><p>after</p>')

@@ -423,6 +423,95 @@ describe('bridge', () => {
     assert.equal(posted.at(-1).rev, flushed.rev + 1)
   })
 
+  // The grip's drop is the third move path (_dropGripDrag): it too flushes a throttled edit and
+  // posts `moved` at once, or the selected row's ID would follow the wrong block.
+  test('a grip drop posts the pending edit first, then the move with moved', () => {
+    load([P('A'), P('B'), P('C')].join('\n\n'))
+    win.setOutlineActive(true)
+    const before = posted.length
+    editor.commands.insertContentAt(0, '<p>X</p>')
+    const stub = { effectAllowed: 'uninitialized', dropEffect: 'none', clearData() {}, setData() {}, setDragImage() {} }
+    win.gripDragStart(editor.view, { dataTransfer: stub }, { from: 0, to: 1 })
+    const plugin = editor.state.plugins.find(p => p.key.startsWith('blockMove$'))
+    // jsdom lays nothing out, so every gap is at y 0 and the drop lands at the last one.
+    assert.equal(plugin.props.handleDrop(editor.view, { clientY: 100, clientX: 0, preventDefault() {} }, null, true), true)
+    assert.deepEqual(types(), ['paragraph', 'paragraph', 'paragraph', 'paragraph'])
+    assert.deepEqual(Array.from({ length: 4 }, (_, i) => doc().child(i).textContent), ['A', 'B', 'C', 'X'])
+    assert.equal(posted.length, before + 2)
+    const flushed = posted.at(-2)
+    assert.equal(flushed.moved, undefined)
+    assert.deepEqual(Array.from(flushed.snapshot.blocks, b => b.text), ['X', 'A', 'B', 'C'])
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 0, to: 1, newFrom: 3 })
+    assert.deepEqual(Array.from(posted.at(-1).snapshot.blocks, b => b.text), ['A', 'B', 'C', 'X'])
+    assert.equal(posted.at(-1).rev, flushed.rev + 1)
+  })
+
+  test('moveFromOutline refuses the unlisted generated paragraph and indexes outside the post', () => {
+    load([P('A'), TABLE].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'])
+    assert.equal(posted.at(-1).snapshot.movableCount, 3)
+    const rev = lastRev()
+    const before = saved()
+    for (const [from, to, gap, why] of [
+      [2, 3, 0, 'the generated paragraph after a final table'],
+      [0, 1, 4, 'a gap past the end'],
+      [-1, 0, 2, 'a negative index'],
+      [3, 4, 0, 'a block past the end'],
+      [0.5, 1.5, 2, 'not an integer'],
+    ]) {
+      const count = posted.length
+      assert.equal(win.moveFromOutline(rev, from, to, gap), false, why)
+      assert.equal(posted.length, count + 1, 'a refusal reposts the list: ' + why)
+      assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'], why)
+    }
+    assert.equal(saved(), before)
+    assert.equal(lastRev(), rev, 'nothing changed, so the rev stays')
+  })
+
+  // Swift drops below the last row at gap movableCount, past the generated paragraph it does not list.
+  test('a drop below the last row lands past a final table and leaves no stray paragraph', () => {
+    load([P('A'), TABLE].join('\n\n'))
+    win.setOutlineActive(true)
+    const s = posted.at(-1).snapshot
+    const rev = lastRev()
+    assert.equal(win.moveFromOutline(rev, 0, 1, s.movableCount), rev + 1)
+    assert.deepEqual(types(), ['table', 'paragraph'])
+    assert.equal(doc().child(1).textContent, 'A')
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 0, to: 1, newFrom: 1 })
+    assert.deepEqual(Array.from(posted.at(-1).snapshot.blocks, b => [b.index, b.marker.label, b.text]),
+      [[0, 'Table', 'a'], [1, 'Paragraph', 'A']])
+  })
+
+  // Swift resets its current row when a post loads, then calls setOutlineActive(true) again on a
+  // pane already open: the caret's row must come again even though the editor sent it before.
+  test('reopening the feed sends the caret\'s row again, even when it has not changed', () => {
+    load([P('Zero'), P('One')].join('\n\n'))
+    win.setOutlineActive(true)
+    editor.commands.setTextSelection(endOfBlock(1))
+    assert.equal(currents.at(-1), 1)
+    const count = currents.length
+    win.setOutlineActive(true)
+    assert.equal(currents.length, count + 1)
+    assert.equal(currents.at(-1), 1)
+  })
+
+  test('revealTopLevel ignores an index outside the movable blocks, and focusEditor focuses', async () => {
+    load([P('Hello'), P('After')].join('\n\n'))
+    assert.equal(win.movableCount(doc()), 2)
+    editor.commands.setTextSelection(3)
+    for (const index of [-1, 2, 1.5, '1']) {
+      win.revealTopLevel(index, false)
+      assert.equal(editor.state.selection.from, 3, String(index))
+    }
+    await wait(50)
+    editor.view.dom.blur()
+    win.revealTopLevel(1, true)
+    assert.equal(editor.state.selection.from, win.topLevelPos(doc(), 1) + 1)
+    await wait(50) // Tiptap's focus lands on the next frame
+    assert.equal(editor.view.hasFocus(), true)
+  })
+
   test('an outline move marks the same blocks moved as the grip', () => {
     const html = [H(2, 'A'), H(2, 'B'), SEP].join('\n\n')
     load(html)
@@ -459,9 +548,13 @@ describe('bridge', () => {
     win.setOutlineActive(true)
     const count = posted.length
     const rev = lastRev()
+    const currentCount = currents.length
     load('')
     assert.equal(posted.length, count + 1)
     assert.ok(lastRev() > rev, 'a new post never shares the last post\'s rev')
+    // The caret's row comes again for the new post, though its index is the one already sent.
+    assert.ok(currents.length > currentCount, 'the current row is sent for the new post')
+    assert.equal(currents.at(-1), 0)
   })
 
   test('scrolling the editor does not move the current row: it marks the caret\'s block', async () => {

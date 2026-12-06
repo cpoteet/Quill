@@ -49,13 +49,7 @@ When in doubt between B and C, pick C. When in doubt between A and B, pick B.
 
 ### Step 1 — Commit & push pending work
 
-If `git status --short` above shows uncommitted changes, get a Codex review of them before committing:
-
-```bash
-codex review --uncommitted -c model="gpt-6.1-sol" -c model_reasoning_effort="high"
-```
-
-Show the user the findings. Verify each one against the code, fix the ones that hold up, and say which you rejected and why. Then stage and commit, reviewing what you stage. Push if there are unpushed commits.
+If `git status --short` above shows uncommitted changes, get a Codex review of them before committing, using the command and the rules for handling its findings in the user's global `CLAUDE.md` (Git workflow). Then stage and commit, reviewing what you stage. Push if there are unpushed commits.
 
 ### Step 2 — Summarize the commits since `BASE`
 

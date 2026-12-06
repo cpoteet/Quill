@@ -106,6 +106,43 @@ import WebKit
         let media = try decodeMedia(json)
         #expect(EditorCoordinator.mediaSizesDict(for: media) == nil)
     }
+
+    // MARK: - Message handler names
+
+    /// Every `window.webkit.messageHandlers.<name>` the editor posts to is registered by
+    /// `EditorView` and handled by `EditorCoordinator`. The jsdom suites stub every handler, so a
+    /// page posting to a name Swift never registered (`outlineChanged`, say) passes all of them
+    /// while the message goes nowhere in the app.
+    @Test func everyHandlerThePagePostsToIsRegisteredAndHandled() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        // Commented-out lines don't count: a disabled registration must fail the test.
+        let source = { (path: String) in
+            try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+        }
+        let names = { (pattern: String, text: String) -> Set<String> in
+            let regex = try! NSRegularExpression(pattern: pattern)
+            return Set(regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).map {
+                String(text[Range($0.range(at: 1), in: text)!])
+            })
+        }
+        let resources = root.appendingPathComponent("Sources/QuillKit/Resources")
+        let pageFiles = try FileManager.default.contentsOfDirectory(atPath: resources.path)
+            .filter { ($0.hasSuffix(".js") || $0.hasSuffix(".html")) && $0 != "tiptap-bundle.js" }
+        var posted = Set<String>()
+        for file in pageFiles {
+            posted.formUnion(names(#"messageHandlers\??\.(\w+)"#, try source("Sources/QuillKit/Resources/\(file)")))
+        }
+        let registered = names(#"userContentController\.add\(context\.coordinator, name: "(\w+)"\)"#,
+                               try source("Sources/QuillKit/Views/Editor/EditorView.swift"))
+        let handled = names(#"^\s+case "(\w+)":"#.replacingOccurrences(of: "^", with: "(?m)^"),
+                            try source("Sources/QuillKit/Views/Editor/EditorCoordinator.swift"))
+        #expect(posted.isSuperset(of: ["outlineChanged", "outlineCurrent", "contentChanged"]), "the scan found the page's handlers")
+        #expect(posted.subtracting(registered).isEmpty, "posted but never registered: \(posted.subtracting(registered).sorted())")
+        #expect(registered.subtracting(handled).isEmpty, "registered but not handled: \(registered.subtracting(handled).sorted())")
+    }
 }
 
 @Suite("setContent push decision")

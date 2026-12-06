@@ -1,6 +1,6 @@
 # Quill — Test Suite Reference
 
-_Last updated: 2026-11-19 — 918 Swift tests + 2,759 JS tests (2,758 pass, 1 skipped), no failures._
+_Last updated: 2026-12-06 — 984 Swift tests + 2,822 JS tests (2,821 pass, 1 skipped), no failures._
 
 This document is the authoritative reference for Quill's automated test suite and manual testing checklists. It covers how to run every test, what each test covers, and which manual checks to run before a release.
 
@@ -16,7 +16,7 @@ This document is the authoritative reference for Quill's automated test suite an
 
 `test.sh` runs both test layers in sequence and prints a pass/fail summary:
 
-1. **Swift tests** — `swift test` (981 tests)
+1. **Swift tests** — `swift test` (984 tests)
 2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (76 tests — pure Node, compared against WordPress's own parser)
 3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (154 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
@@ -26,11 +26,11 @@ This document is the authoritative reference for Quill's automated test suite an
 8. **JS gallery tests** — `node --test Scripts/test-editor-gallery.js` (73 tests — live Tiptap editor in jsdom)
 9. **JS container tests** — `node --test Scripts/test-editor-containers.js` (758 tests — live Tiptap editor in jsdom)
 10. **JS block move tests** — `node --test Scripts/test-editor-block-move.js` (124 tests — live Tiptap editor in jsdom; `block-move.js`, `block-grip.js` and the moves, grip and drop wiring in `editor.html`)
-11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (50 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
+11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (55 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
 12. **JS change bar tests** — `node --test Scripts/test-editor-change-bars.js` (103 tests — live Tiptap editor in jsdom; `change-bars.js` and the baseline, bridge and overlay wiring in `editor.html`)
 13. **JS passthrough tests** — `node --test Scripts/test-editor-passthrough.js` (65 tests — live Tiptap editor in jsdom)
 14. **JS footnote tests** — `node --test Scripts/test-editor-footnotes.js` (60 tests — live Tiptap editor in jsdom)
-15. **JS paste tests** — `node --test Scripts/test-editor-paste.js` (154 tests — live Tiptap editor in jsdom)
+15. **JS paste tests** — `node --test Scripts/test-editor-paste.js` (156 tests — live Tiptap editor in jsdom)
 16. **JS paste source tests** — `node --test Scripts/test-editor-paste-sources.js` (61 tests — real clipboards pasted into the live editor, checked by WordPress's own block validator)
 17. **JS inline format tests** — `node --test Scripts/test-editor-inline-formats.js` (24 tests — live Tiptap editor in jsdom)
 18. **JS settings registry tests** — `node --test Scripts/test-block-settings-registry.js` (13 tests — pure Node)
@@ -134,7 +134,7 @@ Requires `node` and the `jsdom` package, installed in **`Scripts/`** (`Scripts/p
 
 ---
 
-## Swift test suite (981 tests, 64 suites)
+## Swift test suite (984 tests, 64 suites)
 
 One file can hold more than one suite: `EditorCoordinatorTests.swift` holds four (`EditorCoordinatorTests`, `EditorPushDecisionTests`, `EditorCoordinatorBridgeTests`, `SyncedPatternScriptTests`), and `PostEditorHelpersTests.swift` holds three (`PostEditorHelpersTests`, `GalleryEditTests`, `SyncedPatternResultTests`), and `TitleTextFieldTests.swift` holds two (`TitleTextFieldTests`, `TitleTextFieldCoordinatorTests`); each suite gets a row.
 
@@ -162,7 +162,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 16 | `AppStateLoadingTests` | `AppStateTests.swift` | 2 | `AppState` initial loading flags (`isLoadingList`, `hasLoadedList`, `isLoadingMedia`, `hasLoadedMedia`) |
 | 17 | `AppStateFilteredItemsTests` | `AppStateTests.swift` | 15 | `AppState.filteredItems` per section, search filtering, a new draft clearing the search and starting with an empty title; `switchSection` closing the inspector first and running the follow-up after the switch, or at once for the section already showing |
 | 18 | `SectionIsEmptyTests` | `AppStateTests.swift` | 5 | `AppState.sectionIsEmpty` per section |
-| 19 | `EditorCoordinatorTests` | `EditorCoordinatorTests.swift` | 12 | `isAllowedExternalURL` URL scheme allowlist; `isEditorPage`; `mediaSizesDict(for:)` size-dict construction incl. "full"-entry fallback; `misspelledWords(in:completion:)` returning on the main actor; `PastedImage.decode` and `PastedImage.forgetScript` |
+| 19 | `EditorCoordinatorTests` | `EditorCoordinatorTests.swift` | 13 | `isAllowedExternalURL` URL scheme allowlist; `isEditorPage`; `mediaSizesDict(for:)` size-dict construction incl. "full"-entry fallback; every message handler the page posts to registered by `EditorView` and handled by the coordinator; `misspelledWords(in:completion:)` returning on the main actor; `PastedImage.decode` and `PastedImage.forgetScript` |
 | 20 | `PostEditorHelpersTests` | `PostEditorHelpersTests.swift` | 73 | `previewURL` query/fragment handling; `PostSettings(post:)` and `plainExcerpt`; `autosaveRestoreBaseline` (the conflict baseline a restored autosave keeps); `stashAfterSave` (what happens to the autosave stash when a save finishes for a post the user has left); `adoptSavedSettings` (status, date and slug from the save response, and what a status or date chosen during the save keeps); `previewOverwritesPost` (which previews run the conflict check); status helpers (`publishButtonTitle`, `publishButtonIcon`, `toastMessage`, `statusDidChange` for future/private/pending, `scheduledDateHasPassed`, `effectiveStatus`, `payloadDate`, a chosen date over the server's, a future server date reset only when publishing); `PostStats` reading time; dropped-image upload progress/summary message builders; a pasted image's file extension; `outlineMoveTarget` (what ⌃⌘↑/↓ moves while the Outline has focus), `outlineSectionMoveEnabled` and `outlineSectionMoveTarget` (Edit → Move Section Up/Down, ⇧⌃⌘↑/↓) and `outlineToggle` (what ⌃⌘O does) |
 | 21 | `UpdateCheckerTests` | `UpdateCheckerTests.swift` | 12 | `isNewer` semantic version comparison: major/minor/patch, equal, older, different segment counts, large numbers; `normalizeVersion` tag-prefix stripping |
 | 22 | `MimeTypeTests` | `MimeTypeTests.swift` | 12 | `MimeType.forExtension`/`forFile` UTType-backed lookups, case-insensitivity, unknown/empty extension fallback to `application/octet-stream` |
@@ -207,7 +207,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 59 | `MastheadCopyTests` | `MastheadTests.swift` | 6 | `Masthead.displayName` falls back to the host; `emptyLine` asks for a selection, or says the section is empty; `emptyDetail` says new work stays on this Mac; `newItemTypes` gives the empty state's New Post/New Page buttons; `spokenLabel` joins the VoiceOver label with commas |
 | 60 | `MastheadRecentlyEditedTests` | `MastheadTests.swift` | 5 | `Masthead.recentlyEdited`: the fallback when Continue writing is empty; any status but scheduled, newest `modified_gmt` first, at most three; another author's post left out once the user is known; Posts and Pages stay in their own section, Drafts has none |
 | 61 | `TitlebarDoubleClickActionTests` | `TitlebarDoubleClickActionTests.swift` | 8 | `TitlebarDoubleClickAction`: each Desktop & Dock value of `AppleActionOnDoubleClick` (Fill zooms, None does nothing), the legacy `AppleMiniaturizeOnDoubleClick` fallback, and `current(_:)` reading the setting from the defaults it is given |
-| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 45 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag), row IDs that survive typing and follow a moved section (`moved`), `indexAfterMove`, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light, white on a selected row; fixed at the system's levels in dark, so the drag image stays legible) |
+| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 47 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag), row IDs that survive typing and follow a moved section (`moved`), `indexAfterMove`, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light, white on a selected row; fixed at the system's levels in dark, so the drag image stays legible) |
 
 ---
 
@@ -467,7 +467,7 @@ Decides whether the Custom HTML sheet shows its CSS and JS tabs. The user's `unf
 | `searchLinksPostsFailWhileTermsSucceed` | Posts sub-request fails → terms/media still returned |
 | `searchLinksPageSubtypeMapsToPageType` | `subtype == "page"` → `.page` result type |
 | `searchLinksPostTagTaxonomyMapsToTagType` | A term result with `type == "post_tag"` (WordPress sends no `subtype` for terms) → `.tag` result type |
-| `searchLinksUnknownTermSubtypeFallsToCategory` | Any other term taxonomy in `type` → `.category` |
+| `searchLinksUnknownTermTypeFallsToCategory` | Any other term taxonomy in `type` → `.category` |
 | `searchQueryPlusCharacterIsPercentEscaped` | A `+` in the search term is escaped to `%2B` in the query string (WordPress/PHP decodes a literal `+` as a space) |
 
 #### Synced patterns (9 tests)
@@ -833,7 +833,7 @@ Tests the `sectionIsEmpty` computed property on `AppState`, used by `SectionEmpt
 
 ---
 
-### 19. Security — `EditorCoordinatorTests` (12 tests)
+### 19. Security — `EditorCoordinatorTests` (13 tests)
 
 File: `Tests/QuillTests/EditorCoordinatorTests.swift`
 
@@ -853,6 +853,7 @@ Guards the `isAllowedExternalURL` scheme allowlist (linked to the S2 security fi
 | `mediaSizesDictPreservesExistingFullEntry` | A server-provided `"full"` entry in `sizes` is not overwritten |
 | `mediaSizesDictFallsBackToSourceURLWhenNoSizesAtAll` | No `media_details.sizes` at all still yields a single `"full"` entry from `source_url` |
 | `mediaSizesDictReturnsNilWhenSourceURLIsEmpty` | Empty `source_url` → `nil` (no usable size data) |
+| `everyHandlerThePagePostsToIsRegisteredAndHandled` | Every `messageHandlers.<name>` in `Resources/*.html` and `*.js` (read from the files) is registered in `EditorView` and has a `case` in `EditorCoordinator`: the jsdom suites stub every handler, so an unregistered name (`outlineChanged`, say) passes them all while the message goes nowhere |
 ---
 
 ### 20. Editor helpers — `PostEditorHelpersTests` (73 tests)
@@ -1719,7 +1720,7 @@ File: `Tests/QuillTests/TitlebarDoubleClickActionTests.swift`. The values are th
 
 ---
 
-### 62. Editor — `OutlineModelTests` (45 tests)
+### 62. Editor — `OutlineModelTests` (47 tests)
 
 File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H2 A (1), a, H3 A1 (3), a1, H2 B (5), b, Accordion (7), H2 C (8), c — `movableCount` 10, each heading with its `sectionEnd`. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md`.
 
@@ -1734,6 +1735,7 @@ File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H
 | `swappingSameTitledSectionsKeepsTheMovedRowsID` | Two sections that read the same swapped: only `moved` tells them apart, and the IDs follow |
 | `indexAfterMoveMapsInsideAndOutsideTheRange` | `indexAfterMove` for a move down and a move up, every index |
 | `noMoveAndAChangedStructureMatchesByTitle` | A paragraph added at the top shifts indexes but keeps IDs by (kind, level, title); the new row gets a fresh ID |
+| `repeatedRowsEachKeepTheirOwnIDWhenMatchedByTitle` | Two separators that read the same, shifted by a new paragraph, keep their two IDs in order: each previous row is taken once, never a duplicate `List` ID |
 | `freshIDsAreAboveEveryPreviousID` | A new row gets an ID above every earlier one, and IDs stay unique |
 | `rowsCarryMarkerLevelAndSectionEnd` | Rows carry their marker, a heading's level and `sectionEnd`, none on a paragraph |
 | `aSelectedH2TintsItselfThroughTheRowBeforeTheNextH2` | ⌘ on A tints A through a1; on B, through the Accordion, stopping before C |
@@ -1742,6 +1744,7 @@ File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H
 | `aHeadingDraggedWithCommandMovesItsSection` | ⌘ at the drop: B's section (5..<8) to before A, before the H3 A1 (a gap the old rule refused), or the end; with the snapshot's `rev` |
 | `aHeadingDraggedWithoutCommandMovesAlone` | Without ⌘ the heading is one block |
 | `aParagraphDraggedWithCommandIsABlockMove` | ⌘ on a paragraph changes nothing |
+| `aDropBelowTheLastRowGoesPastTheUnlistedGeneratedParagraph` | With a final table, a drop below the last row is gap `movableCount` (3), past the unlisted generated paragraph, not the row count (2); the JS side is `test-editor-outline.js`'s `a drop below the last row lands past a final table` |
 | `aDropOnItsOwnRangeIsNil` | A drop inside or at either edge of its own range sends nothing |
 | `sectionMoveTargetGoesToTheNearestSectionBoundary` | ⇧⌃⌘↑ moves B before A; ⇧⌃⌘↓ skips C's start (a no-op) to the end |
 | `sectionMoveTargetIsNilAtTheEdges` | A cannot move up, C cannot move down |
@@ -4110,7 +4113,7 @@ From the branch review on 2026-10-31.
 | `a drag near the bottom edge scrolls down` | |
 | `the tooltip names the block, and a heading adds the section hint` | "Heading 2 · Drag to move, ⌘ for the section" on a heading, "Paragraph · Drag to move" on a paragraph, shown after a delay and hidden on `mouseleave` |
 
-## JS outline tests (50 tests)
+## JS outline tests (55 tests)
 
 File: `Scripts/test-editor-outline.js`
 Editor files: `Sources/QuillKit/Resources/outline.js`, `editor.html` (the Outline bridge beside `window.moveBlock`)
@@ -4138,7 +4141,7 @@ Loads the real `editor.html` in jsdom and captures `outlineChanged` and `outline
 | `outlineFirstLine collapses whitespace and gives "" for a block with no text` | Whitespace collapsed; a separator gives `""` |
 | `outlineSectionEnd matches sectionEnd except before the generated paragraph` | One less than `sectionEnd` only when the section ends in the generated paragraph |
 
-### bridge (39 tests)
+### bridge (44 tests)
 
 | Test | What it checks |
 |---|---|
@@ -4163,10 +4166,15 @@ Loads the real `editor.html` in jsdom and captures `outlineChanged` and `outline
 | `swapping two same-looking sections still bumps rev and carries moved` | An identical snapshot after a swap still gets a new `rev` and `moved` |
 | `an editor move inside the throttle posts the pending edit first, so moved describes the list Swift holds` | An insertion just before ⌃⌘↑ is posted without `moved` first, so the move's indexes apply to the rows Swift has, not to the list from before the insertion |
 | `a move made in the editor bumps rev and carries moved, even when the snapshot is unchanged` | The editor's ⌃⌘↓ (and the grip's drop, through the same `_outlineMoved`) posts `moved` with a new `rev`, so a list move computed before the swap is refused |
+| `a grip drop posts the pending edit first, then the move with moved` | The grip's drop (`_dropGripDrag`) flushes an insertion still inside the throttle, then posts `moved` with a new `rev`, as ⌃⌘↑/↓ do (fails without either `_outlineFlush` or `_outlineMoved` there) |
+| `moveFromOutline refuses the unlisted generated paragraph and indexes outside the post` | The generated paragraph after a final table, a gap past `movableCount`, a negative or past-the-end index and a non-integer are each refused with a repost, the post and `rev` unchanged |
+| `a drop below the last row lands past a final table and leaves no stray paragraph` | Swift's end-of-list gap (`movableCount`, past the unlisted generated paragraph) gives `table, A` with no empty paragraph left between, and `moved.newFrom` 1 |
+| `reopening the feed sends the caret's row again, even when it has not changed` | `setOutlineActive(true)` on an open pane (Swift's call when a post finishes loading, after it reset its current row) re-sends `outlineCurrent` for the same block |
+| `revealTopLevel ignores an index outside the movable blocks, and focusEditor focuses` | -1, `movableCount`, 1.5 and `'1'` leave the caret alone; `focusEditor: true` places the caret and focuses the editor |
 | `an outline move marks the same blocks moved as the grip` | The change bars mark the section and its separator moved, not the heading it passed |
 | `the snapshot after a move carries moved with newFrom as a top-level index` | `moved` is `{ from, to, newFrom }` in indexes, not positions |
 | `setContent while active posts the new post's snapshot` | A post switch shows the new post's rows at once |
-| `setContent while active posts even when the new post looks the same` | Two identical posts still post, with a new `rev` |
+| `setContent while active posts even when the new post looks the same` | Two identical posts still post, with a new `rev`, and the caret's row is sent again for the new post though its index is unchanged (fails without `setContent`'s `_outlineCurrentSent = null`) |
 | `scrolling the editor does not move the current row: it marks the caret's block` | An author's scroll that a scroll-following rule would read as row 1 posts nothing; the bar stays on the revealed (caret's) row |
 | `leaving code view while active posts a snapshot` | Code view edits reach the pane, and the snapshot no longer carries `codeView` |
 | `entering code view while active posts a snapshot marked codeView` | Entering code view, or opening the pane in it, posts `codeView: true`, so the pane shows it is unavailable instead of rows that do nothing |
@@ -4507,7 +4515,7 @@ A Cover card, top-level or nested in a Column, shows no text from inside it and 
 
 ---
 
-## JS paste tests (154 tests)
+## JS paste tests (156 tests)
 
 File: `Scripts/test-editor-paste.js`
 Editor file: `Sources/QuillKit/Resources/editor.html`
@@ -4669,7 +4677,7 @@ One test per `Scripts/fixtures/*.html`: load it, select all, copy through ProseM
 | `a selection of only the break between two lines pastes at the end of the first` | A selection of nothing but the break collapses to the end of the first line, so the paste joins neither (`BBBx`, `CCC`) |
 | `a selection that ends inside the next block still joins it` | A real cross-block selection still joins |
 
-### `text beside a block in a paste is a paragraph of its own` (10 tests)
+### `text beside a block in a paste is a paragraph of its own` (12 tests)
 
 | Test | What it checks |
 |---|---|
@@ -4680,6 +4688,8 @@ One test per `Scripts/fixtures/*.html`: load it, select all, copy through ProseM
 | `an image or picture after a block, with no text beside it, is left to the parser` | A text-less run is not wrapped: `hoistBlockImages` knows no `<picture>`, and a wrapped one was dropped whole (caught by the `web-images` capture in `test-editor-paste-sources.js`); the image still arrives |
 | `a picture in a run with an image and text after a block keeps its image` | `<p>a</p><picture><img></picture><img>tail` keeps both images and `tail`: a `<picture>` is a boundary in `PASTE_ROOT_BLOCK_TAGS`, never wrapped into a run `hoistBlockImages` would drop it from (regression row 349) |
 | `an image inside an inline wrapper beside another image is kept, in a run or a paragraph` | `<b><img></b><img>tail` after a block, as a loose run and inside a pasted `<p>`, gives two image blocks and `tail` with no empty paragraph: `hoistBlockImages` hoists the images out of a piece with no text instead of dropping the piece (it did on HEAD for the `<p>` too; regression row 349) |
+| `an image hoisted out of a piece with no text keeps the link around it` | `cleanPastedHTML` exactly: a linked image inside `<b>` beside another image comes out as `<a href><img></a>`, and a link holding two images comes out once; pasted, the first image block has `linkHref` and the second none (fails with the link step removed from `hoistBlockImages`; regression row 349) |
+| `text after a pasted player becomes a paragraph after the player's closing delimiter` | `<p>a</p><video>tail`: a comment ends a run in `wrapLooseRootRuns`, so `<!-- /wp:video -->` stays outside `<p>tail</p>` and the saved post's delimiters pair up (fails with the comment branch removed; regression row 349) |
 | `a break at the edge of the text after a block is dropped, one inside it is kept` | `<p>one</p><br>tail<br>end<br><p>last</p>` gives `tail`, BR, `end` in one paragraph with no hard break at either end: `wrapLooseRootRuns` leaves a run's edge `<br>`s and whitespace outside the new paragraph, where `removeEmptyPastedBlocks` drops them (regression row 349) |
 | `pasted into a citation, text after a block keeps its trailing space` | `<p>one</p>tail ` pasted after `W` in a `Who` citation gives `Wone tail ho`: the cleanup gets `inline` for a flattened destination and wraps nothing, so the edge space is not read as paragraph layout (regression row 349) |
 | `text before the first block is left unwrapped, to join the line it lands on` | ` lead<p>x</p>` is unchanged by the cleanup, edge space included, and in a quote `lead` joins the caret's line |
@@ -4966,6 +4976,8 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] **Outline: opening, rows and navigation.** On a new local draft with an intro, three H2 sections (one with an H3), an Accordion and a final table: the toolbar's Outline button and ⌃⌘O open and close the pane; it lists every top-level block, not the empty paragraph after the table, with no Headings/Blocks switch. A heading row shows its text in semibold; every other row names its type alone ("Paragraph", "Table"), and each row's marker is the one beside its block in the editor. The list sits on the same grey as Post Settings in light and dark, with no row separators. Typing in a heading updates its row. A click selects a row, puts the caret there and leaves keyboard focus in the list; ↑/↓ move the selection without moving the editor; Return or a double-click goes there with focus in the editor; Esc hands focus back with the caret where the outline put it. The bar beside a row follows the caret's block, and is hidden while that row is the selected one; scrolling the editor leaves it where it is. With the pane open, switch to another post → its rows show, nothing selected.
 - [ ] **Outline: moving** (the ⌘ steps need a person: computer use's `left_click_drag` holds no modifier). In a post of about 40 blocks: drag a paragraph row and a heading row without ⌘ → each moves alone. Select a heading row and hold ⌘ → its section is tinted (through the block before the next heading of the same or a higher level); let go → the tint goes; on a paragraph row ⌘ tints nothing. Hold ⌘, then drag the heading row → the whole section moves, including to a gap before a lower heading (an H2 before an H3). Drop a row or section on its own place → nothing happens and ⌘Z has no new step. Each move is one ⌘Z and shows as a move in the change bars. Mid-drag, the dragged row's icon and text are legible in light and dark. The right-click menu has Go to Block, Move Block Up/Down and, on a heading, Move Section Up/Down, each disabled where it can't move. With code view open, a move beeps and changes nothing. Agent note: a plain drag only completes with computer use's `left_click_drag`, at least ~60pt long.
 - [ ] **Outline: keyboard.** ⌃⌘O from the editor opens the pane with the list focused. Click a heading row and press ⌃⌘↑ twice quickly → the heading moves up two blocks and focus stays in the list; ⇧⌃⌘↑ and ⇧⌃⌘↓ move its whole section to the next section boundary. Edit → Move Section Up/Down are enabled only with a heading selected in the focused list, each only when the section can move that way; Move Block Up/Down always read so. With a paragraph selected, ⇧⌃⌘↓ beeps and leaves the selection where it is. In the editor ⌃⌘↑ moves only the caret's block and ⇧⌃⌘↑ does nothing. ⌃⌘O in the focused list closes the pane and the next keystroke lands at the editor's caret. A pass with no mouse: ⌃⌘O, ↓, ⌃⌘↓, Return, type.
+- [ ] **Outline: ⌃⌘O three times.** With the caret in the editor, press ⌃⌘O (the pane opens, list focused), ⌃⌘O again (it closes, the next keystroke lands at the caret), then ⌃⌘O a third time → the pane opens with keyboard focus in the list (↓ moves the row selection, not the caret) and the View menu reads Hide Outline; a fourth ⌃⌘O closes the pane rather than just focusing the list (regression row 359).
+- [ ] **Outline: the editor's own moves and the list's end.** With the pane open and a row selected, type a new paragraph at the top and, at once, drag another block by its grip in the editor → the rows show the new paragraph and the move, and the selection stays on its own block. In a post that ends in a table, drag a row below the last row → the block lands after the table, with no empty paragraph left between them. Switch to another post with the pane open, then to a second post with the same body → each time the bar shows beside the row of the block holding the caret (regression rows 355, 357, 358).
 - [ ] **Outline: a long post.** With the pane open in a post of a few hundred blocks, type steadily → no visible lag.
 - [ ] **Outline: VoiceOver** (needs a person). Rows read their type and text; a heading reads its text, then "Heading N" once; the Move Up, Move Down and Go to actions work, headings also have Move Section Up and Move Section Down, and a section move announces "Moved section … above …".
 - [ ] **Clicking in the gutter.** In a post with a few paragraphs, click in the blank area to the left and right of the text column, level with a paragraph, and type → the caret lands at the start (left) or end (right) of that line and the text goes there. A click below the last line puts the caret in the last paragraph. A click on the editor's scroll bar still scrolls.
@@ -5008,6 +5020,7 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] Click an image in the editor → resize handles appear on the corners and edges. Drag a corner handle → the image resizes while keeping its aspect ratio (Shift frees it). An edge handle stretches one axis only, by design.
 - [ ] Add a caption to an image, then click the image → resize handles should align to the image edges, not extend down to the bottom of the caption.
 - [ ] Click inside an image caption and press Enter → a new paragraph is created below the image; the cursor moves to it. The image and caption remain intact.
+- [ ] **Deleting an image, and Esc from its caption.** On a new local draft with a paragraph, two captioned images in a row, a quote holding a captioned image and a citation, and a last paragraph: select the first image → the ✕ shows in its toolbar with the tooltip "Delete image"; press it → only that image goes, its neighbours untouched. ⌘Z, then select it and press ⇧⌘⌫ → the same. Put the caret in its caption and press the ✕ → the whole image goes, not just the caption text. ⌘Z, then Esc in the first image's caption → the caret lands in a new paragraph below it, not in the second image's caption, and the image stays. Esc in the quoted image's caption → a paragraph, not the citation. Esc in the last image's caption, with a paragraph after it → the caret goes into that paragraph. Repeat with a Details block followed by an image: Esc from the Details body lands in a new paragraph, not the image's caption (regression row 353).
 - [ ] Click an image that was inserted from the media library → the image toolbar shows size buttons (Thumb, Medium, Full, plus Large when the media has that size). Click each → the image swaps to that size.
 - [ ] Click Reset on an image with sizes loaded → the image returns to its original full-size dimensions. On an image without media sizes, Reset removes custom width/height constraints.
 - [ ] **Reset twice.** Click Reset on an image twice in a row → W and H show the natural size after each click, not blank after the second.
@@ -5056,7 +5069,7 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 ### 7.5 Editor — links
 
 - [ ] Select text, click the link button → a link popover appears anchored near the selected text. With no selection, the popover anchors to the toolbar button instead.
-- [ ] Type a search query in the link popover → results from posts, pages, categories, tags, and media appear.
+- [ ] Type a search query in the link popover → results from posts, pages, categories, tags, and media appear. Search for a name only a category has, then one only a tag has → each is listed, badged "Category" or "Tag", and choosing it fills the URL field with its archive address (regression row 352).
 - [ ] As search results appear, the popover grows taller to fit them (results are not clipped or hidden).
 - [ ] Select a search result → the URL field fills with that result's address; **Apply** puts the link on the selected text. Manually typing a URL also works.
 - [ ] Search for something with no matches → an empty state is shown; no crash.
@@ -6007,9 +6020,19 @@ Each row is a documented gotcha from `CLAUDE.md`. ✅ = automated test, 👁 = m
 | 346 | Row 338's empty-line replace for Paste as Markdown must happen in place: on an empty line inside a Quote or Group the blocks stay inside it, from an empty list item they go after the list, and in a table cell they become lines | ✅ `test-editor-paste.js` `'an empty line inside a Quote or Group is replaced inside it'`, `'Markdown on an empty line in a list item goes after the list, and in a table cell becomes lines'` + 👁 §7.28 |
 | 347 | Row 336's trim pulled the selection back to the last line wholly inside it, so a separator or preserved block selected just before the next line was left out of what the paste replaced and survived it. `_trimSelectionOffNextBlock` now ends after any block atom inside the selection | ✅ `test-editor-paste.js` `'a separator inside the selection is replaced, and the next block still left alone'`, `'a preserved block inside the selection is replaced too'`, `'a separator before the selection starts is not reached'` + 👁 §7.28 |
 | 348 | Row 337's cell flatten treated only block tags as lines: a pasted figure's caption joined the line before it and its image went into the cell as an image block, and a Details summary ran into its body. `CELL_LINE_TAGS` (`PASTE_BLOCK_TAGS` plus `FIGCAPTION`, `SUMMARY`, `DT`, `DD`) makes each a line, and `_asCellLines` turns each image into its alt text before flattening, as `cleanPastedHTML` does for an image already in a pasted cell | ✅ `test-editor-paste.js` `'a figure with a caption becomes its caption line, with no image block in the cell'`, `'an image with alt text in a pasted figure keeps the alt as text'`, `'a Details block becomes its summary line and its body'` + 👁 §7.28 |
-| 349 | Text beside a block in a paste became a Quote's citation: a root-level inline run after a block was left bare for ProseMirror to wrap, and inside a Quote the first textblock it fits after a block is `cite`, so the text became the citation and every block after it was pushed out of the quote. Hit ⌘V (`<p>one</p>tail` into a quote) and Paste as Markdown (`<div>raw</div> after`, which marked leaves beside the raw block). `wrapLooseRootRuns` in `cleanPastedHTML` (after `flattenPastedDivs`, before `hoistBlockImages`) wraps each root-level run after a block (`PASTE_ROOT_BLOCK_TAGS`) that holds text in a `<p>`; text before the first block, a paste with no block, and a run with no text (a lone `<picture>`) are left alone. Such a run loses its leading space, which save trims anyway. Two follow-ups from review: a `<picture>` is itself a boundary, or a run holding a picture, an image and text was wrapped and the picture dropped; and the pass does not run for a destination the paste is flattened into (title, citation, caption, footnote: `cleanPastedHTML`'s `inline` option), where the wrapped run's trailing space was read as layout and lost. A third, the root of both image losses: `hoistBlockImages` dropped any piece of a paragraph with no text, so an image inside `<b>` or `<picture>` beside a hoisted image went with it (on HEAD too, for a pasted `<p>`); such a piece's images are now hoisted out on their own, each with its link | ✅ `test-editor-paste.js` `'text beside a block in a paste is a paragraph of its own'` (10 tests), `'text beside raw HTML in a Quote is a paragraph in the quote, not its citation'`, `'an empty line inside a Quote or Group is replaced inside it'`; `test-editor-paste-sources.js` `web-images` capture (the `<picture>` case) + 👁 real-WebKit paste harness + §7.28 |
+| 349 | Text beside a block in a paste became a Quote's citation: a root-level inline run after a block was left bare for ProseMirror to wrap, and inside a Quote the first textblock it fits after a block is `cite`, so the text became the citation and every block after it was pushed out of the quote. Hit ⌘V (`<p>one</p>tail` into a quote) and Paste as Markdown (`<div>raw</div> after`, which marked leaves beside the raw block). `wrapLooseRootRuns` in `cleanPastedHTML` (after `flattenPastedDivs`, before `hoistBlockImages`) wraps each root-level run after a block (`PASTE_ROOT_BLOCK_TAGS`) that holds text in a `<p>`; text before the first block, a paste with no block, and a run with no text (a lone `<picture>`) are left alone. Such a run loses its leading space, which save trims anyway. Two follow-ups from review: a `<picture>` is itself a boundary, or a run holding a picture, an image and text was wrapped and the picture dropped; and the pass does not run for a destination the paste is flattened into (title, citation, caption, footnote: `cleanPastedHTML`'s `inline` option), where the wrapped run's trailing space was read as layout and lost. A third, the root of both image losses: `hoistBlockImages` dropped any piece of a paragraph with no text, so an image inside `<b>` or `<picture>` beside a hoisted image went with it (on HEAD too, for a pasted `<p>`); such a piece's images are now hoisted out on their own, each with its link. A fourth: a comment ends a run, so text after a pasted player (`<p>a</p><video>tail`) becomes a `<p>` after the player's `<!-- /wp:video -->`, not one that swallows the closing delimiter and leaves the saved post's delimiters unpaired | ✅ `test-editor-paste.js` `'text beside a block in a paste is a paragraph of its own'` (12 tests, among them `'an image hoisted out of a piece with no text keeps the link around it'` and `'text after a pasted player becomes a paragraph after the player\'s closing delimiter'`), `'text beside raw HTML in a Quote is a paragraph in the quote, not its citation'`, `'an empty line inside a Quote or Group is replaced inside it'`; `test-editor-paste-sources.js` `web-images` capture (the `<picture>` case) + 👁 real-WebKit paste harness + §7.28 |
 | 350 | A Markdown table pasted with Paste as Markdown into a table cell nested a table in the cell: `insertMarkdown` inserts with `insertContent`, and only ProseMirror's paste path (the tables plugin's `handlePaste`) fills the grid from the caret's cell, so row 337's "a table on its own fills the grid" held for ⌘V only. In a cell, when the cleaned HTML is only tables, `insertMarkdown` sets `_pasteIsOwnHTML` and sends it through `view.pasteHTML(clean, new Event('paste'))`, an event with no clipboard, so Quill's `handlePaste` returns false and the table plugin fills the grid, as an HTML paste of the same table does | ✅ `test-editor-paste.js` `'a Markdown table pasted into a cell fills the grid, as the same table pasted as HTML does'` (empty and non-empty cell, compared with the HTML paste) + 👁 §7.28 |
 | 351 | Delete at the end of a quote's or list item's last line before a separator pulled the separator into the container: row 335's depth guard was meant for Backspace, where a first quote line or list item after a separator lifts out, but on Delete there is nothing to lift, so the guard let ProseMirror's join move the separator in. The guard is now in `_edgeBackspace` only; Delete selects the separator from the last line of a quote or list item, and a second Delete removes it, outside the container. A Group is isolating, so Delete never crosses its edge and the separator after it is left alone. Delete at the end of a quote line that is not its last still joins the next line | ✅ `test-editor-keyboard.js` `'Delete at the end of a quote or list item before a separator selects it, and the second deletes it, outside'`, `'Delete at the end of a quote line that is not its last still joins the next line'`, `'Delete at the end of a Group’s last line leaves the separator after it alone'` + 👁 §7.3 |
+| 352 | Link search never listed a category or tag: the term request asked for subtype `tag`, which WordPress rejects with a 400 (term subtypes are taxonomy names), and the 400 was swallowed as a partial result; a term result also carries its taxonomy in `type` with no `subtype`, which the search item required, so every term failed to decode too. `searchLinks` now asks for `category,post_tag` and maps a term by its `type` | ✅ `WordPressClientTests` `searchLinksReturnsMergedResults` (its mock rejects any term subtype but `category`/`post_tag`, as WordPress does), `searchLinksPostTagTaxonomyMapsToTagType`, `searchLinksUnknownTermTypeFallsToCategory` + 👁 §7.5 |
+| 353 | An image had no ✕ and no ⇧⌘⌫, and Esc landed on whatever textblock followed the block it left: from one image's caption into the next image's caption, from an image in a quote into the citation, and from a container into an image's caption after it. The image is in `DELETABLE_BLOCKS` (reached selected, or from its caption), and Esc reuses only an ordinary textblock, putting a new paragraph in front of anything in `_LINE_TEXTBLOCKS` | ✅ `test-editor-containers.js` `'an image'` (8 tests) + 👁 §7.4 |
+| 354 | A message the page posts (`messageHandlers.<name>`) but `EditorView` never registers, or `EditorCoordinator` has no `case` for, silently goes nowhere while every jsdom suite passes, because the suites stub every handler (`outlineChanged`, say) | ✅ `EditorCoordinatorTests.everyHandlerThePagePostsToIsRegisteredAndHandled` (reads `Resources/*.html` and `*.js`, `EditorView.swift` and `EditorCoordinator.swift`) |
+| 355 | The grip's drop (`_dropGripDrag`) is a third move path beside ⌃⌘↑/↓ and the Outline's own moves: without `_outlineFlush` an insertion still inside the 250ms throttle reaches Swift after the move, and without `_outlineMoved` the drop posts no `moved`, so the selected Outline row's ID follows the wrong block | ✅ `test-editor-outline.js` `'a grip drop posts the pending edit first, then the move with moved'` + 👁 §7.3 |
+| 356 | `moveFromOutline` takes indexes from Swift, so anything outside the page's own list must be refused with a repost and no change: the unlisted generated paragraph after a final table, a gap past `movableCount`, a negative or past-the-end index, a non-integer | ✅ `test-editor-outline.js` `'moveFromOutline refuses the unlisted generated paragraph and indexes outside the post'` |
+| 357 | A drop below the Outline's last row must land past the generated paragraph after a final table, which the Outline does not list: Swift sends gap `movableCount`, not the row count, and the editor puts the block after the table with no stray empty paragraph between | ✅ `OutlineModelTests.aDropBelowTheLastRowGoesPastTheUnlistedGeneratedParagraph` (the gap Swift sends) + `test-editor-outline.js` `'a drop below the last row lands past a final table and leaves no stray paragraph'` (what the editor does with it) + 👁 §7.3 |
+| 358 | The Outline's current-row bar must come back after a post loads: Swift resets its current row and calls `setOutlineActive(true)` on the open pane, and `setContent` clears `_outlineCurrentSent`, so the caret's row is sent again even when its index is the one already sent | ✅ `test-editor-outline.js` `'reopening the feed sends the caret\'s row again, even when it has not changed'`, `'setContent while active posts even when the new post looks the same'` |
+| 359 | ⌃⌘O to open, close and reopen the Outline left the reopened pane without list focus: the View menu still read Show Outline and the next ⌃⌘O focused the list instead of closing it. `OutlinePanel` read the focus request against the rows left from the close, then `onChange(of: inspectorPane)`'s `resetOutline()` removed that `List`. `toggleOutline`'s `.open` now calls `resetOutline()` before raising `outlineFocusRequested` | 👁 §7.3 (SwiftUI focus; no unit seam) |
+| 360 | `revealTopLevel` (a click or Return on an Outline row) takes an index from Swift, so one outside the movable blocks (-1, `movableCount`, 1.5, a string) must leave the caret alone; `focusEditor: true` places the caret and focuses the editor | ✅ `test-editor-outline.js` `'revealTopLevel ignores an index outside the movable blocks, and focusEditor focuses'` + 👁 §7.3 |
+| 361 | When the Outline matches rows by (kind, level, title), with no move to follow, two rows that read the same (two separators) must each take a different previous row, or the `List` gets a duplicate ID | ✅ `OutlineModelTests.repeatedRowsEachKeepTheirOwnIDWhenMatchedByTitle` |
 
 ---
 
@@ -6028,6 +6051,7 @@ The automatable Swift and JS layers are covered. The remaining gaps require a li
 - **Saves that finish off-post (§7.7):** `save()`'s `stillOnPost()` check, the toast naming the post and the `appState`-only category and tag writes are SwiftUI view state. `stashAfterSave`, the stash decision, is unit-tested; the switching is manual.
 - **Refresh reloading a clean post, the loading cover and the resize pin (§7.2, §7.13):** `PostEditorView.reloadIfClean` (its `isDirty`, `isSaving`, `lastSavedServerModified` and `fresh != serverPost` guards), `EditorLoadingCover` and `SplitItemSizePin` are SwiftUI/AppKit view state with no harness. The guards are checked by hand in §7.2; the cover and the resize pin only show in the running app.
 - **Flushes, Preview and upload placement in `PostEditorView` (§7.4, §7.8, §7.9, §7.20):** the quit wait, the `flushPendingContent` call sites, Preview's `writeBlockedReason` check and its `updateFootnotes` call, and the upload placement closures' post and window checks are private view state. `window.flushContent`, `EditorCoordinator.flushPendingContent`, `updateFootnotes`'s request and the not-inserted message are tested; the wiring is manual.
+- **The Outline's ⌃⌘O focus hand-off (§7.3):** `toggleOutline`, `resetOutline()` and `outlineFocusRequested` are private view state, and whether the list takes focus depends on the `List` being mounted when `OutlinePanel` reads the request. `OutlinePanel.focusRequestOutcome` is unit-tested; the open → close → reopen sequence (regression row 359) is manual.
 - **A pasted image's real upload (§7.28):** the editor's `uploadPastedImages` message is checked in jsdom and in real WebKit (the harness answers each token itself), `PastedImage.decode`, `PastedImage.forgetScript` and the extension sniffing are unit-tested, the undo and redo of the source swap are checked in jsdom, and the upload loop is the one drops use. The round trip to a live media library, the pill and the source swap after it are manual, and need a test site: pasting an image uploads it.
 - **UI flows, SwiftUI/AppKit rendering, WKWebView bridge interactions, conflict detection, autosave restoration, AI result panel visual correctness:** Documented in §7, run before each release.
 

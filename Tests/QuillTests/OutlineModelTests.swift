@@ -163,6 +163,17 @@ import Testing
         #expect(after[0].id > before.map(\.id).max()!)
     }
 
+    @Test func repeatedRowsEachKeepTheirOwnIDWhenMatchedByTitle() {
+        // Two separators read the same (kind, level, title): each previous row is taken once, so
+        // they keep two IDs in order rather than both taking the first, a duplicate List ID.
+        let sep = { (index: Int) in OutlineBlock(index: index, marker: Self.marker("—", "Separator"), text: "", level: nil, sectionEnd: nil) }
+        let before = Self.rows(Self.snapshot([sep(0), sep(1), Self.p(2, "x")]))
+        let added = Self.snapshot([Self.p(0, "New"), sep(1), sep(2), Self.p(3, "x")], rev: 2)
+        let after = OutlineGeometry.rows(added, previous: before)
+        #expect(Array(after.dropFirst()).map(\.id) == before.map(\.id))
+        #expect(Set(after.map(\.id)).count == after.count)
+    }
+
     @Test func freshIDsAreAboveEveryPreviousID() {
         let before = Self.rows(Self.post())
         let grown = Self.snapshot(Self.post().blocks + [Self.h(10, "D", 2, end: 11)], rev: 2)
@@ -228,6 +239,16 @@ import Testing
         let s = Self.post()
         let rows = Self.rows(s)
         #expect(OutlineGeometry.dragMove(row: Self.row("b", in: s), destination: 0, command: true, rows: rows, snapshot: s).map { [$0.from, $0.to, $0.gap] } == [6, 7, 0])
+    }
+
+    @Test func aDropBelowTheLastRowGoesPastTheUnlistedGeneratedParagraph() {
+        // A paragraph and a final table: the generated paragraph at 2 is not a row, so the rows
+        // end before movableCount. Below the last row is the post's end, gap 3, not gap 2.
+        let s = Self.snapshot([Self.p(0, "A"), Self.glyph(1, "table", "Table", "a")], count: 3)
+        let rows = Self.rows(s)
+        #expect(OutlineGeometry.blockDropGap(toRowOffset: rows.count, in: rows, movableCount: s.movableCount) == 3)
+        #expect(OutlineGeometry.dragMove(row: rows[0], destination: rows.count, command: false, rows: rows, snapshot: s).map { [$0.from, $0.to, $0.gap] } == [0, 1, 3])
+        #expect(OutlineGeometry.dragMove(row: rows[0], destination: 1, command: false, rows: rows, snapshot: s) == nil, "just below itself")
     }
 
     @Test func aDropOnItsOwnRangeIsNil() {
