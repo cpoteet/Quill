@@ -73,7 +73,7 @@ For a look at what is ready without starting the audit; the audit runs the same 
 
 Run after the release.
 
-1. **Read first:** the root `CLAUDE.md`, `Sources/QuillKit/Resources/CLAUDE.md`, the test-suite gotchas in `docs/testing-plan.md` (the Edit tool turns quotes curly in `Scripts/test-editor*.js`), `docs/wordpress-release-audit.md`, `docs/wp-releases/<version>.md`, and the previous release file's run log.
+1. **Read first:** the root `CLAUDE.md`, `Sources/QuillKit/Resources/CLAUDE.md`, `docs/gutenberg-html-output.md`, the test-suite gotchas in `docs/testing-plan.md` (the Edit tool turns quotes curly in `Scripts/test-editor*.js`), `docs/wordpress-release-audit.md`, `docs/wp-releases/<version>.md`, and the previous release file's run log.
 2. **Run the preflight script and do its (Claude) items.**
    - **(wait), the release has not shipped, and the user started this run:** stop, tell them, and change nothing; they run it again once the release is out.
    - **(wait) in a scheduled run:** stop, and add "delayed" to the header's **Release** line. Move the task 24 hours later with `update_scheduled_task` (the preflight task too, if its `lastRunAt` is empty), put the new times on the header's **Scheduled** line, and tell the user.

@@ -94,7 +94,7 @@ Each brief: the value of `$BASE`, the reviewer's area paths, the output of `git 
 
 > Review the changes in `git diff "<BASE>" HEAD -- <area paths>`. Read the whole diff, and open the surrounding code wherever the diff alone doesn't show what a change does.
 >
-> **Ground yourself in Quill's known failure modes first.** Read the Gotchas list in the root `CLAUDE.md`, the gotcha titles in `docs/gotchas.md`, and the `CLAUDE.md` in every directory your diff touches (`Resources/CLAUDE.md` indexes `docs/editor-gotchas.md`). For each gotcha that applies to a changed file, open its full text and check the diff against it. The ones that fail silently with every test green matter most — a new `Resources/` file with no `cp` line in `build.sh`, a top-level `const` read across the script boundary, a carried attribute replayed onto the live contenteditable, `uploadStatus` written outside `dropTask`, synchronous image work on the main actor.
+> **Ground yourself in Quill's known failure modes first.** Read the Gotchas list in the root `CLAUDE.md`, the gotcha titles in `docs/gotchas.md`, and the `CLAUDE.md` in every directory your diff touches (`Resources/CLAUDE.md` indexes `docs/editor-gotchas.md`; `API/`, `Views/Sidebar/`, `Views/Media/` and `Views/Editor/` index `docs/swift-gotchas.md`). For each gotcha that applies to a changed file, open its full text and check the diff against it. The ones that fail silently with every test green matter most — a new `Resources/` file with no `cp` line in `build.sh`, a top-level `const` read across the script boundary, a carried attribute replayed onto the live contenteditable, `uploadStatus` written outside `dropTask`, synchronous image work on the main actor.
 >
 > **Trace behavior, not just structure.** For each changed path, trace three scenarios end-to-end against the actual code: (a) the happy path; (b) the user does *nothing* — enters a mode and immediately exits, saves without editing; (c) repeated use — enters and exits several times, switches posts. Trace variable state explicitly rather than reasoning about what the code is meant to do. Flag any function that unconditionally runs a side effect (e.g. `setContent`) without a no-change guard, and any variable updated on every exit whose second-entry behavior is untraced.
 >
@@ -124,7 +124,7 @@ Dispatch **two subagents** in parallel. The user guide gets its own, because sha
 >
 > **`docs/testing-plan.md`** — three things, all of them: (a) add a row per new test to the relevant suite section and update that section's header count; (b) add a row to the regression matrix at the bottom linking each new behavioral guard to the scenario it guards; (c) add manual-checklist items under the relevant §7.x for any new feature or behavior change.
 >
-> **`CLAUDE.md`** — new gotchas or constraints discovered, architecture changes, new key files or patterns. Test counts live only in `docs/testing-plan.md`.
+> **`CLAUDE.md`** — new gotchas or constraints discovered, architecture changes, new key files or patterns. Test counts live only in `docs/testing-plan.md`. A directory `CLAUDE.md` that indexes a gotcha doc (`Resources/` → `docs/editor-gotchas.md`; `API/`, `Views/Sidebar/`, `Views/Media/`, `Views/Editor/` → `docs/swift-gotchas.md`) gets only a one-line title stating the rule; the full entry goes in the doc under the same bold title. Keep an entry whole in the `CLAUDE.md` only if it is a sentence or two.
 >
 > Report back only a list of the edits you made.
 

@@ -2,7 +2,7 @@
 
 Code that exists only because macOS, AppKit, SwiftUI or WebKit misbehaves. If Apple fixes the underlying bug, the code can go. This file is the list to work through when asking "are our workarounds still needed?", typically after a macOS major or point release.
 
-Design rules that merely look odd (Quill's own sidebar toggle, the AppKit search field, the custom section picker) are not listed. They exist because the system control can't do what the design needs, not because of a bug. Their reasons are in `Sources/QuillKit/Views/Sidebar/CLAUDE.md`.
+Design rules that merely look odd (Quill's own sidebar toggle, the AppKit search field, the custom section picker) are not listed. They exist because the system control can't do what the design needs, not because of a bug. Their reasons are indexed in `Sources/QuillKit/Views/Sidebar/CLAUDE.md`, with the full text in `docs/swift-gotchas.md`.
 
 ## How to check one
 
@@ -52,7 +52,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** the same AppKit default as above, on the sidebar item. After a drag-collapse, dragging the sidebar back out adds its width to the window instead of taking it from the detail column.
 - **Code:** `.background(SplitItemCollapseFix(behavior: .sidebar))` in `SidebarView`.
 - **Test:** in a 900pt window, drag the sidebar closed, then drag it back out. The window width must not change.
-- **Detail:** `Sources/QuillKit/Views/Sidebar/CLAUDE.md`, the `SplitItemCollapseFix(behavior: .sidebar)` entry.
+- **Detail:** `docs/swift-gotchas.md`, the `SplitItemCollapseFix(behavior: .sidebar)` entry.
 - **Last checked:** macOS 27.0, 2026-10-05.
 
 ### Toolbar dims when a post opens
@@ -86,7 +86,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** AppKit gives first responder to the only focusable control in a SwiftUI window. Clicking a SwiftUI `List` row doesn't take focus back, so the search field keeps it.
 - **Code:** the `refusesFirstResponder` toggle in `ClickToFocusSearchField`, `Views/Sidebar/SidebarSearchField.swift`.
 - **Test:** launch the app. The search field must not have focus, one click must focus it, and Tab must reach it.
-- **Detail:** `Sources/QuillKit/Views/Sidebar/CLAUDE.md`, the `ClickToFocusSearchField` entry.
+- **Detail:** `docs/swift-gotchas.md`, the `ClickToFocusSearchField` entry.
 - **Last checked:** macOS 27.0, 2026-09-20.
 
 ### `NSOpenPanel` cancels itself during a SwiftUI update
@@ -94,7 +94,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** `runModal()` called inside a view-graph update returns `.cancel` after about 0.3s, and no panel ever appears.
 - **Code:** the `DispatchQueue.main.async` hop in `MediaLibraryView.startUpload()`.
 - **Test:** call `uploadFromDisk()` directly, then use File → New Media. The open panel must appear.
-- **Detail:** `Sources/QuillKit/Views/Media/CLAUDE.md`, the `NSOpenPanel.runModal()` entry.
+- **Detail:** `docs/swift-gotchas.md`, the `NSOpenPanel.runModal()` entry.
 - **Last checked:** macOS 27.0, 2026-09-19.
 
 ### An AppKit callback cannot open `.inspector(isPresented:)`
@@ -102,7 +102,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** setting the inspector flag from an AppKit callback updates the value, but SwiftUI never presents the inspector.
 - **Code:** `appState.triggerShowMediaDetails` and its `.onChange` in `MediaLibraryView`.
 - **Test:** make "Show Details" set `isMediaInspectorOpen` directly. The media inspector must open.
-- **Detail:** `Sources/QuillKit/Views/Media/CLAUDE.md`, the "AppKit callback" entry.
+- **Detail:** `docs/swift-gotchas.md`, the "AppKit callback" entry.
 - **Last checked:** macOS 27.0, 2026-09-19.
 
 ### Text fields in a reorderable `List` row barely take clicks
@@ -110,7 +110,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** in a `List` row with `.onMove`, the drag gesture claims mouse-down before the `TextField` can.
 - **Code:** `.moveDisabled(expandedIDs.contains(sel.id))` in `GallerySheet`, plus the hover-cursor and collapse-on-hover logic that depends on it.
 - **Test:** remove `.moveDisabled`, open the gallery sheet, expand a selected image and click its alt-text field. The field must focus on the first click.
-- **Detail:** `Sources/QuillKit/Views/Media/CLAUDE.md`, the "`TextField` inside a `List` row" entry.
+- **Detail:** `docs/swift-gotchas.md`, the "`TextField` inside a `List` row" entry.
 - **Last checked:** before macOS 27, 2026-08-13. The fix may already be unnecessary.
 
 ### WebKit drops keystrokes next to a widget decoration
@@ -126,7 +126,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** when a section switch removes the view that owns an open inspector, SwiftUI removes the inspector's split item. In that same layout pass, AppKit places the sidebar's split item at its collapsed position (`{-260, 0}`) and sizes its `NSGlassEffectView` and hosting view to their fitting height (147pt instead of the window's 672pt). The next pass restores them. The newly selected picker segment is the only view with real glass, and its glass animates from the transient position, so it slides up into place. Our own `SplitItemCollapseFix` is not involved: the pass happens without it.
 - **Code:** `AppState.switchSection(to:then:)`. It closes both inspectors with animations disabled (`isMediaInspectorOpen`, and `inspectorCloseToken`, which `PostEditorView` watches), then changes the section 10ms later, so the close and the switch land in separate layout passes. The sidebar picker, the + menu and the File menu all switch sections through it.
 - **Test:** open Media, select an image, open Media Info, click Posts. The Posts segment must appear in place, with no slide. Repeat from a post with Post Settings open, clicking Media, and with + ▸ Upload Media…. To bypass the workaround, set `selectedSection` directly instead of calling `switchSection`. For a precise check, log the sidebar `NSGlassEffectView`'s frame: it must never drop below the window height.
-- **Detail:** `Sources/QuillKit/Views/Sidebar/CLAUDE.md`, "Section switches go through `AppState.switchSection`".
+- **Detail:** `docs/swift-gotchas.md`, "Section switches go through `AppState.switchSection`".
 - **Last checked:** macOS 27.0, 2026-10-08.
 
 ### Stale caret in an emptied tab title
@@ -190,7 +190,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** inside a `List`, a row with `.draggable` plus `.dropDestination` and `onDragSessionUpdated` / `onDropSessionUpdated` starts its drag but never gets the drop or the session updates, so a section drag cannot dim its rows or draw its own line.
 - **Code:** `OutlinePanel.swift` uses the `List`'s own single-row `.onMove`. A section moves by ⌘ held at the drop (`NSEvent.modifierFlags` in `moveRow`, `OutlineGeometry.dragMove`): the heading row is dragged alone and the editor moves its whole section; the next snapshot redraws the list. Holding ⌘ before or during the drag keeps the selection and reaches `.onMove` (checked by hand, 2026-12-05).
 - **Test:** swap `.onMove` for `.draggable` + `.dropDestination` on the rows and drag one with real clicks. If the drop lands, a drag that carries the section's rows visibly (the original spec's "Dragging in the Headings view") becomes possible.
-- **Detail:** `Sources/QuillKit/Views/Editor/CLAUDE.md`, "The Outline's ⌘ section drag is the List's own single-row `.onMove`".
+- **Detail:** `docs/swift-gotchas.md`, "The Outline's ⌘ section drag is the List's own single-row `.onMove`".
 - **Last checked:** macOS 27.0, 2026-12-05.
 
 ### A `List` row's drag image keeps a symbol's selected tint and redraws text in the light appearance
@@ -198,7 +198,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Bug:** the image the `List` drags is a snapshot of the row in which `Text` with a dynamic colour is redrawn in the unselected style and the light (aqua) appearance, while an `Image` (an SF Symbol, or a template `NSImage`) keeps the white it had on the selected row, and fixed colours stay as they are. In light the symbol vanished on the image's light background; in dark the text and symbols came out near-black on the dark list.
 - **Code:** `OutlinePanel.blockLabel` draws glyph markers (the editor grip's SVGs as template images) as `Text(Image(nsImage:))`. The redraw is of an unselected row whose SwiftUI colour scheme is still dark, so in dark every row takes white from that scheme (`OutlinePanel.fixedInkOpacity`): 85% / 55% (100% / 75% under Increase Contrast), and on the selection 100% / 75% (100% under Increase Contrast). Light keeps `.primary` / `.secondary`. Limiting the fixed ink to the selected row was tried and failed: the drag image is drawn as unselected.
 - **Test:** on a new local draft with a table, select its Outline row and start a drag (mouse down, move, no drop); capture mid-drag in light and in dark. With `Image` markers, or `.primary` / `.secondary` in dark, the marker or text is unreadable; if both stay legible without them, the workaround can go. Not fixable from SwiftUI: the drag image is translucent, so in light it reads fainter than the row.
-- **Detail:** `Sources/QuillKit/Views/Editor/CLAUDE.md`, "The Outline's rows are drawn so the List's drag image stays legible, and the pane paints the window background".
+- **Detail:** `docs/swift-gotchas.md`, "The Outline's rows are drawn so the List's drag image stays legible, and the pane paints the window background".
 - **Last checked:** macOS 27.0, 2026-12-05.
 
 ### An inspector holding a `List` shows the sidebar's material, which in dark is not Post Settings' grey

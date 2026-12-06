@@ -16,7 +16,7 @@ Grep for names rather than trusting line numbers.
 3. **`block-settings.js`** — one entry per block setting (a class, style or attribute); it drives the Tiptap attribute, the delimiter key and the toolbar control.
 4. **Each node's `parseHTML()`** in `editor.html` — reads Gutenberg markup back into the node on load.
 
-Background: `docs/block-model.md` (the attribute carrier, unsupported-block preservation), and in `Sources/QuillKit/Resources/CLAUDE.md` the per-element output table and the attribute precedence rules.
+Background: `docs/block-model.md` (the attribute carrier, unsupported-block preservation), the per-element output table in `docs/gutenberg-html-output.md`, and the attribute precedence rules in `Sources/QuillKit/Resources/CLAUDE.md`.
 
 ## Steps
 
@@ -49,4 +49,4 @@ Background: `docs/block-model.md` (the attribute carrier, unsupported-block pres
    - With Quill connected to the Studio site: click "+ New Post", paste the markup through code view, edit a paragraph, Save Locally, and read the saved HTML from SQLite (`docs/gotchas.md`, "Verify saved draft HTML straight from SQLite"). Computer-use clicks need `request_full_control` to reach the editor. Discard the draft.
    - A session that cannot drive the app reports this step as not verified rather than skipping it.
 
-7. **Update the docs:** the per-element table in `Sources/QuillKit/Resources/CLAUDE.md`, and the test counts in `docs/testing-plan.md`.
+7. **Update the docs:** the per-element table in `docs/gutenberg-html-output.md`, and the test counts in `docs/testing-plan.md`.
