@@ -118,12 +118,22 @@ private func makeDraft(id: Int64 = 1, title: String = "Draft Title", type: Strin
 
     @Test func editorWithASelectedDraft() {
         let state = AppState()
+        state.editorOnScreen = true
         state.selectedItem = .local(makeDraft())
         #expect(state.editorIsMounted)
     }
 
+    @Test func noEditorWhileOnboardingHoldsASelection() {
+        // File → New Post during onboarding selects a draft, but no PostEditorView is on screen
+        // to clear the menu triggers.
+        let state = AppState()
+        state.selectedItem = .local(makeDraft())
+        #expect(!state.editorIsMounted)
+    }
+
     @Test func noEditorInMediaEvenWithASelection() {
         let state = AppState()
+        state.editorOnScreen = true
         state.selectedItem = .local(makeDraft())
         state.selectedSection = .media
         #expect(!state.editorIsMounted)

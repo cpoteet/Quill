@@ -78,8 +78,15 @@ public enum PostItem: Identifiable, Hashable {
 public final class AppState: ObservableObject {
     @Published public var selectedSection: SidebarSection = .posts
     @Published public var selectedItem: PostItem?
-    /// Mirrors `ContentView.detailContent`: the editor shows outside Media whenever an item is selected.
-    public var editorIsMounted: Bool { selectedSection != .media && selectedItem != nil }
+    /// Mirrors `ContentView.detailContent`: the editor shows outside Media whenever an item is selected,
+    /// and only once `PostEditorView` is on screen — onboarding can hold a selection (File → New Post)
+    /// with no editor, and a trigger set then would stay `true` with nothing to clear it.
+    public var editorIsMounted: Bool { editorOnScreen && selectedSection != .media && selectedItem != nil }
+    /// Set by `PostEditorView` on appear and disappear.
+    @Published public var editorOnScreen: Bool = false
+    /// The open post has loaded into a ready editor (the loading cover is gone). Commands the page
+    /// undoes on `setContent` — code view, the find bar — wait for it. Mirrored from PostEditorView.
+    @Published public var editorContentReady: Bool = false
     @Published public var searchText: String = ""
     @Published private var postStatusFilter: PostStatusFilter = .all
     @Published private var pageStatusFilter: PostStatusFilter = .all
@@ -137,11 +144,21 @@ public final class AppState: ObservableObject {
     /// The Outline list holds keyboard focus: ⌃⌘↑/↓ move its selected row.
     @Published public var outlineHasFocus: Bool = false
     /// The focused Outline list has a heading selected whose section can move that way:
-    /// Edit → Move Section Up / Down (⇧⌃⌘↑/↓) apply.
+    /// Edit → Move → Section Up / Down (⇧⌃⌘↑/↓) apply.
     @Published public var outlineSectionMoveUpEnabled: Bool = false
     @Published public var outlineSectionMoveDownEnabled: Bool = false
     @Published public var triggerMoveSectionUp: Bool = false
     @Published public var triggerMoveSectionDown: Bool = false
+    /// The sidebar column, shared by the split view, the toolbar's sidebar button and View → Show/Hide Sidebar.
+    @Published public var sidebarVisibility: NavigationSplitViewVisibility = .all
+    /// Post Settings is the pane showing: the View menu says Hide Post Settings. Mirrored from PostEditorView.
+    @Published public var postSettingsShowing: Bool = false
+    @Published public var triggerTogglePostSettings: Bool = false
+    /// The open post is in code view: the View menu says Hide Code View. Mirrored from the editor page.
+    @Published public var editorInCodeView: Bool = false
+    @Published public var triggerToggleCodeView: Bool = false
+    @Published public var triggerFindNext: Bool = false
+    @Published public var triggerFindPrevious: Bool = false
     /// ⌃⌘O would close the pane (it has focus, or nothing to focus): the View menu says Hide.
     @Published public var outlineToggleCloses: Bool = false
     @Published public var triggerToggleOutline: Bool = false

@@ -48,6 +48,7 @@ public struct EditorView: NSViewRepresentable {
     var onGalleryUpdateDropped: (() -> Void)?
     var onOutlineChanged: ((OutlineSnapshot) -> Void)?
     var onOutlineCurrent: ((Int) -> Void)?
+    var onCodeViewChanged: ((Bool) -> Void)?
     var outlineOpen: Bool
     var aiEnabled: Bool
     var hasTextSelection: Bool
@@ -83,6 +84,7 @@ public struct EditorView: NSViewRepresentable {
         onGalleryUpdateDropped: (() -> Void)? = nil,
         onOutlineChanged: ((OutlineSnapshot) -> Void)? = nil,
         onOutlineCurrent: ((Int) -> Void)? = nil,
+        onCodeViewChanged: ((Bool) -> Void)? = nil,
         outlineOpen: Bool = false,
         aiEnabled: Bool = false,
         hasTextSelection: Bool = false
@@ -117,6 +119,7 @@ public struct EditorView: NSViewRepresentable {
         self.onGalleryUpdateDropped = onGalleryUpdateDropped
         self.onOutlineChanged = onOutlineChanged
         self.onOutlineCurrent = onOutlineCurrent
+        self.onCodeViewChanged = onCodeViewChanged
         self.outlineOpen = outlineOpen
         self.aiEnabled = aiEnabled
         self.hasTextSelection = hasTextSelection
@@ -142,6 +145,7 @@ public struct EditorView: NSViewRepresentable {
         config.userContentController.add(context.coordinator, name: "statsChanged")
         config.userContentController.add(context.coordinator, name: "outlineChanged")
         config.userContentController.add(context.coordinator, name: "outlineCurrent")
+        config.userContentController.add(context.coordinator, name: "codeViewChanged")
         config.userContentController.add(context.coordinator, name: "blocksAtRisk")
         config.userContentController.add(context.coordinator, name: "footnotesChanged")
         config.userContentController.add(context.coordinator, name: "checkSpelling")
@@ -178,6 +182,7 @@ public struct EditorView: NSViewRepresentable {
         context.coordinator.onGalleryUpdateDropped = onGalleryUpdateDropped
         context.coordinator.onOutlineChanged = onOutlineChanged
         context.coordinator.onOutlineCurrent = onOutlineCurrent
+        context.coordinator.onCodeViewChanged = onCodeViewChanged
         context.coordinator.outlineOpen = outlineOpen
         loadEditorHTML(in: webView)
         return webView
@@ -211,6 +216,7 @@ public struct EditorView: NSViewRepresentable {
         context.coordinator.onGalleryUpdateDropped = onGalleryUpdateDropped
         context.coordinator.onOutlineChanged = onOutlineChanged
         context.coordinator.onOutlineCurrent = onOutlineCurrent
+        context.coordinator.onCodeViewChanged = onCodeViewChanged
         // Only kept in sync here: PostEditorView sends setOutlineActive itself, because it must
         // re-send it when a post finishes loading even though the pane was already open.
         context.coordinator.outlineOpen = outlineOpen

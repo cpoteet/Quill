@@ -434,6 +434,17 @@ private final class Box<T>: @unchecked Sendable {
         #expect(received.value == [5, -1])
     }
 
+    @Test func codeViewMessageReachesTheCallback() async {
+        // View → Show/Hide Code View names itself from this.
+        let received = Box<[Bool]>([])
+        coordinator.onCodeViewChanged = { received.value.append($0) }
+        deliver("codeViewChanged", true)
+        deliver("codeViewChanged", false)
+        deliver("codeViewChanged", "true")
+        await drainMainQueue()
+        #expect(received.value == [true, false])
+    }
+
     @Test func editorReadyReopensTheOutlineFeedAfterTheContent() async {
         coordinator.isReady = false
         coordinator.outlineOpen = true

@@ -7115,6 +7115,13 @@
       if (_findMatchPositions.length) _scrollToActiveMatch()
     }
 
+    // Edit → Find → Find Next / Find Previous (⌘G, ⇧⌘G): with the bar closed they open it, as ⌘F does.
+    function _findFromMenu(delta) {
+      if (codeViewActive) return
+      if (!_findOpen) return _openFindBar()
+      _stepFind(delta)
+    }
+
     function _closeFindBar() {
       if (!_findOpen) return
       _findOpen = false
@@ -7377,6 +7384,7 @@
       window._changeBars.redraw()
       // The pane shows it is unavailable rather than a list whose clicks and drags do nothing.
       if (_outlineOpen) _outlinePost(true)
+      _postCodeView()
     }
 
     function _exitCodeView() {
@@ -7398,11 +7406,19 @@
       _postStats()
       if (_outlineOpen) _outlinePost(true)
       window._changeBars.redraw()
+      _postCodeView()
     }
 
-    document.getElementById('btn-code-view').addEventListener('click', () => {
+    // View → Show/Hide Code View reads this to name itself.
+    function _postCodeView() {
+      window.webkit?.messageHandlers?.codeViewChanged?.postMessage(codeViewActive)
+    }
+
+    function _toggleCodeView() {
       codeViewActive ? _exitCodeView() : _enterCodeView()
-    })
+    }
+
+    document.getElementById('btn-code-view').addEventListener('click', _toggleCodeView)
 
     _btnToggleCite.addEventListener('click', () => {
       const { state } = editor
@@ -7655,6 +7671,7 @@
         document.getElementById('code-editor').style.display = 'none'
         document.getElementById('btn-code-view').classList.remove('active')
         document.getElementById('toolbar').querySelectorAll('button, select').forEach(el => { el.disabled = false })
+        _postCodeView()
       }
       _closeFindBar()
       if (aiOperationKey.getState(editor.state)) editor.view.dispatch(editor.state.tr.setMeta(aiOperationKey, null))
@@ -7693,6 +7710,9 @@
       updateToolbar()
     }
     window.openFindBar = _openFindBar
+    window.findNext = () => _findFromMenu(1)
+    window.findPrevious = () => _findFromMenu(-1)
+    window.toggleCodeView = _toggleCodeView
     window.getContent = () => codeViewActive
       ? document.getElementById('code-editor').value
       : (_rawHTML !== null ? _rawHTML : extractFootnotes(toWordPressHTML(editor.getHTML())).content)

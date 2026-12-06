@@ -7,6 +7,8 @@
 
 **`_enterCodeView()` / `_exitCodeView()`** — helpers that toggle DOM visibility, the button's `.active` class, and the disabled state of all other toolbar controls. `_exitCodeView()` compares the textarea value against `_codeViewOriginal`; if the user made no changes, `editor.commands.setContent` is skipped entirely (preserving Tiptap's visual state). Only when the user actually edited the HTML does `_exitCodeView()` call `_parseCodeView()` to parse it back into Tiptap, then post `toWordPressHTML(editor.getHTML())` to Swift.
 
+Both post `codeViewChanged` (`true` or `false`) so View → Show/Hide Code View can name itself and Edit → Find can grey out; `window.setContent` posts `false` when a new post replaces one left in code view. `window.toggleCodeView` is the menu's way in, the same toggle as the `</>` button.
+
 **`window.getContent()`** returns `textarea.value` when `codeViewActive`, otherwise `_rawHTML` if set (the last raw HTML loaded from WordPress), or `toWordPressHTML(editor.getHTML())` after visual or code-view edits.
 
 **A code-view edit is saved as Quill writes it, never as typed.** The textarea holds `formatHTML`'s blank lines, and a class typed onto an element has no `className` in its comment yet, which Gutenberg flags as invalid. So `window.flushContent()`, which Swift calls before every save, autosave and post switch, runs `_parseCodeView()` whenever code view is open and edited (`_codeViewEdited()`), and returns the document's `toWordPressHTML` output — even when no debounced post is pending, because the debounce already posted the raw textarea. A block the parse cannot represent is reported through `_reportBlocksAtRisk` and is not saved.

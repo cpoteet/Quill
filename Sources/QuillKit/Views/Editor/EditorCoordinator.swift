@@ -99,6 +99,7 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
     var onGalleryUpdateDropped: (() -> Void)?
     var onOutlineChanged: ((OutlineSnapshot) -> Void)?
     var onOutlineCurrent: ((Int) -> Void)?
+    var onCodeViewChanged: ((Bool) -> Void)?
     var aiEnabled: Bool = false
     /// The Outline pane is open: its feed is re-opened when the editor (re)loads.
     var outlineOpen: Bool = false
@@ -272,6 +273,9 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
             DispatchQueue.main.async { self.onTriggerGenerate?() }
         case "triggerEvaluate":
             DispatchQueue.main.async { self.onTriggerEvaluate?() }
+        case "codeViewChanged":
+            guard let active = message.body as? Bool else { return }
+            DispatchQueue.main.async { self.onCodeViewChanged?(active) }
         case "uploadPastedImages":
             guard let bodies = (message.body as? [String: Any])?["images"] as? [[String: Any]] else { return }
             let entries = bodies.map { $0.compactMapValues { $0 as? String } }

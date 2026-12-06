@@ -24,6 +24,14 @@ public struct QuillApp: App {
         NSWindow.allowsAutomaticWindowTabbing = false
     }
 
+    /// View → Show/Hide Post Settings, or Show/Hide Media Info in Media.
+    private var panelMenuTitle: String {
+        if appState.selectedSection == .media {
+            return appState.isMediaInspectorOpen ? "Hide Media Info" : "Show Media Info"
+        }
+        return appState.postSettingsShowing ? "Hide Post Settings" : "Show Post Settings"
+    }
+
     static func showAboutWindow() {
         if aboutWindow == nil {
             let hosting = NSHostingController(rootView: AboutView())
@@ -64,32 +72,49 @@ public struct QuillApp: App {
                 }
                 .keyboardShortcut("v", modifiers: [.command, .shift])
                 .disabled(!appState.editorIsMounted)
-                Button("Find…") {
-                    appState.triggerFindBar = true
+                // The standard Mac set. Find Next/Previous open the bar when it is closed, as ⌘F does.
+                Menu("Find") {
+                    Button("Find…") {
+                        appState.triggerFindBar = true
+                    }
+                    .keyboardShortcut("f", modifiers: .command)
+                    Button("Find Next") {
+                        appState.triggerFindNext = true
+                    }
+                    .keyboardShortcut("g", modifiers: .command)
+                    Button("Find Previous") {
+                        appState.triggerFindPrevious = true
+                    }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
                 }
-                .keyboardShortcut("f", modifiers: .command)
+                .disabled(!appState.editorIsMounted || !appState.editorContentReady || appState.editorInCodeView)
+                // One submenu, not four Edit items: the menu is where the shortcuts are found, and the
+                // way to move a block without dragging (VoiceOver, Full Keyboard Access).
+                Menu("Move") {
+                    Button("Block Up") {
+                        appState.triggerMoveBlockUp = true
+                    }
+                    .keyboardShortcut(.upArrow, modifiers: [.command, .control])
+                    .disabled(!appState.editorIsMounted)
+                    Button("Block Down") {
+                        appState.triggerMoveBlockDown = true
+                    }
+                    .keyboardShortcut(.downArrow, modifiers: [.command, .control])
+                    .disabled(!appState.editorIsMounted)
+                    Divider()
+                    // A heading's whole section, from the Outline list (⌘ on the grip in the editor).
+                    Button("Section Up") {
+                        appState.triggerMoveSectionUp = true
+                    }
+                    .keyboardShortcut(.upArrow, modifiers: [.command, .control, .shift])
+                    .disabled(!appState.editorIsMounted || !appState.outlineSectionMoveUpEnabled)
+                    Button("Section Down") {
+                        appState.triggerMoveSectionDown = true
+                    }
+                    .keyboardShortcut(.downArrow, modifiers: [.command, .control, .shift])
+                    .disabled(!appState.editorIsMounted || !appState.outlineSectionMoveDownEnabled)
+                }
                 .disabled(!appState.editorIsMounted)
-                Button("Move Block Up") {
-                    appState.triggerMoveBlockUp = true
-                }
-                .keyboardShortcut(.upArrow, modifiers: [.command, .control])
-                .disabled(!appState.editorIsMounted)
-                Button("Move Block Down") {
-                    appState.triggerMoveBlockDown = true
-                }
-                .keyboardShortcut(.downArrow, modifiers: [.command, .control])
-                .disabled(!appState.editorIsMounted)
-                // A heading's whole section, from the Outline list (⌘ on the grip in the editor).
-                Button("Move Section Up") {
-                    appState.triggerMoveSectionUp = true
-                }
-                .keyboardShortcut(.upArrow, modifiers: [.command, .control, .shift])
-                .disabled(!appState.editorIsMounted || !appState.outlineSectionMoveUpEnabled)
-                Button("Move Section Down") {
-                    appState.triggerMoveSectionDown = true
-                }
-                .keyboardShortcut(.downArrow, modifiers: [.command, .control, .shift])
-                .disabled(!appState.editorIsMounted || !appState.outlineSectionMoveDownEnabled)
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Save") {
@@ -121,12 +146,43 @@ public struct QuillApp: App {
                     appState.triggerRefresh = true
                 }
                 .keyboardShortcut("r", modifiers: .command)
+                Divider()
+                // The sidebar's toggle is Quill's own button, and removing the system toggle also removed
+                // the system's Show/Hide Sidebar item (Views/Sidebar/CLAUDE.md); this one replaces it.
+                // Listed left to right as the window is: sidebar, the editor's code view, Outline, then the panel's own pane.
+                Button(appState.sidebarVisibility == .detailOnly ? "Show Sidebar" : "Hide Sidebar") {
+                    withAnimation {
+                        appState.sidebarVisibility = appState.sidebarVisibility == .detailOnly ? .all : .detailOnly
+                    }
+                }
+                .keyboardShortcut("s", modifiers: [.command, .control])
+                .disabled(appState.credentials == nil)
+                // The editor's own </> button: the post's HTML in place of the visual editor.
+                Button(appState.editorInCodeView ? "Hide Code View" : "Show Code View") {
+                    appState.triggerToggleCodeView = true
+                }
+                // A switch made while the post loads would be undone by its setContent.
+                .disabled(!appState.editorIsMounted || !appState.editorContentReady)
                 // Opens the pane with the list focused; pressed again in the list, it closes it.
                 Button(appState.outlineToggleCloses ? "Hide Outline" : "Show Outline") {
                     appState.triggerToggleOutline = true
                 }
                 .keyboardShortcut("o", modifiers: [.command, .control])
                 .disabled(!appState.editorIsMounted)
+                // The toolbar's right-hand panel button: Post Settings on a post, Media Info in Media.
+                // Like the button, it switches to settings from another pane rather than closing it.
+                // One item whose title and action follow the section, not an if/else of two.
+                Button(panelMenuTitle) {
+                    if appState.selectedSection == .media {
+                        withAnimation { appState.isMediaInspectorOpen.toggle() }
+                    } else {
+                        appState.triggerTogglePostSettings = true
+                    }
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(appState.selectedSection == .media
+                          ? appState.selectedMedia == nil && !appState.isMediaInspectorOpen
+                          : !appState.editorIsMounted)
             }
             CommandGroup(replacing: .help) {
                 Button("User Guide") {

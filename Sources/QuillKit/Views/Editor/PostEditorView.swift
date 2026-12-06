@@ -227,6 +227,7 @@ public struct PostEditorView: View {
                         guard outlineLoaded else { return }
                         outlineCurrent = index
                     },
+                    onCodeViewChanged: { appState.editorInCodeView = $0 },
                     outlineOpen: inspectorPane == .outline,
                     aiEnabled: appState.aiEnabled,
                     hasTextSelection: hasTextSelection
@@ -350,6 +351,7 @@ public struct PostEditorView: View {
         }
         .onChange(of: inspectorPane) { old, pane in
             if let pane { lastInspectorPane = pane }
+            appState.postSettingsShowing = pane == .settings
             // A pane kept mounted while closed sees no onAppear when it reopens.
             if pane == .evaluation, old != .evaluation { Task { await refreshEvaluationStatuses() } }
             let open = pane == .evaluation
@@ -468,6 +470,9 @@ public struct PostEditorView: View {
             appState.triggerFindBar = false
             editorWebView?.evaluateJavaScript("openFindBar()", completionHandler: nil)
         }
+        .modifier(EditorMenuCommandHandlers(contentReady: outlineLoaded,
+                                            togglePostSettings: { inspectorPane = Self.paneButton(.settings, current: inspectorPane) },
+                                            runScript: { editorWebView?.evaluateJavaScript($0, completionHandler: nil) }))
         .modifier(OutlineCommandHandlers(sectionMoveUpEnabled: outlineSectionMoveEnabled(up: true),
                                          sectionMoveDownEnabled: outlineSectionMoveEnabled(up: false),
                                          moveBlock: moveBlockOrOutlineRow, moveSection: moveOutlineSection,
@@ -1009,7 +1014,7 @@ public struct PostEditorView: View {
         return OutlineGeometry.moveTarget(selected, snapshot, up: up)
     }
 
-    /// Edit → Move Section Up/Down: enabled while the Outline list has focus, its selected row
+    /// Edit → Move → Section Up/Down: enabled while the Outline list has focus, its selected row
     /// is a heading, and its section can move that way (as the right-click menu disables them).
     static func outlineSectionMoveEnabled(selected: OutlineRow?, snapshot: OutlineSnapshot?, outlineFocused: Bool, up: Bool) -> Bool {
         outlineSectionMoveTarget(selected: selected, snapshot: snapshot, outlineFocused: outlineFocused, up: up) != nil
@@ -2178,6 +2183,48 @@ private struct EditorLoadingCover: View {
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.15)) { showsSpinner = true }
         }
+    }
+}
+
+/// The menu commands added with the View menu's panel items, and the state those items read:
+/// Show/Hide Post Settings, Show/Hide Code View, Edit → Find → Find Next/Previous, and whether an
+/// editor is on screen and loaded. A modifier of its own so `PostEditorView.body` type-checks.
+private struct EditorMenuCommandHandlers: ViewModifier {
+    @EnvironmentObject private var appState: AppState
+    let contentReady: Bool
+    let togglePostSettings: () -> Void
+    let runScript: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { appState.editorOnScreen = true }
+            .onDisappear {
+                appState.editorOnScreen = false
+                appState.editorContentReady = false
+                appState.postSettingsShowing = false
+                appState.editorInCodeView = false
+            }
+            .onChange(of: contentReady, initial: true) { appState.editorContentReady = contentReady }
+            .onChange(of: appState.triggerTogglePostSettings) { _, newValue in
+                guard newValue else { return }
+                appState.triggerTogglePostSettings = false
+                togglePostSettings()
+            }
+            .onChange(of: appState.triggerFindNext) { _, newValue in
+                guard newValue else { return }
+                appState.triggerFindNext = false
+                runScript("window.findNext?.()")
+            }
+            .onChange(of: appState.triggerFindPrevious) { _, newValue in
+                guard newValue else { return }
+                appState.triggerFindPrevious = false
+                runScript("window.findPrevious?.()")
+            }
+            .onChange(of: appState.triggerToggleCodeView) { _, newValue in
+                guard newValue else { return }
+                appState.triggerToggleCodeView = false
+                runScript("window.toggleCodeView?.()")
+            }
     }
 }
 

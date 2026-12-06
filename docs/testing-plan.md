@@ -1,6 +1,6 @@
 # Quill — Test Suite Reference
 
-_Last updated: 2026-12-06 — 987 Swift tests + 2,822 JS tests (2,821 pass, 1 skipped), no failures._
+_Last updated: 2026-12-06 — 989 Swift tests + 2,822 JS tests (2,821 pass, 1 skipped), no failures._
 
 This document is the authoritative reference for Quill's automated test suite and manual testing checklists. It covers how to run every test, what each test covers, and which manual checks to run before a release.
 
@@ -16,7 +16,7 @@ This document is the authoritative reference for Quill's automated test suite an
 
 `test.sh` runs both test layers in sequence and prints a pass/fail summary:
 
-1. **Swift tests** — `swift test` (987 tests)
+1. **Swift tests** — `swift test` (989 tests)
 2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (76 tests — pure Node, compared against WordPress's own parser)
 3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (154 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
@@ -134,7 +134,7 @@ Requires `node` and the `jsdom` package, installed in **`Scripts/`** (`Scripts/p
 
 ---
 
-## Swift test suite (987 tests, 64 suites)
+## Swift test suite (989 tests, 64 suites)
 
 One file can hold more than one suite: `EditorCoordinatorTests.swift` holds four (`EditorCoordinatorTests`, `EditorPushDecisionTests`, `EditorCoordinatorBridgeTests`, `SyncedPatternScriptTests`), and `PostEditorHelpersTests.swift` holds three (`PostEditorHelpersTests`, `GalleryEditTests`, `SyncedPatternResultTests`), and `TitleTextFieldTests.swift` holds two (`TitleTextFieldTests`, `TitleTextFieldCoordinatorTests`); each suite gets a row.
 
@@ -183,7 +183,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 35 | `AppAuthorizationTests` | `AppAuthorizationTests.swift` | 10 | `AppAuthorization`: nonce shape, every approval-URL parameter and its encoding, a unique `app_name` per attempt, and callback parsing (approved with `+` and `%2B`, rejected, and every ignored case) |
 | 36 | `ConnectSiteTests` | `ConnectSiteTests.swift` | 2 | `ConnectSite.verifyAndSave`: credentials are saved only after the check call succeeds |
 | 37 | `OnboardingModelTests` | `OnboardingModelTests.swift` | 29 | `OnboardingModel` state transitions: discovery, browser approval and its callbacks, manual entry (with and without an earlier discovery, and its failures), the optional AI key step, when the panel shows, and the site icon |
-| 38 | `EditorCoordinatorBridgeTests` | `EditorCoordinatorTests.swift` | 22 | `EditorCoordinator.flushPendingContent`, the `setContent` guard, the `insertImage` call (caption included), the change-bar baseline and dirty flag, and the Outline's `outlineChanged`/`outlineCurrent` messages and `setOutlineActive` resend, driven through a `WKWebView` subclass that scripts `evaluateJavaScript` replies |
+| 38 | `EditorCoordinatorBridgeTests` | `EditorCoordinatorTests.swift` | 23 | `EditorCoordinator.flushPendingContent`, the `setContent` guard, the `insertImage` call (caption included), the change-bar baseline and dirty flag, the Outline's `outlineChanged`/`outlineCurrent` messages and `setOutlineActive` resend, and the `codeViewChanged` message, driven through a `WKWebView` subclass that scripts `evaluateJavaScript` replies |
 | 39 | `NetworkFailureTests` | `NetworkFailureTests.swift` | 8 | `NetworkFailure.isConnectivity` decides by `URLError` code (incl. one bridged through `NSError`), never by English description text; the `APIError` and `AnthropicError` connectivity messages it drives, incl. `APIError`'s separate message for a Mac with no connection |
 | 40 | `ErrorMessageTests` | `ErrorMessageTests.swift` | 19 | `APIError.isFixedInSettings` and `LoadFailure` (which load failures show Open Blog Settings…), `AnthropicError.httpError` read as sentences rather than JSON, `PostEditorView.aiFailureMessage`, `EditorBanner.clearing`, and `ToastStyle.duration` |
 | 41 | `AppStateStatusFilterTests` | `AppStateTests.swift` | 16 | The Posts/Pages status filter: each filter, filter plus search, a separate filter per section, Pending/Private offered only when present and falling back to All (and back again), counts that ignore search, Scheduled sorted soonest first by UTC; `sectionListError` hidden only on Local Drafts |
@@ -197,7 +197,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 49 | `SyncedPatternScriptTests` | `EditorCoordinatorTests.swift` | 4 | `EditorCoordinator.syncedPatternJS`: the `setSyncedPattern(generation, ref, …)` call for a loaded, not-found and failed result, with a title holding quotes and `</script>` JSON-encoded |
 | 50 | `SyncedPatternResultTests` | `PostEditorHelpersTests.swift` | 5 | `PostEditorView.syncedPatternResults(for:outcome:)`: a returned pattern is loaded under its ref; a ref WordPress left out, or a pattern with a password, is not found (WordPress renders neither); any error fails every ref; a repeated ref does not trap |
 | 51 | `StretchingFlowLayoutTests` | `StretchingFlowLayoutTests.swift` | 3 | `StretchingFlowLayout.tileSize`: tiles never fall under the 140pt minimum, the row's leftover width is under one point per column, a caption strip is added to the square tile, one column in a narrow view, and the layout's `itemSize` when there is no scroll view |
-| 52 | `AppStateEditorMountedTests` | `AppStateTests.swift` | 3 | `AppState.editorIsMounted`, which disables Paste as Markdown, Find… and Move Block Up/Down: false with no selection and in Media, true with a selected draft. Without it, any of those chosen with no editor left its trigger stuck `true` |
+| 52 | `AppStateEditorMountedTests` | `AppStateTests.swift` | 4 | `AppState.editorIsMounted`, which disables the editor's menu commands (Paste as Markdown, the Find and Move submenus, Show Code View, Show Outline, Show Post Settings): false with no selection, in Media, and while onboarding holds a selection with no editor on screen (File → New Post during onboarding); true with a selected draft in an on-screen editor. Without it, any of those chosen with no editor left its trigger stuck `true` |
 | 53 | `SiteProfileStoreTests` | `SiteProfileStoreTests.swift` | 2 | `SiteProfileStore`: a site's name, icon URL and icon bytes keyed per `siteKey`; a nil profile removes the entry |
 | 54 | `SiteProfileRefreshTests` | `AppStateTests.swift` | 11 | `AppState.refreshSiteProfile`: the stored name shows first, then the fetched one; a failure keeps the stored profile; a nameless site clears the name; a new icon is downloaded, shown and stored, an unchanged one is not downloaded again, a dropped one is cleared, and a failed download, or bytes that are not an image, keep the old icon and retry next time; a result for another site is dropped; any `connect` forgets the user ID, and another site also the name and icon |
 | 55 | `MissedScheduleTests` | `AppStateTests.swift` | 12 | `AppState.confirmMissedSchedules`: a still-`future` fetch confirms the miss; a published one replaces the post in `posts` or `pages`, but never a newer entry that arrived meanwhile; a failed fetch confirms nothing; each passed schedule is fetched once, a rescheduled post again; a post crossing the 5-minute grace is picked up on a later call; a check finishes when the task that started it is replaced; a result after a site switch is dropped |
@@ -995,7 +995,7 @@ Static message builders behind the Finder-drop progress pill and its summary toa
 
 | Test | What it checks |
 |---|---|
-| `sectionMoveItemsAreEnabledForASelectedHeadingInAFocusedList` | Edit → Move Section Up/Down (⇧⌃⌘↑/↓) are enabled for a selected heading in the focused Outline that can move both ways |
+| `sectionMoveItemsAreEnabledForASelectedHeadingInAFocusedList` | Edit → Move → Section Up/Down (⇧⌃⌘↑/↓) are enabled for a selected heading in the focused Outline that can move both ways |
 | `sectionMoveItemsAreDisabledInADirectionWithNowhereToGo` | As in the right-click menu, the first section's Up and the last section's Down are disabled |
 | `sectionMoveItemsAreDisabledOtherwise` | Disabled with the editor focused, a paragraph selected, nothing selected, or no list yet |
 | `outlineSectionMoveTargetMovesTheSelectedHeadingsSection` | ⇧⌃⌘↓/↑ send the heading's whole section to the nearest section boundary (an H2 may go above its H1); nil at the first section, without focus, or for a paragraph |
@@ -1339,7 +1339,7 @@ File: `Tests/QuillTests/OnboardingModelTests.swift`. Every effect goes through r
 | `theSiteIconShowsWhileWaiting` | The discovered icon is shown on the waiting screen |
 | `anIconThatArrivesAfterCancellingIsDropped` | An icon that loads after Cancel is not shown |
 
-### 38. Editor — `EditorCoordinatorBridgeTests` (22 tests)
+### 38. Editor — `EditorCoordinatorBridgeTests` (23 tests)
 
 File: `Tests/QuillTests/EditorCoordinatorTests.swift`. A `WKWebView` subclass records each script and answers it from canned replies (or holds a `setContent` reply back), and a `WKScriptMessage` subclass delivers `contentChanged`/`footnotesChanged`, so no page loads.
 
@@ -1364,6 +1364,7 @@ File: `Tests/QuillTests/EditorCoordinatorTests.swift`. A `WKWebView` subclass re
 | `outlineChangedMessageReachesTheCallback` | An `outlineChanged` body reaches `onOutlineChanged` as an `OutlineSnapshot` with its `rev`, rows and `moved` |
 | `malformedOutlineMessageIsIgnored` | A body with a string `rev`, or one that is not a dictionary, calls nothing |
 | `outlineCurrentMessageReachesTheCallback` | `outlineCurrent` passes an `Int` (including `-1`) to `onOutlineCurrent`; a string is dropped |
+| `codeViewMessageReachesTheCallback` | `codeViewChanged` passes a `Bool` to `onCodeViewChanged` (the View menu's Show/Hide Code View title); a string is dropped |
 | `editorReadyReopensTheOutlineFeedAfterTheContent` | With the pane open, `editorReady` sends `window.setOutlineActive?(true)` after the pending `setContent`, so a reloaded editor posts the post's snapshot, not the empty page's |
 | `editorReadySendsNoOutlineCallWhileThePaneIsClosed` | With the pane closed, no outline call is made (keeps the ready order test unchanged) |
 | `outlineScriptOpensOrClosesTheFeed` | `outlineActiveScript` passes `true` or `false` |
@@ -4973,7 +4974,7 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] **Move Block Up / Down from the keyboard.** With the caret mid-paragraph, press ⌃⌘↑ and ⌃⌘↓ (not Edit menu clicks) → the paragraph moves and the caret keeps its place.
 - [ ] **Autoscroll during a drag.** In a post with about 60 paragraphs, drag the last paragraph's marker to the top edge of the editor and hold → the editor scrolls up and the amber line follows; let go → the block lands at the top.
 - [ ] **Other drags are unchanged.** Drag selected text within the post → the normal thin drop cursor shows, not the amber line, and the text moves. Grab an embed itself (not its marker) and drop it inside a column → it lands inside the column as before. Drop an image from Finder → it still uploads.
-- [ ] **Toolbar pane buttons.** On a new local draft: with the Outline open, click Post Settings → settings show (the panel stays open); click it again → the panel closes. With Evaluate's results showing, Post Settings switches to settings, and the Evaluate button closes the results (it is disabled while a review runs). Outline from Post Settings switches to the Outline.
+- [ ] **Toolbar pane buttons.** On a new local draft: with the Outline open, click Post Settings → settings show (the panel stays open); click it again → the panel closes. With Evaluate's results showing, Post Settings switches to settings, and the Evaluate button closes the results (it is disabled while a review runs). Outline from Post Settings switches to the Outline. The View menu lists Hide Sidebar (⌃⌘S), Show Outline and Show Post Settings (⌥⌘I) in that order; with the Outline open, Show Post Settings switches to settings and the sidebar stays, and the item then reads Hide Post Settings. ⌃⌘S hides and shows the sidebar from the editor. In Media the item reads Show Media Info, is disabled with no file selected, and opens file details once one is.
 - [ ] **Outline: opening, rows and navigation.** On a new local draft with an intro, three H2 sections (one with an H3), an Accordion and a final table: the toolbar's Outline button and ⌃⌘O open and close the pane; it lists every top-level block, not the empty paragraph after the table, with no Headings/Blocks switch. A heading row shows its text in semibold; every other row names its type alone ("Paragraph", "Table"), and each row's marker is the one beside its block in the editor. The list sits on the same grey as Post Settings in light and dark, with no row separators. Typing in a heading updates its row. A click selects a row, puts the caret there and leaves keyboard focus in the list; ↑/↓ move the selection without moving the editor; Return or a double-click goes there with focus in the editor; Esc hands focus back with the caret where the outline put it. The bar beside a row follows the caret's block, and is hidden while that row is the selected one; scrolling the editor leaves it where it is. With the pane open, switch to another post → its rows show, nothing selected.
 - [ ] **Outline: moving** (the ⌘ steps need a person: computer use's `left_click_drag` holds no modifier). In a post of about 40 blocks: drag a paragraph row and a heading row without ⌘ → each moves alone. Select a heading row and hold ⌘ → its section is tinted (through the block before the next heading of the same or a higher level); let go → the tint goes; on a paragraph row ⌘ tints nothing. Hold ⌘, then drag the heading row → the whole section moves, including to a gap before a lower heading (an H2 before an H3). Drop a row or section on its own place → nothing happens and ⌘Z has no new step. Each move is one ⌘Z and shows as a move in the change bars. Mid-drag, the dragged row's icon and text are legible in light and dark. The right-click menu has Go to Block, Move Block Up/Down and, on a heading, Move Section Up/Down, each disabled where it can't move. With code view open, a move beeps and changes nothing. Agent note: a plain drag only completes with computer use's `left_click_drag`, at least ~60pt long.
 - [ ] **Outline: keyboard.** ⌃⌘O from the editor opens the pane with the list focused. Click a heading row and press ⌃⌘↑ twice quickly → the heading moves up two blocks and focus stays in the list; ⇧⌃⌘↑ and ⇧⌃⌘↓ move its whole section to the next section boundary. Edit → Move Section Up/Down are enabled only with a heading selected in the focused list, each only when the section can move that way; Move Block Up/Down always read so. With a paragraph selected, ⇧⌃⌘↓ beeps and leaves the selection where it is. In the editor ⌃⌘↑ moves only the caret's block and ⇧⌃⌘↑ does nothing. ⌃⌘O in the focused list closes the pane and the next keystroke lands at the editor's caret. A pass with no mouse: ⌃⌘O, ↓, ⌃⌘↓, Return, type.
@@ -5594,7 +5595,8 @@ window's licence link all point at `quill.siolon.com`, which is published from
 - [ ] File → New Media… (⌘⌥N) opens the file picker and does not create a post.
 - [ ] Edit → **Paste as Markdown** (⌘⇧V) converts Markdown on the clipboard into real blocks (a heading stays a heading, a list stays a list). Plain ⌘V in the same spot is unaffected and still pastes normally.
 - [ ] Edit → Find… (⌘F) opens the find bar; File → Save (⌘S) and Publish (⌘⇧P) match the buttons in the editor.
-- [ ] In Media, and with no post selected, Edit → Paste as Markdown, Find… and Move Block Up and Down are greyed out; open a post afterwards → all work at the first try. In Media with a post still selected they stay greyed out.
+- [ ] In Media, and with no post selected, Edit → Paste as Markdown and the Find and Move submenus are greyed out; open a post afterwards → all work at the first try, and Edit → Move lists Block Up and Block Down, a divider, then Section Up and Section Down (greyed out unless a heading is selected in the focused Outline).
+- [ ] **Find and Code View from the menus.** On a post with a word used three times: Edit → Find → Find Next (⌘G) with the bar closed opens it, as ⌘F does; type the word, then ⌘G and ⇧⌘G step forward and back through the matches, from the find field and from the editor. While a post is still loading, Show Code View and Edit → Find are greyed out. View → Show Code View switches to the HTML and the item then reads Hide Code View, and Edit → Find is greyed out; Hide Code View switches back. Clicking `</>` instead updates the menu title the same way. Open another post while in code view → the item reads Show Code View. In Media with a post still selected they stay greyed out.
 - [ ] File → Revert to Saved and Preview in Browser are enabled on a remote post and disabled on a local draft.
 - [ ] View → Refresh (⌘R) reloads the current section — including while the sidebar is collapsed.
 

@@ -3,7 +3,6 @@ import SwiftUI
 public struct ContentView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var onboarding = OnboardingModel()
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     public init() {}
 
@@ -12,8 +11,8 @@ public struct ContentView: View {
             if onboarding.showsPanel {
                 OnboardingView(model: onboarding)
             } else {
-                NavigationSplitView(columnVisibility: $columnVisibility) {
-                    SidebarView(columnVisibility: $columnVisibility)
+                NavigationSplitView(columnVisibility: $appState.sidebarVisibility) {
+                    SidebarView(columnVisibility: $appState.sidebarVisibility)
                         .navigationSplitViewColumnWidth(min: 260, ideal: 260, max: 400)
                 } detail: {
                     detailContent

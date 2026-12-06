@@ -307,7 +307,7 @@
         <h3 class="docs-h3" id="spell-check">Spell Check</h3>
         <p class="docs-body">Click <strong>ABC</strong> in the toolbar to check spelling. Misspelled words get a red underline. Right-click an underlined word to pick a suggestion. Click ABC again to check the post again after editing.</p>
         <h3 class="docs-h3" id="code-view">Code View</h3>
-        <p class="docs-body">Click <strong>&lt;/&gt;</strong> in the toolbar to switch between the visual editor and the post's HTML. Code view shows exactly what Quill saves to WordPress, including the block comments such as <code>&lt;!-- wp:paragraph --&gt;</code>.</p>
+        <p class="docs-body">Click <strong>&lt;/&gt;</strong> in the toolbar, or choose <strong>View → Show Code View</strong>, to switch between the visual editor and the post's HTML. Code view shows exactly what Quill saves to WordPress, including the block comments such as <code>&lt;!-- wp:paragraph --&gt;</code>.</p>
         <p class="docs-body">You can type straight into the HTML, and ⌘S saves what's in code view without leaving it. When you save or switch back, Quill tidies your HTML into the form the WordPress editor expects.</p>
         <p class="docs-body">Classes and IDs you add are kept, and so are inline styles on paragraphs, headings, lists, table cells and images. An element the editor doesn't know, such as a custom tag inside a paragraph, is removed when you save, and its text stays. To keep HTML exactly as you wrote it, put it in a <a href="#custom-html" class="content-link">Custom HTML</a> block.</p>
         <p class="docs-body">Code view is also where you change blocks Quill has no editor for, which appear as cards in the visual editor (see <a href="#block-editor-compatibility" class="content-link">Block Editor Compatibility</a>).</p>
@@ -320,10 +320,10 @@
         <h4 class="docs-h4" id="moving-blocks">Moving</h4>
         <p class="docs-body">Point at a block and a small marker appears in the margin to its left, showing what kind of block it is. Drag the marker to move the block; an amber line shows where it will land.</p>
         <p class="docs-body">To move a heading together with everything under it, hold ⌘ with the pointer on the heading's marker. The section is tinted, up to the next heading of the same or a higher level. Keep holding ⌘ and drag.</p>
-        <p class="docs-body">Without the mouse, <strong>Edit → Move Block Up</strong> (⌃⌘↑) and <strong>Move Block Down</strong> (⌃⌘↓) move the top-level block the cursor is in. Each move is one step for ⌘Z, and footnotes are renumbered to follow the new order.</p>
+        <p class="docs-body">Without the mouse, <strong>Edit → Move → Block Up</strong> (⌃⌘↑) and <strong>Block Down</strong> (⌃⌘↓) move the top-level block the cursor is in. Each move is one step for ⌘Z, and footnotes are renumbered to follow the new order.</p>
         <h4 class="docs-h4" id="outline">The Outline</h4>
         <p class="docs-body">Click <strong>Outline</strong> in the window toolbar, or choose <strong>View → Show Outline</strong>, to see the whole post in the panel on the right, one row per top-level block. A row names the kind of block; a heading shows its own text. Click a row to go to it, or double-click it to go there and keep typing. A bar beside a row marks the block your cursor is in.</p>
-        <p class="docs-body">Drag a row to move that block. To move a heading together with everything under it, select its row and hold ⌘: the section is tinted, as it is on the block marker. Keep holding ⌘ and drag. With the Outline selected, <strong>Edit → Move Block Up</strong> and <strong>Move Block Down</strong> move the selected block, and <strong>Move Section Up</strong> and <strong>Move Section Down</strong> move a selected heading's section. The right-click menu has the same moves.</p>
+        <p class="docs-body">Drag a row to move that block. To move a heading together with everything under it, select its row and hold ⌘: the section is tinted, as it is on the block marker. Keep holding ⌘ and drag. With the Outline selected, <strong>Edit → Move → Block Up</strong> and <strong>Block Down</strong> move the selected block, and <strong>Section Up</strong> and <strong>Section Down</strong> move a selected heading's section. The right-click menu has the same moves.</p>
         <h4 class="docs-h4">Leaving a Block</h4>
         <p class="docs-body">Press Esc to move out of a quote, table, code block, image caption or block from the <strong>+</strong> menu, onto a new paragraph after it. In a quote or a block from the <strong>+</strong> menu, Return on an empty last line does the same. This is how you carry on writing after a block at the end of a post.</p>
         <h4 class="docs-h4">Deleting a Block</h4>
@@ -587,6 +587,8 @@
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌥⌘N</kbd></dt><dd class="docs-keys__action">Upload a file to the media library</dd></div>
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌘,</kbd></dt><dd class="docs-keys__action">Settings</dd></div>
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌘R</kbd></dt><dd class="docs-keys__action">Refresh the current section and the open post or page</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌃⌘S</kbd></dt><dd class="docs-keys__action">Show or hide the sidebar</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌥⌘I</kbd></dt><dd class="docs-keys__action">Show or hide post settings, or file details in the media library</dd></div>
         </dl>
         <h3 class="docs-h3">Saving</h3>
         <dl class="docs-keys">
@@ -625,6 +627,8 @@
         <dl class="docs-keys">
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>↩︎</kbd></dt><dd class="docs-keys__action">Next match</dd></div>
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⇧↩︎</kbd></dt><dd class="docs-keys__action">Previous match</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⌘G</kbd></dt><dd class="docs-keys__action">Next match, from the find bar or the editor</dd></div>
+          <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>⇧⌘G</kbd></dt><dd class="docs-keys__action">Previous match, from the find bar or the editor</dd></div>
           <div class="docs-keys__row"><dt class="docs-keys__keys"><kbd>Esc</kbd></dt><dd class="docs-keys__action">Close the find bar</dd></div>
         </dl>
         <h3 class="docs-h3">Tables</h3>
