@@ -49,15 +49,19 @@ public enum EvaluationPrompts {
 
     // MARK: - The post as Claude sees it
 
-    private static let markerSentence = ###"It is shown as plain text: "## " marks a heading, "- " a list item, "| … |" a table row, "[Caption]" an image caption and "[Footnote]" a footnote."###
+    private static let markerSentence = ###"It is shown as plain text: "## " marks a heading, "- " a list item, "| … |" a table row, "[Tab]" a tab's label (placed before that tab's content), "[Image: …]" an image with its alt text ("[Image]" when it has none), "[Caption]" an image caption and "[Footnote]" a footnote. Alt text is not part of the post's text, so never quote it in "original"."###
 
     private static let blockTags: Set<String> = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol", "dl", "dt", "dd",
                                                  "blockquote", "div", "figure", "figcaption", "table", "section", "details",
                                                  "summary", "hr", "header", "footer", "aside", "article", "nav", "main", "address"]
+    /// An image in one of these is inline and gets no marker, which would split the line the editor's text matches.
+    private static let inlineImageHosts: Set<String> = ["td", "th", "dt", "dd", "figcaption", "caption", "summary", "button"]
+    /// An image in one of these is inline only when it holds text too, as the editor's `_isInlineImage` decides.
+    private static let lineHosts: Set<String> = ["p", "li", "h1", "h2", "h3", "h4", "h5", "h6"]
     private static let blockBreak = "\u{1E}"
     private static let rowBreak = "\u{1F}"
 
-    /// Plain text whose characters match the editor's, with markers for headings, list items, table rows, captions and footnotes.
+    /// The post as plain text for Claude, with structure markers; see `AI/CLAUDE.md` for which characters match the editor's.
     public static func postText(html: String) -> String {
         var source = html
         for pattern in [#"(?s)<pre[^>]*>.*?</pre>"#,
@@ -73,41 +77,87 @@ public enum EvaluationPrompts {
         var out = ""
         var cursor = 0
         var listStack: [Bool] = []
+        // One queue of tab labels per open Tabs block, so nested Tabs pair labels with their own panels.
+        var divIsTabs: [Bool] = []
+        var tabLabels: [[String]] = []
+        var label: String?
+        var inlineDepth = 0
+        var lines: [(name: String, text: String, images: [String])] = []
+        func emit(_ text: String) {
+            if label != nil { label! += text } else { out += text }
+        }
+        func emitTab(_ text: String) {
+            out += blockBreak + "[Tab] " + text + blockBreak
+        }
         for match in tag.matches(in: source, range: NSRange(location: 0, length: ns.length)) {
-            out += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            let segment = ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            emit(segment)
+            if label == nil, !lines.isEmpty { lines[lines.count - 1].text += segment }
             cursor = match.range.location + match.range.length
             guard match.range(at: 2).location != NSNotFound else { continue }
             let name = ns.substring(with: match.range(at: 2)).lowercased()
             let closing = match.range(at: 1).length > 0
             let attributes = ns.substring(with: match.range(at: 3))
+            if inlineImageHosts.contains(name) { inlineDepth = max(0, inlineDepth + (closing ? -1 : 1)) }
+            if lineHosts.contains(name) {
+                if !closing {
+                    lines.append((name, "", []))
+                } else if lines.last?.name == name, let line = lines.popLast(),
+                          AIPromptBuilder.decodeEntities(line.text, keepMarkupEntities: false).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    line.images.forEach { emit(blockBreak + $0 + blockBreak) }
+                }
+            }
             switch (name, closing) {
+            case ("div", false):
+                let isTabs = hasClass("wp-block-tabs", in: attributes)
+                divIsTabs.append(isTabs)
+                if isTabs { tabLabels.append([]) }
+                emit(blockBreak)
+            case ("div", true):
+                if divIsTabs.popLast() == true, let leftover = tabLabels.popLast() { leftover.forEach(emitTab) }
+                emit(blockBreak)
+            case ("button", false) where attribute("role", in: attributes) == "tab" && label == nil:
+                label = ""
+            case ("button", true) where label != nil:
+                let text = label!
+                label = nil
+                if tabLabels.isEmpty { emitTab(text) } else { tabLabels[tabLabels.count - 1].append(text) }
+            case ("section", false) where hasClass("wp-block-tab-panel", in: attributes):
+                emit(blockBreak)
+                if !tabLabels.isEmpty, !tabLabels[tabLabels.count - 1].isEmpty { emitTab(tabLabels[tabLabels.count - 1].removeFirst()) }
+            case ("img", _) where inlineDepth == 0 && label == nil:
+                let alt = (attribute("alt", in: attributes) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let marker = alt.isEmpty ? "[Image]" : "[Image: \(alt)]"
+                if lines.isEmpty { emit(blockBreak + marker + blockBreak) } else { lines[lines.count - 1].images.append(marker) }
             case ("ol", false), ("ul", false):
                 listStack.append(attributes.contains("wp-block-footnotes"))
-                out += blockBreak
+                emit(blockBreak)
             case ("ol", true), ("ul", true):
                 _ = listStack.popLast()
-                out += blockBreak
+                emit(blockBreak)
             case ("li", false):
-                out += blockBreak + (listStack.last == true ? "[Footnote] " : "- ")
+                emit(blockBreak + (listStack.last == true ? "[Footnote] " : "- "))
             case ("figcaption", false):
-                out += blockBreak + "[Caption] "
+                emit(blockBreak + "[Caption] ")
             case ("tr", false):
-                out += rowBreak + "| "
+                emit(rowBreak + "| ")
             case ("tr", true):
-                out += rowBreak
+                emit(rowBreak)
             case ("td", true), ("th", true):
-                out += " | "
+                emit(" | ")
             case ("br", _):
-                out += " "
+                emit(" ")
             default:
                 if name.count == 2, name.first == "h", let level = Int(name.dropFirst()), (1...6).contains(level) {
-                    out += blockBreak + (closing ? "" : String(repeating: "#", count: level) + " ")
+                    emit(blockBreak + (closing ? "" : String(repeating: "#", count: level) + " "))
                 } else if blockTags.contains(name) {
-                    out += blockBreak
+                    emit(blockBreak)
                 }
             }
         }
-        out += ns.substring(from: cursor)
+        emit(ns.substring(from: cursor))
+        if let text = label { emitTab(text) }
+        tabLabels.flatMap { $0 }.forEach(emitTab)
         out = AIPromptBuilder.decodeEntities(out, keepMarkupEntities: false)
         return out.components(separatedBy: blockBreak)
             .map { block in
@@ -121,6 +171,18 @@ public enum EvaluationPrompts {
             }
             .filter { !$0.isEmpty }
             .joined(separator: "\n\n")
+    }
+
+    /// The value of an HTML attribute in a tag's attribute text, quoted or not.
+    private static func attribute(_ name: String, in attributes: String) -> String? {
+        let pattern = #"(?i)(?:^|\s)"# + name + #"\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#
+        let ns = attributes as NSString
+        guard let match = try! NSRegularExpression(pattern: pattern).firstMatch(in: attributes, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        return (1...3).lazy.map { match.range(at: $0) }.first { $0.location != NSNotFound }.map { ns.substring(with: $0) }
+    }
+
+    private static func hasClass(_ name: String, in attributes: String) -> Bool {
+        (attribute("class", in: attributes) ?? "").split(whereSeparator: \.isWhitespace).contains { $0 == name }
     }
 
     /// The post's footnote bodies, from the `footnotes` meta, appended as the list WordPress renders.

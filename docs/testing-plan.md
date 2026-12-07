@@ -1,6 +1,6 @@
 # Quill — Test Suite Reference
 
-_Last updated: 2026-12-06 — 1,004 Swift tests + 2,845 JS tests (2,844 pass, 1 skipped), no failures._
+_Last updated: 2026-12-06 — 1,010 Swift tests + 2,845 JS tests (2,844 pass, 1 skipped), no failures._
 
 This document is the authoritative reference for Quill's automated test suite and manual testing checklists. It covers how to run every test, what each test covers, and which manual checks to run before a release.
 
@@ -16,7 +16,7 @@ This document is the authoritative reference for Quill's automated test suite an
 
 `test.sh` runs both test layers in sequence and prints a pass/fail summary:
 
-1. **Swift tests** — `swift test` (1,004 tests)
+1. **Swift tests** — `swift test` (1,010 tests)
 2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (76 tests — pure Node, compared against WordPress's own parser)
 3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (154 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
@@ -134,7 +134,7 @@ Requires `node` and the `jsdom` package, installed in **`Scripts/`** (`Scripts/p
 
 ---
 
-## Swift test suite (1,004 tests, 64 suites)
+## Swift test suite (1,010 tests, 64 suites)
 
 One file can hold more than one suite: `EditorCoordinatorTests.swift` holds four (`EditorCoordinatorTests`, `EditorPushDecisionTests`, `EditorCoordinatorBridgeTests`, `SyncedPatternScriptTests`), and `PostEditorHelpersTests.swift` holds three (`PostEditorHelpersTests`, `GalleryEditTests`, `SyncedPatternResultTests`), and `TitleTextFieldTests.swift` holds two (`TitleTextFieldTests`, `TitleTextFieldCoordinatorTests`); each suite gets a row.
 
@@ -189,7 +189,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 41 | `AppStateStatusFilterTests` | `AppStateTests.swift` | 16 | The Posts/Pages status filter: each filter, filter plus search, a separate filter per section, Pending/Private offered only when present and falling back to All (and back again), counts that ignore search, Scheduled sorted soonest first by UTC; `sectionListError` hidden only on Local Drafts |
 | 42 | `FeaturedImageSectionTests` | `FeaturedImageSectionTests.swift` | 3 | `FeaturedImageSection.copyDroppedImage`: the dropped file is copied under its own name, alone in a new temp folder (the caller deletes that folder), each drop gets its own folder, and a provider with no image yields `nil` |
 | 43 | `AISettingsTests` | `AISettingsTests.swift` | 22 | `AISettings` decoding a file written before model selection, the default model (newest Haiku, else `claude-haiku-5-5`), a pinned model, the reasoning options per model kind and their normalization, and `applyingFetchedModels` (a retired pinned model falls back with a notice) |
-| 44 | `EvaluationPromptsTests` | `EvaluationPromptsTests.swift` | 18 | `postText` markers for headings, list items, table rows, captions and footnotes, code and embeds left out, no phantom spaces, every line findable in the editor's text (`Scripts/fixtures/evaluate/`); the review and fact-check prompts (date, publish line, guide paragraph only with a guide); the schemas; parsing (no-op findings dropped, claims counted) |
+| 44 | `EvaluationPromptsTests` | `EvaluationPromptsTests.swift` | 24 | `postText` markers for headings, list items, table rows, tab labels (each before its panel), block images with their alt text, captions and footnotes, inline images left unmarked, code and embeds left out, no phantom spaces, every line findable in the editor's text (`Scripts/fixtures/evaluate/`); the review and fact-check prompts (date, publish line, guide paragraph only with a guide); the schemas; parsing (no-op findings dropped, claims counted) |
 | 45 | `EvaluationStateTests` | `EvaluationStateTests.swift` | 14 | The Evaluate panel's state: either half can fail while the other shows, Facts unavailable without web search, Applied marking, statuses from `findingStatus`, Apply All skipping changed text, each list's count and loading state |
 | 46 | `SelectionPromptsTests` | `SelectionPromptsTests.swift` | 8 | The right-click rewrites' prompt: the length targets tiered at 40 and 150 words, the tag order around the selection, each command's instruction, list and table variants that return the whole container, the system prompt with and without a guide, and the JSON reply |
 | 47 | `AIModelLoadingTests` | `AppStateTests.swift` | 6 | `AppState.loadAIModelsIfNeeded`: an empty model list is fetched and saved as soon as there's a key; an existing list, a missing key or a failed fetch changes nothing; a key changed during the fetch drops the result |
@@ -1477,7 +1477,7 @@ Pure tests of `AISettings` and its model rules; fixtures from `Support/AIModelFi
 
 ---
 
-### 44. AI — `EvaluationPromptsTests` (18 tests)
+### 44. AI — `EvaluationPromptsTests` (24 tests)
 
 File: `Tests/QuillTests/EvaluationPromptsTests.swift`
 
@@ -1486,6 +1486,12 @@ Pure tests of Evaluate's two prompts. `postTextMatchesEditorText` reads `Scripts
 | Test | What it checks |
 |---|---|
 | `postTextMarksStructure` | Post text marks structure |
+| `postTextMarksEachTabLabelBeforeItsPanel` | Each Tabs label is its own `[Tab]` line just before its panel's text, not run together in the tab list (a real run read "Day 1Day 2Day 3" as a stray line) |
+| `postTextPairsNestedTabsWithTheirOwnPanels` | A Tabs block inside a panel pairs its labels with its own panels; a label with no panel still comes out |
+| `postTextMarksEachImageOfACaptionlessGallery` | Each gallery image is an `[Image: alt]` line (`[Image]` with no alt), so a captionless gallery under a heading isn't read as an empty section |
+| `postTextMarksASingleImageBeforeItsCaption` | A single image's marker comes before its `[Caption]` |
+| `postTextMarksAnImageAloneInAParagraph` | An image alone in a paragraph (linked or not, as a classic post has it) is marked, since the editor makes it an image block (`_isInlineImage`) |
+| `postTextLeavesInlineImagesUnmarked` | An image inside a paragraph or table cell gets no marker, which would split the line or row the editor's text matches |
 | `postTextHeadingLevelsAndTableRows` | Post text heading levels and table rows |
 | `postTextMarksFootnotes` | Post text marks footnotes |
 | `postTextLeavesOutCodeAndEmbeds` | Post text leaves out code and embeds |
@@ -1494,7 +1500,7 @@ Pure tests of Evaluate's two prompts. `postTextMatchesEditorText` reads `Scripts
 | `postTextJoinsInlineElementsWithoutPhantomSpaces` | Post text joins inline elements without phantom spaces |
 | `postTextKeepsTheAuthorsOwnSpaceBeforePunctuation` | Post text keeps the authors own space before punctuation |
 | `appendingFootnotesBuildsTheList` | Appending footnotes builds the list |
-| `postTextMatchesEditorText` | Post text matches editor text |
+| `postTextMatchesEditorText` | Every line of the fixture post (Tabs and a captionless gallery included) is findable in the editor's text once its marker is removed; image lines are skipped, since alt text isn't in the editor's text |
 | `reviewSystemHasDateAndGuide` | Review system has date and guide |
 | `reviewSystemOmitsGuideParagraphWithoutGuide` | Review system omits guide paragraph without guide |
 | `reviewPromptHasDateAndPublishLine` | Review prompt has date and publish line |
