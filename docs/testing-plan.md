@@ -106,6 +106,18 @@ The homepage's live demo (`site/demo/`, `video/README.md`, "The live demo") has 
 
 Chromium was checked in Claude's browser pane on 2026-12-07; Safari and Firefox are still to do.
 
+### The homepage's four steps in real browsers (before a release, and after changing `site/index.html` or `style.css`)
+
+The steps under the hero ("One post, start to finish") follow one post down a rail through four stills; up to 819 px each still is a close-up (`images/*-phone.webp`, from `<picture>` sources with their own `width` and `height`). In **Safari**, **Chrome** and **Firefox**, Light and then Dark:
+
+- [ ] At 1440 and 1120 px each step's whole window shows under its text, with its window edge (not the shadow) at the column's edge; at 1440 px the four windows' text is one size (at 1120 px Write's window is a little smaller, about 0.75 px per point, because the column is narrower than its 0.8 cap). Scrolling down fills each stop and turns the rail solid behind it, ending at step 4's filled check; scrolling back up empties them; with reduced motion they change without animating.
+- [ ] At 390 px each step shows its close-up across the full width, above the rail, with rounded corners; the rail resumes below each caption; the page doesn't scroll sideways. At 800 px the close-ups show too, 460 px wide.
+- [ ] Crossing 820 px swaps still and close-up without the page jumping by more than the image's own height change.
+- [ ] VoiceOver (Safari) reads "list, 4 items" and each step's number and title once; the drawn numbers and the check aren't read.
+- [ ] With JavaScript off the steps, every stop filled and the rail solid, the setup counters and the "Also in Quill" links into the User Guide all work.
+
+Chromium was checked in Claude's browser pane on 2026-12-07; Safari and Firefox are still to do.
+
 ### A whole site against WordPress's parsers (once per WordPress release)
 
 ```bash
@@ -1409,7 +1421,7 @@ File: `Tests/QuillTests/NetworkFailureTests.swift`
 | `apiErrorShowsFriendlyMessageForConnectivityFailure` | `APIError.networkError(URLError(.cannotFindHost))` reads "Couldn't reach your site…" |
 | `apiErrorSaysOfflineWhenTheMacHasNoConnection` | `APIError.networkError(URLError(.notConnectedToInternet))` reads "You're offline. Connect to the internet and try again.", not the site message that tells the user to check the URL |
 | `apiErrorPassesThroughOtherNetworkErrors` | Any other error's own message is shown unchanged |
-| `anthropicErrorShowsFriendlyMessageForConnectivityFailure` | `AnthropicError.networkError(URLError(.notConnectedToInternet))` reads "Couldn't reach the Anthropic API…" |
+| `anthropicErrorShowsFriendlyMessageForConnectivityFailure` | `AnthropicError.networkError(URLError(.notConnectedToInternet))` reads "Couldn't reach the Claude API…" |
 
 ### 40. Errors — `ErrorMessageTests` (19 tests)
 
@@ -1426,7 +1438,7 @@ File: `Tests/QuillTests/ErrorMessageTests.swift`
 | `loadFailureCarriesTheMessageAndTheSettingsFlag` | `LoadFailure` keeps the error's message and `APIError.isFixedInSettings` |
 | `loadFailureFromANonAPIErrorDoesNotPointAtSettings` | A `URLError` never offers Settings |
 | `anthropicRateLimitSaysToWait` | HTTP 429 reads "You've hit Anthropic's rate limit…" |
-| `anthropicOverloadAndServerErrorsSayTryAgainLater` | 529 and 500 read "Anthropic's API is busy or having problems…" |
+| `anthropicOverloadAndServerErrorsSayTryAgainLater` | 529 and 500 read "The Claude API is busy or having problems…" |
 | `anthropicRejectedRequestQuotesAnthropicsOwnMessage` | A 400 with Anthropic's JSON error quotes its `error.message` |
 | `anthropicErrorWithoutAReadableBodyNamesTheStatus` | A non-JSON body, JSON without `error.message`, or an empty message falls back to the status code, never the raw body |
 | `anthropicServerErrorIgnoresTheBodyMessage` | A 5xx with a readable `error.message` still reads "busy or having problems"; 499 quotes the message |
@@ -4990,7 +5002,7 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] **Site name with entities.** On a site titled with an apostrophe and an ampersand (e.g. `Chris's Blog & Notes`), Continue → the waiting screen and the AI step show `'` and `&`, not `&#039;` or `&amp;`.
 - [ ] **PHP warnings.** On a site with `WP_DEBUG_DISPLAY` on and a plugin that prints a PHP warning, Continue still reaches the Authorize page instead of "not a WordPress site" (discovery asks for JSON, so WordPress hides the warning).
 - [ ] **Decline, manual entry, dark mode.** Decline in WordPress → Welcome returns with a tinted note above the field: "**Quill wasn't approved.** Continue to try again, or use an application password." Click "Use an application password instead" → the manual panel opens with the address carried over, and Back keeps it. On a site with application passwords turned off (`add_filter( 'wp_is_application_passwords_available', '__return_false' );`), Continue → the manual panel opens on its own with the amber note. Switch System Settings to Dark → every state is readable, and the Quill tile and the fields keep visible edges.
-- [ ] **AI step.** Skip for Now → the app appears, posts load, and Settings shows no Anthropic key. Repeat with a real key and Save → the app appears and Evaluate works. Move only `credentials.json` aside and connect again → the app appears straight after approval, with no AI step.
+- [ ] **AI step.** Skip for Now → the app appears, posts load, and Settings shows no Claude API key. Repeat with a real key and Save → the app appears and Evaluate works. Move only `credentials.json` aside and connect again → the app appears straight after approval, with no AI step.
 - [ ] In the manual panel or Settings, enter a valid site URL, username, and app password → app connects and post/page lists appear.
 - [ ] Enter a site URL without `https://` (e.g. `example.com`) → app either adds the scheme automatically or shows a clear error.
 - [ ] Try a site URL with a trailing slash, a subdirectory install (`example.com/blog`), and a non-standard port → all connect successfully.
@@ -5329,7 +5341,7 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] If deletion fails (e.g. no permission, or offline) → an error alert appears; the item remains in the list.
 - [ ] Click Cancel on any delete confirmation → nothing happens.
 
-### 7.11 AI features (requires an Anthropic API key)
+### 7.11 AI features (requires a Claude API key)
 
 **Setup**
 - [ ] With no API key configured: the pencil (✦) and checkmark buttons in the editor toolbar are hidden, and AI items are absent from the right-click context menu.
@@ -5380,7 +5392,7 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - [ ] With the result showing, click elsewhere in the post (or another paragraph, the toolbar or the sidebar) → the bar goes and the AI content is kept; ⌘Z then removes it and brings the original back.
 - [ ] If the AI returns tables, lists, or headings, save and fetch the raw HTML → it has proper WordPress classes (`wp-block-table`, `wp-block-list`, `wp-block-heading`, etc.).
 - [ ] If Claude errors or times out → the original text is restored, the editor banner gives the reason (offline, key rejected, rate limit, overloaded), and the editor is not corrupted.
-- [ ] Disconnect from the internet and trigger an AI operation → the error message reads as a clear "couldn't reach the Anthropic API" message, not a raw NSURLError string.
+- [ ] Disconnect from the internet and trigger an AI operation → the error message reads as a clear "couldn't reach the Claude API" message, not a raw NSURLError string.
 - [ ] Trigger an AI operation via the right-click menu on one selection, then — while "✶ Rewriting…" or the result bar is still showing — right-click a different selection and trigger another AI operation → it is refused with the toast "Finish the current AI rewrite first…", and the first result still lands in its own range. Only one Accept/Discard bar is interactive; pressing Return or Escape does not double-fire.
 - [ ] Select a sentence and ask for a rewrite that will contain `&` (e.g. select "Research and development costs are high." and Make Shorter, which usually returns "R&D") → the editor shows `R&D`, not `R&amp;D`. Save and check the raw HTML → `R&amp;D`, never `R&amp;amp;D`.
 - [ ] Select a sentence together with the space after it (drag one character past the full stop) and Make Shorter → the result keeps one space before the next sentence. Repeat with the space before the sentence.

@@ -53,7 +53,7 @@ public struct PreferencesView: View {
                 }
 
                 Section {
-                    SecureField("Anthropic API Key", text: $ai.apiKey)
+                    SecureField("Claude API Key", text: $ai.apiKey)
                         .focused($apiKeyFocused)
                         .onSubmit { Task { await fetchModels() } }
                     Picker(selection: modelSelection) {

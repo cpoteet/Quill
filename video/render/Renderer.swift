@@ -217,6 +217,17 @@ final class Renderer: NSObject, WKNavigationDelegate {
                 cwebp.waitUntilExit()
                 guard cwebp.terminationStatus == 0 else { throw StillError.encode(webp.lastPathComponent) }
                 print("still \(webp.lastPathComponent)  \(image.width)×\(image.height)")
+                // A 1-pixel-per-point twin for the site's srcset, from the same 2x snapshot.
+                if (staged?["half"] as? Bool) == true {
+                    let half = dir.appendingPathComponent("\(file)-1x\(appearance.suffix).webp")
+                    let resize = Process()
+                    resize.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                    resize.arguments = ["cwebp", "-quiet", "-q", "90", "-alpha_q", "100", "-resize", String(w), "0", png.path, "-o", half.path]
+                    try resize.run()
+                    resize.waitUntilExit()
+                    guard resize.terminationStatus == 0 else { throw StillError.encode(half.lastPathComponent) }
+                    print("still \(half.lastPathComponent)  \(w)×\(h)")
+                }
             }
         }
     }

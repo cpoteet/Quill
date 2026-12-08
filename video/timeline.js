@@ -698,14 +698,17 @@ window.stageStill = async name => {
   const still = STILLS[name]
   if (!still) throw new Error(`no still named ${name}`)
   const [w, h] = still.points
-  const canvas = { width: w + 2 * still.margin, height: h + 2 * still.margin }
+  // A crop is a region of the window at its full size: the canvas is the region, with no margin or shadow.
+  const [cx, cy, cw, ch] = still.crop ?? [-still.margin, -still.margin, w + 2 * still.margin, h + 2 * still.margin]
+  const canvas = { width: cw, height: ch }
   document.body.classList.add('still')
+  document.body.classList.toggle('still-crop', !!still.crop)
   css($('#stage'), { width: `${canvas.width}px`, height: `${canvas.height}px` })
   css($('#viewport'), { width: `${canvas.width}px`, height: `${canvas.height}px` })
   css($('#window'), { width: `${w}px`, height: `${h}px` })
 
   render(still.moment)
-  css($('#camera'), { transform: `translate(${still.margin}px, ${still.margin}px)` })
+  css($('#camera'), { transform: `translate(${-cx}px, ${-cy}px)` })
   css($('#window'), { opacity: '1', visibility: 'visible' })
   stillPanes(still)
 
@@ -722,7 +725,7 @@ window.stageStill = async name => {
   // The stage's own images (media grid, featured image) as well as the editor's, decoded before the snapshot.
   await Promise.all([...document.images].map(img => img.decode().catch(() => {})))
   await EditorDriver.settled()
-  return { ...canvas, file: still.file }
+  return { ...canvas, file: still.file, half: !!still.half }
 }
 
 window.audioCues = audioCues

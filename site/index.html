@@ -4,20 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quill — Native WordPress App for macOS</title>
-  <meta name="description" content="A native macOS app for writing and managing your self-hosted WordPress site. No browser, no plugins, no subscription.">
+  <meta name="description" content="Write, edit and publish to your self-hosted WordPress site from a native Mac app, without opening the WordPress admin.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Quill">
   <meta property="og:title" content="Quill — Native WordPress App for macOS">
-  <meta property="og:description" content="A native macOS app for writing and managing your self-hosted WordPress site. No browser, no plugins, no subscription.">
+  <meta property="og:description" content="Write, edit and publish to your self-hosted WordPress site from a native Mac app, without opening the WordPress admin.">
   <meta property="og:url" content="https://quill.siolon.com/">
   <meta property="og:image" content="https://quill.siolon.com/images/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Quill: Your WordPress site deserves a real Mac app, beside a screenshot of the editor">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="images/quill-icon.svg" type="image/svg+xml">
   <script>document.documentElement.classList.add('js')</script>
@@ -36,25 +34,29 @@
     </div>
   </nav>
 
+  <main>
+
   <section class="hero">
     <div class="hero__inner">
       <div class="hero__text">
         <h1 class="hero__headline">Your WordPress site deserves a <span class="hero__selected">real</span> Mac app.</h1>
-        <p class="hero__subline">Write, edit and publish to your self-hosted WordPress site from a native Mac app, without opening the WordPress admin.</p>
+        <p class="hero__subline">Write, edit and publish to your self-hosted site without opening the WordPress admin.</p>
         <div class="hero__cta">
           <a href="https://github.com/cpoteet/Quill/releases/latest/download/Quill.zip" class="btn-primary btn-primary--large t-morph" data-download id="download">Download for Mac</a>
           <a href="#tour" class="text-link t-learn" data-tour-open>Watch the one-minute tour<span class="t-learn-chevron" aria-hidden="true"><svg viewBox="0 0 16 16"><path class="t-learn-arm t-learn-arm-top" d="M6 4L10 8"/><path class="t-learn-arm t-learn-arm-bot" d="M10 8L6 12"/></svg></span></a>
         </div>
-        <p class="hero__facts"><span class="hero__facts-pair"><span class="hero__fact">Free</span><span class="hero__fact">macOS 27</span></span><wbr><span class="hero__facts-pair"><span class="hero__fact">Self-hosted WordPress 7+</span><span class="hero__fact">Notarized by Apple</span></span></p>
       </div>
       <div class="hero__demo">
         <p class="hero__demo-label"><span class="hero__demo-dot" aria-hidden="true"></span>Try it: this is Quill’s real editor, running in your browser.</p>
         <a class="hero__demo-skip" href="#after-demo">Skip the live demo</a>
         <div class="hero__window">
           <picture>
-            <source srcset="images/hero-editor-dark.webp" media="(prefers-color-scheme: dark)">
+            <source srcset="images/hero-editor-1x-dark.webp 1136w, images/hero-editor-dark.webp 2272w" sizes="(min-width: 1120px) 1136px, (min-width: 901px) calc((100vw - 80px) * 1.0923), calc((100vw - 48px) * 1.0923)" media="(prefers-color-scheme: dark)">
             <img
               src="images/hero-editor.webp"
+              srcset="images/hero-editor-1x.webp 1136w, images/hero-editor.webp 2272w"
+              sizes="(min-width: 1120px) 1136px, (min-width: 901px) calc((100vw - 80px) * 1.0923), calc((100vw - 48px) * 1.0923)"
+              fetchpriority="high"
               alt="Quill's editor with a trip post, Above the Tree Line, open at its day-by-day tabs and two columns of packing lists, and the site's posts in the sidebar"
               class="hero__window-img"
               width="2272"
@@ -67,110 +69,120 @@
     </div>
   </section>
 
-  <div class="features" id="after-demo">
-    <section class="lead">
-      <div class="lead__inner">
-        <div class="lead__intro">
-          <p class="eyebrow">Editor</p>
-          <h2 class="lead__headline">A full-featured editor. <br>No browser required.</h2>
-          <p class="feature-row__body">Write posts and pages with headings, lists, tables, images, galleries, footnotes and embeds. Columns, Tabs, Accordions and Groups, including most patterns, edit like the rest of your text, and posts save in the WordPress editor's block format, so you can switch between the two.</p>
-        </div>
-        <div class="lead__lists">
-          <div>
-            <h3 class="lead__list-title">Blocks</h3>
-            <ul class="feature-list">
+  <section class="journey" id="after-demo" aria-labelledby="journey-title">
+    <div class="journey__inner">
+      <header class="journey__header">
+        <h2 class="journey__title" id="journey-title">One post, start to finish</h2>
+        <p class="journey__sub">Follow “Above the Tree Line”, a three-day trip post, from its closing section to published.</p>
+      </header>
+
+      <ol class="journey__steps" role="list">
+        <li class="journey-step">
+          <div class="journey-step__text">
+            <h3 class="journey-step__title">Write</h3>
+            <p class="journey-step__lede">A native Mac window with nothing between you and the text, saving in the WordPress editor’s own block format so you can switch back anytime.</p>
+            <ul class="feature-list journey-step__list">
+              <li>Type or paste Markdown, or paste from Google Docs or Word with clean blocks</li>
               <li>Drag a block to move it, or hold ⌘ to drag a heading with its whole section</li>
-              <li>Set a block's options, like the tab that opens first</li>
-              <li>Colors, font sizes and block styles set in WordPress are kept</li>
-              <li>Blocks Quill can't edit save back unchanged, and Quill warns before a save that would lose anything</li>
+              <li>Columns, Tabs, Accordions and Groups edit like the rest of the post</li>
+              <li>Blocks Quill can’t edit save back unchanged, and colors, font sizes and block styles are kept</li>
             </ul>
           </div>
-          <div>
-            <h3 class="lead__list-title">Bring Your Work</h3>
-            <ul class="feature-list">
-              <li>Paste a Markdown draft, or type Markdown as you write</li>
-              <li>Paste from Google Docs or Word with clean blocks and pictures uploaded</li>
-              <li>Drag photos from Finder or paste a screenshot, and they upload</li>
-              <li>Paste a YouTube, Vimeo or Spotify link on its own line to embed it</li>
+          <figure class="journey-step__figure">
+            <picture style="--canvas: 2772; --window: 2580">
+              <source srcset="images/blocks-view-phone-dark.webp" media="(max-width: 819px) and (prefers-color-scheme: dark)" width="1160" height="840">
+              <source srcset="images/blocks-view-phone.webp" media="(max-width: 819px)" width="1160" height="840">
+              <source srcset="images/blocks-view-dark.webp" media="(prefers-color-scheme: dark)" width="2772" height="1612">
+              <img src="images/blocks-view.webp" alt="Quill editing the end of the trip post: a gallery, the closing paragraph, and an Accordion block with the cursor in its panel" width="2772" height="1612" loading="lazy">
+            </picture>
+            <figcaption><span class="journey-post">Above the Tree Line</span><span class="journey-status journey-status--local">Local draft · Writing</span></figcaption>
+          </figure>
+        </li>
+
+        <li class="journey-step">
+          <div class="journey-step__text">
+            <h3 class="journey-step__title">Add your media</h3>
+            <p class="journey-step__lede">Drag photos in from Finder or paste a screenshot, and they upload.</p>
+            <ul class="feature-list journey-step__list">
+              <li>Your whole media library is a tab away, filtered by type</li>
+              <li>Give every photo a title, caption and alt text</li>
+              <li>iPhone HEIC photos are converted to JPEG</li>
             </ul>
           </div>
-        </div>
-        <div class="lead__image">
-          <picture>
-            <source srcset="images/blocks-view-dark.webp" media="(prefers-color-scheme: dark)">
-            <img src="images/blocks-view.webp" alt="Quill editing the end of the trip post: an Accordion block with the cursor in its panel and the block's settings row under the toolbar, above a gallery and the post's footnote" class="feature-img" width="2772" height="1612" loading="lazy">
-          </picture>
-        </div>
-      </div>
-    </section>
+          <figure class="journey-step__figure">
+            <picture style="--canvas: 2564; --window: 2372">
+              <source srcset="images/media-view-phone-dark.webp" media="(max-width: 819px) and (prefers-color-scheme: dark)" width="928" height="850">
+              <source srcset="images/media-view-phone.webp" media="(max-width: 819px)" width="928" height="850">
+              <source srcset="images/media-view-dark.webp" media="(prefers-color-scheme: dark)" width="2564" height="1496">
+              <img src="images/media-view.webp" alt="Quill’s media library: landscape photos from the trip, and the selected photo’s title, alt text and caption in the inspector" width="2564" height="1496" loading="lazy">
+            </picture>
+            <figcaption><span class="journey-post">Above the Tree Line</span><span class="journey-status journey-status--local">Local draft · Photos added</span></figcaption>
+          </figure>
+        </li>
 
-    <section class="feature-row">
-      <div class="feature-row__inner">
-        <div class="feature-row__text">
-          <p class="eyebrow">AI Writing Assistant</p>
-          <h2 class="feature-row__headline">Review and rework <br>your writing with Claude.</h2>
-          <p class="feature-row__body">Evaluate a post to see what works, the few changes that would improve it most, and a list of specific fixes. Select any passage to rework it in place. The AI features are optional and use your own Anthropic API key; without one, you won't see them.</p>
-          <ul class="feature-list">
-            <li>Fixes for spelling, grammar and word choice, ideas for clarity and wordiness, and fact checks when web search is on</li>
-            <li>Make a selection longer or shorter, rephrase it, fix its grammar, or turn it into a table or list</li>
-            <li>Learns your style from up to five of your posts</li>
-            <li>Generate a full draft from a prompt when you want a starting point</li>
-          </ul>
-        </div>
-        <div class="feature-row__image">
-          <picture>
-            <source srcset="images/evaluate-view-dark.webp" media="(prefers-color-scheme: dark)">
-            <img src="images/evaluate-view.webp" alt="Quill's Evaluate panel beside the trip post, with a summary, three suggestions, and counts of fixes, ideas and facts to check" class="feature-img" width="2380" height="1518" loading="lazy">
-          </picture>
-        </div>
-      </div>
-    </section>
+        <li class="journey-step">
+          <div class="journey-step__text">
+            <h3 class="journey-step__title">Review it with Claude</h3>
+            <p class="journey-step__lede">Optional, with your own Claude API key: see what works, and the few changes that would improve the post most.</p>
+            <ul class="feature-list journey-step__list">
+              <li>Fixes for spelling, grammar and word choice, and fact checks when web search is on</li>
+              <li>Select a passage to make it shorter or longer, rephrase it, or turn it into a table or list</li>
+              <li>Learns your style from up to five of your posts</li>
+            </ul>
+          </div>
+          <figure class="journey-step__figure">
+            <picture style="--canvas: 2380; --window: 2188">
+              <source srcset="images/evaluate-view-phone-dark.webp" media="(max-width: 819px) and (prefers-color-scheme: dark)" width="908" height="1140">
+              <source srcset="images/evaluate-view-phone.webp" media="(max-width: 819px)" width="908" height="1140">
+              <source srcset="images/evaluate-view-dark.webp" media="(prefers-color-scheme: dark)" width="2380" height="1518">
+              <img src="images/evaluate-view.webp" alt="Quill’s Evaluate panel beside the trip post: a summary, three suggestions, and counts of fixes, ideas and facts to check" width="2380" height="1518" loading="lazy">
+            </picture>
+            <figcaption><span class="journey-post">Above the Tree Line</span><span class="journey-status journey-status--local">Local draft · Reviewed</span></figcaption>
+          </figure>
+        </li>
 
-    <section class="pair">
-      <div class="pair__inner">
-        <div class="pair__item">
-          <p class="eyebrow">Offline Writing</p>
-          <h2 class="pair__headline">Write offline. Publish when you're ready.</h2>
-          <p class="feature-row__body">Drafts stay on your Mac until you send them, so you can write without a connection. Quill autosaves every 30 seconds, brings back unsaved changes the next time you open it, and warns you if the post was changed in WordPress while you were editing. Bars in the margin mark every block you've changed since your last save.</p>
-          <picture>
-            <source srcset="images/draft-view-dark.webp" media="(prefers-color-scheme: dark)">
-            <img src="images/draft-view.webp" alt="Quill showing the trip post as a local draft, with a change bar beside its shortened opening paragraph and the Save to WordPress button in the toolbar" class="feature-img" width="2564" height="1496" loading="lazy">
-          </picture>
-        </div>
-        <div class="pair__item">
-          <p class="eyebrow">Media Library</p>
-          <h2 class="pair__headline">Your media library, right there.</h2>
-          <p class="feature-row__body">Browse every image, document, video and audio file on your site without opening the WordPress admin. Filter by type, upload new files, edit titles, captions and alt text, and copy a file's URL. iPhone HEIC photos are converted to JPEG when you upload them.</p>
-          <picture>
-            <source srcset="images/media-view-dark.webp" media="(prefers-color-scheme: dark)">
-            <img src="images/media-view.webp" alt="Quill's media library: a grid of landscape photos with one selected, and its title, alt text, caption, file details and URL in the inspector" class="feature-img" width="2564" height="1496" loading="lazy">
-          </picture>
-        </div>
-      </div>
-    </section>
-  </div>
+        <li class="journey-step journey-step--done">
+          <div class="journey-step__text">
+            <h3 class="journey-step__title">Publish when you’re ready</h3>
+            <p class="journey-step__lede">Drafts stay on your Mac until you send them, so you can write offline.</p>
+            <ul class="feature-list journey-step__list">
+              <li>Autosaves every 30 seconds, and brings back unsaved changes</li>
+              <li>Marks every block you’ve changed since your last save</li>
+              <li>Warns you if the post changed in WordPress while you were editing</li>
+              <li>Set categories, tags and a featured image, then publish or schedule</li>
+            </ul>
+          </div>
+          <figure class="journey-step__figure">
+            <picture style="--canvas: 2564; --window: 2372">
+              <source srcset="images/published-view-phone-dark.webp" media="(max-width: 819px) and (prefers-color-scheme: dark)" width="1040" height="970">
+              <source srcset="images/published-view-phone.webp" media="(max-width: 819px)" width="1040" height="970">
+              <source srcset="images/published-view-dark.webp" media="(prefers-color-scheme: dark)" width="2564" height="1496">
+              <img src="images/published-view.webp" alt="The trip post published: first in the Posts list with a green Published dot and its title marked published" width="2564" height="1496" loading="lazy">
+            </picture>
+            <figcaption><span class="journey-post">Above the Tree Line</span><span class="journey-status journey-status--published">Published</span></figcaption>
+          </figure>
+        </li>
+      </ol>
 
-  <section class="also">
-    <div class="also__inner">
-      <h2 class="also__heading">Also in Quill</h2>
-      <dl class="also__list">
-        <div><dt>Footnotes</dt><dd>Saved the way WordPress stores them, so they show up in your theme.</dd></div>
-        <div><dt>Word count</dt><dd>Words, characters and reading time update as you write.</dd></div>
-        <div><dt>Featured images</dt><dd>Set, replace or remove one from Post Settings.</dd></div>
-        <div><dt>Status filters</dt><dd>Show only published, draft, scheduled, pending or private items.</dd></div>
-        <div><dt>Find and replace</dt><dd>Search the post you're editing and replace one match or all of them.</dd></div>
-        <div><dt>Link search</dt><dd>Type a title to link to one of your posts, pages, categories, tags or media files.</dd></div>
-        <div><dt>Preview</dt><dd>Open a draft in your browser to see it in your site's theme before you publish.</dd></div>
-        <div><dt>Code view</dt><dd>Edit a post's HTML directly when you need to.</dd></div>
-        <div><dt>Continue writing</dt><dd>With nothing open, Quill shows the drafts you were working on and your next scheduled posts.</dd></div>
-      </dl>
+      <div class="journey__also">
+        <h3 class="journey__also-label">Also in Quill</h3>
+        <ul class="journey__also-list" role="list">
+          <li><a href="docs.html#footnotes" class="content-link">Footnotes</a></li>
+          <li><a href="docs.html#find-and-replace" class="content-link">Find and replace</a></li>
+          <li><a href="docs.html#links" class="content-link">Link search</a></li>
+          <li><a href="docs.html#preview" class="content-link">Preview in your theme</a></li>
+          <li><a href="docs.html#code-view" class="content-link">Code view</a></li>
+          <li><a href="docs.html#generating-a-post" class="content-link">Draft generation</a></li>
+          <li><a href="docs.html#when-nothing-is-open" class="content-link">Continue writing</a></li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <section class="setup">
+  <section class="setup" id="get-started">
     <div class="setup__inner">
       <div>
-        <h2 class="setup__heading">What you need</h2>
+        <h2 class="setup__heading" id="requirements">What you need</h2>
         <ul class="requirements">
           <li class="requirement-item">
             <div>
@@ -193,7 +205,7 @@
           <li class="requirement-item">
             <div>
               <p class="requirement-item__title">HTTPS required</p>
-              <p class="requirement-item__note">The app requires HTTPS to connect</p>
+              <p class="requirement-item__note">Quill adds https:// if you leave it off</p>
             </div>
           </li>
         </ul>
@@ -203,7 +215,7 @@
         <ol class="steps">
           <li class="step">
             <p class="step__title">Download and unzip</p>
-            <p class="step__body">Download the ZIP, unzip it, and move <code>Quill.app</code> to your <code>/Applications</code> folder.</p>
+            <p class="step__body"><a href="https://github.com/cpoteet/Quill/releases/latest/download/Quill.zip" class="content-link">Download the ZIP</a>, unzip it, and move <code>Quill.app</code> to your <code>/Applications</code> folder.</p>
           </li>
           <li class="step">
             <p class="step__title">Connect your site</p>
@@ -211,7 +223,7 @@
           </li>
           <li class="step">
             <p class="step__title">Add a Claude API key (optional)</p>
-            <p class="step__body">Create a key in the <a href="https://platform.claude.com" target="_blank" rel="noopener" class="content-link">Claude Platform dashboard</a>. Quill offers to add it right after you connect, or you can add it later in Settings.</p>
+            <p class="step__body">Create one in the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" class="content-link">Claude Console</a>. Quill offers to add it right after you connect, or you can add it later in Settings.</p>
           </li>
         </ol>
       </div>
@@ -229,6 +241,8 @@
       </div>
     </div>
   </section>
+
+  </main>
 
   <footer class="footer">
     <div class="footer__inner">
@@ -251,7 +265,7 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
       </button>
     </div>
-    <video class="tour__video" controls playsinline preload="none" width="1920" height="1080" poster="video/quill-intro-poster.webp" aria-describedby="tour-summary">
+    <video class="tour__video" controls playsinline preload="none" width="1920" height="1080" data-poster="video/quill-intro-poster.webp" aria-describedby="tour-summary">
       <source src="video/quill-intro.mp4" type="video/mp4">
       <a href="video/quill-intro.mp4">Download the video</a>
     </video>
@@ -273,5 +287,6 @@
   <script src="disclosure.js"></script>
   <script src="download.js"></script>
   <script src="live-demo.js" defer></script>
+  <script src="journey.js" defer></script>
 </body>
 </html>

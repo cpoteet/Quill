@@ -11,6 +11,11 @@
 //   caret      [block, offset, nth textblock] or null
 //   (a block is a top-level child's index, or 'closing+N': the Nth block of the section the write beat types)
 //   extra      'change-bar': mark the paragraph Shorter rewrote, against the post as saved before it
+//   half       also write <file>-1x(-dark).webp at 1 pixel per point, for the site's srcset (the hero, which
+//              phones and narrower windows show at well under 1 pixel per point)
+//   crop       [x, y, width, height] in window points: write only that region of the window, at its full
+//              size, with no margin or shadow (the phone close-ups; a window can't be narrower than the
+//              app's own 900-point minimum, so a phone gets a detail of a real-size window instead)
 const STILLS = {
   hero: {
     file: 'hero-editor',
@@ -21,6 +26,7 @@ const STILLS = {
     moment: 42.7,
     scroll: { block: 4, offset: 24 },
     caret: null,
+    half: true,
   },
   editor: {
     file: 'blocks-view',
@@ -42,17 +48,6 @@ const STILLS = {
     scroll: { block: 7, offset: 30 },
     caret: null,
   },
-  offline: {
-    file: 'draft-view',
-    points: [1186, 652],
-    margin: 48,
-    sidebar: 'drafts',
-    inspector: null,
-    moment: 37.5,
-    scroll: { block: 1, offset: 30 },
-    caret: null,
-    extra: ['change-bar'],
-  },
   media: {
     file: 'media-view',
     points: [1186, 652],
@@ -63,6 +58,22 @@ const STILLS = {
     scroll: 'top',
     caret: null,
   },
+  published: {
+    file: 'published-view',
+    points: [1186, 652],
+    margin: 48,
+    sidebar: 'posts',
+    inspector: 'settings',
+    moment: 53.7,
+    scroll: 'top',
+    caret: null,
+  },
 }
+
+// The phone close-ups: each step's still, cropped to the part its step is about.
+STILLS.editorPhone = { ...STILLS.editor, file: 'blocks-view-phone', crop: [445, 175, 580, 420] }
+STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', crop: [722, 60, 464, 425] }
+STILLS.claudePhone = { ...STILLS.claude, file: 'evaluate-view-phone', crop: [640, 50, 454, 570] }
+STILLS.publishedPhone = { ...STILLS.published, file: 'published-view-phone', crop: [0, 0, 520, 485] }
 
 if (typeof module !== 'undefined') module.exports = STILLS

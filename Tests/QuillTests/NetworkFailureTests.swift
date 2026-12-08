@@ -53,6 +53,6 @@ import Testing
 
     @Test func anthropicErrorShowsFriendlyMessageForConnectivityFailure() {
         let err = AnthropicError.networkError(URLError(.notConnectedToInternet))
-        #expect(err.errorDescription == "Couldn't reach the Anthropic API. Check your internet connection and try again.")
+        #expect(err.errorDescription == "Couldn't reach the Claude API. Check your internet connection and try again.")
     }
 }

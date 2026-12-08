@@ -149,7 +149,7 @@ public enum AnthropicError: Error, LocalizedError, Equatable {
         case .httpError(401, _): return AnthropicError.invalidKey.errorDescription
         case .httpError(429, _): return "You've hit Anthropic's rate limit. Wait a minute and try again."
         case .httpError(let code, _) where code >= 500:
-            return "Anthropic's API is busy or having problems. Try again in a moment."
+            return "The Claude API is busy or having problems. Try again in a moment."
         case .httpError(let code, let body):
             if let message = Self.apiMessage(in: body) {
                 return "Anthropic didn't accept the request: \(message)"
@@ -164,7 +164,7 @@ public enum AnthropicError: Error, LocalizedError, Equatable {
         case .networkError(let error):
             let msg = error.localizedDescription
             if NetworkFailure.isConnectivity(error) {
-                return "Couldn't reach the Anthropic API. Check your internet connection and try again."
+                return "Couldn't reach the Claude API. Check your internet connection and try again."
             }
             return msg
         }

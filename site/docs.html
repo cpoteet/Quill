@@ -15,9 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Quill: Your WordPress site deserves a real Mac app, beside a screenshot of the editor">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="images/quill-icon.svg" type="image/svg+xml">
 </head>
@@ -70,7 +68,7 @@
       <section class="docs-section" id="introduction">
         <h2 class="docs-h2">Introduction</h2>
         <p class="docs-body">Quill is a Mac app for writing and publishing on a self-hosted WordPress site. You write posts and pages in Quill, and it saves them to WordPress in the same block format the WordPress editor uses, so you can move between the two whenever you like.</p>
-        <p class="docs-body">Quill handles the writing: posts and pages, images, galleries and featured images, categories and tags, scheduling, and optional AI help through Anthropic's Claude API. Themes, plugins, comments, users and site layout stay in the WordPress admin.</p>
+        <p class="docs-body">Quill handles the writing: posts and pages, images, galleries and featured images, categories and tags, scheduling, and optional AI help through the Claude API. Themes, plugins, comments, users and site layout stay in the WordPress admin.</p>
         <p class="docs-body">Quill is free to use. It is not open source; the terms are in the <a href="license.html" class="content-link">license</a>.</p>
       </section>
 
@@ -100,7 +98,7 @@
           <li>When your browser asks whether to open Quill, allow it. Quill finishes connecting.</li>
         </ol>
         <p class="docs-body">WordPress names the password after your Mac and the time you connected, so on your WordPress profile you can tell your connections apart and revoke one without affecting the others.</p>
-        <p class="docs-body">Once connected, Quill offers to add an Anthropic API key for the <a href="#ai-writing-features" class="content-link">AI writing features</a>. Paste a key and click <strong>Save</strong>, or click <strong>Skip for Now</strong> and add one later (see <a href="#ai-setup" class="content-link">Setting Up</a>).</p>
+        <p class="docs-body">Once connected, Quill offers to add a Claude API key for the <a href="#ai-writing-features" class="content-link">AI writing features</a>. Paste a key and click <strong>Save</strong>, or click <strong>Skip for Now</strong> and add one later (see <a href="#ai-setup" class="content-link">Setting Up</a>).</p>
         <h3 class="docs-h3">Connecting With an Application Password</h3>
         <p class="docs-body">Some sites turn browser approval off. When yours does, Quill asks for an application password instead. You can also choose <strong>Use an application password instead</strong> on the first screen, where <strong>Open Profile Page</strong> takes you straight to the right part of your WordPress profile.</p>
         <h4 class="docs-h4">Step 1: Create an Application Password</h4>
@@ -170,7 +168,7 @@
           </table>
         </div>
         <p class="docs-body">The icon to the left of the title shows the post's status as last saved to WordPress (see <a href="#status" class="content-link">Status</a>). The editor's buttons are also in the <strong>File</strong> menu: Save (⌘S), the publish command (⇧⌘P, named like the button), Revert to Saved, and Preview in Browser (View in Browser for anything but a draft).</p>
-        <h3 class="docs-h3">When Nothing Is Open</h3>
+        <h3 class="docs-h3" id="when-nothing-is-open">When Nothing Is Open</h3>
         <p class="docs-body">With nothing open, the editor area shows your site's name and two short lists. <strong>Continue Writing</strong> lists the three items you most recently worked on (or <strong>Recently Edited</strong>, when there's nothing to continue), and <strong>Scheduled</strong> lists posts due in the next two weeks. A scheduled post that didn't go out on time is marked <strong>Missed schedule</strong>. Click an item to open it.</p>
       </section>
 
@@ -224,8 +222,8 @@
               <tr><td><span class="docs-mark"><span class="docs-glyph" aria-hidden="true">+<span class="docs-icon docs-icon--menu-chevron docs-icon--inline" aria-hidden="true"></span></span></span>Additional blocks</td><td>A menu of the blocks with no button of their own: Columns, Accordion, Tabs, Details, Buttons, Pullquote, Preformatted, Custom HTML and Separator. See <a href="#working-with-blocks" class="content-link">Working With Blocks</a></td></tr>
               <tr><td><span class="docs-mark"><span class="docs-glyph docs-glyph--spell" aria-hidden="true">ABC</span></span>Check spelling</td><td>Checks <a href="#spell-check" class="content-link">spelling</a></td></tr>
               <tr><td><span class="docs-mark"><span class="docs-glyph docs-glyph--mono" aria-hidden="true">&lt;/&gt;</span></span>Code view</td><td>Switches to <a href="#code-view" class="content-link">code view</a> and back</td></tr>
-              <tr><td><span class="docs-mark"><span class="docs-icon docs-icon--evaluate" aria-hidden="true"></span></span>Evaluate</td><td>Evaluates your writing. Shown only when an Anthropic API key is set. See <a href="#ai-writing-features" class="content-link">AI Writing Features</a></td></tr>
-              <tr><td><span class="docs-mark"><span class="docs-icon docs-icon--generate" aria-hidden="true"></span></span>Generate</td><td>Generates a post with AI. Shown only when an Anthropic API key is set</td></tr>
+              <tr><td><span class="docs-mark"><span class="docs-icon docs-icon--evaluate" aria-hidden="true"></span></span>Evaluate</td><td>Evaluates your writing. Shown only when a Claude API key is set. See <a href="#ai-writing-features" class="content-link">AI Writing Features</a></td></tr>
+              <tr><td><span class="docs-mark"><span class="docs-icon docs-icon--generate" aria-hidden="true"></span></span>Generate</td><td>Generates a post with AI. Shown only when a Claude API key is set</td></tr>
             </tbody>
           </table>
         </div>
@@ -302,7 +300,7 @@
           <li>Text copied from a web page or chat app usually pastes better with ⌘V, because it's already formatted.</li>
           <li>A Markdown image (<code>![alt](url)</code>) keeps its original address, so the published post would load it from wherever it lives now. Replace it with an image uploaded to your media library.</li>
         </ul>
-        <h3 class="docs-h3">Find and Replace</h3>
+        <h3 class="docs-h3" id="find-and-replace">Find and Replace</h3>
         <p class="docs-body">Press ⌘F to open the find bar. Type in <strong>Find</strong> to highlight every match, and press Return or ⇧Return to move between them. Turn on <strong>Aa</strong> to match case. To replace text, type the new text in <strong>Replace</strong>, then click <strong>Replace</strong> for the current match or <strong>All</strong> for every match.</p>
         <h3 class="docs-h3" id="spell-check">Spell Check</h3>
         <p class="docs-body">Click <strong>ABC</strong> in the toolbar to check spelling. Misspelled words get a red underline. Right-click an underlined word to pick a suggestion. Click ABC again to check the post again after editing.</p>
@@ -529,12 +527,12 @@
 
       <section class="docs-section" id="ai-writing-features">
         <h2 class="docs-h2">AI Writing Features</h2>
-        <p class="docs-body">Quill can use Anthropic's Claude API to write posts, rewrite selected text and review your writing. These features are off until you add your own Anthropic API key, and Anthropic bills you directly for what you use.</p>
+        <p class="docs-body">Quill can use the Claude API to write posts, rewrite selected text and review your writing. These features are off until you add your own Claude API key, and Anthropic bills you directly for what you use.</p>
         <h3 class="docs-h3" id="ai-setup">Setting Up</h3>
         <ol class="docs-ol">
-          <li>Create an API key at <a href="https://platform.claude.com/settings/keys" class="content-link" target="_blank" rel="noopener">platform.claude.com/settings/keys</a>.</li>
+          <li>Create a Claude API key in the <a href="https://platform.claude.com/settings/keys" class="content-link" target="_blank" rel="noopener">Claude Console</a>.</li>
           <li>Choose <strong>Quill → Settings</strong> (⌘,) and find the <strong>AI Writing</strong> section.</li>
-          <li>Paste the key into <strong>Anthropic API Key</strong> and click <strong>Save</strong>.</li>
+          <li>Paste the key into <strong>Claude API Key</strong> and click <strong>Save</strong>.</li>
         </ol>
         <p class="docs-body">Once a key is saved, the Generate <span class="docs-icon docs-icon--generate docs-icon--inline" aria-hidden="true"></span> and Evaluate <span class="docs-icon docs-icon--evaluate docs-icon--inline" aria-hidden="true"></span> buttons appear in the editor toolbar. To turn the AI features off, delete the key and click <strong>Save</strong>.</p>
         <h3 class="docs-h3" id="model-and-reasoning">Model and Reasoning</h3>

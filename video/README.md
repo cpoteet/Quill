@@ -50,11 +50,12 @@ The music track is "Smooth Jazz" by atlasaudio from [Pixabay](https://pixabay.co
 
 ## Render the stills
 
-The site's product images are named states of the stage, listed in `stills.js`: `hero` (`hero-editor`), `editor` (`blocks-view`), `claude` (`evaluate-view`), `offline` (`draft-view`) and `media` (`media-view`). Each still gives the window's size in points, which panes are open, the timeline moment whose content it shows, and the scroll and caret. The output is the window alone: no captions, stage or camera, on a transparent canvas with a 48-point shadow margin, at exactly 2 pixels per point, as WebP.
+The site's product images are named states of the stage, listed in `stills.js`: `hero` (`hero-editor`), `editor` (`blocks-view`), `media` (`media-view`), `claude` (`evaluate-view`) and `published` (`published-view`), the homepage's hero and its four steps. Each of the four step stills has a phone close-up, `editorPhone`, `mediaPhone`, `claudePhone` and `publishedPhone` (`*-phone`): the same still with a `crop`, a region of the window at its full size written out alone, with no margin or shadow. A window can't be narrower than Quill's own 900-point minimum, so phones get a detail of a real-size window rather than a narrow one. A still with `half` (the hero) also gets a 1-pixel-per-point twin, `<file>-1x(-dark).webp`, for the site's `srcset`. Each still gives the window's size in points, which panes are open, the timeline moment whose content it shows, and the scroll and caret. The output is the window alone: no captions, stage or camera, on a transparent canvas with a 48-point shadow margin, at exactly 2 pixels per point, as WebP.
 
 ```bash
-./out/render .. out/stills --still-set hero,editor,claude,offline,media --appearance light
-./out/render .. ../site/images --still-set hero,editor,claude,offline,media --appearance both
+./out/render .. out/stills --still-set hero,editor,claude,published,media --appearance light
+./out/render .. ../site/images --still-set hero,editor,claude,published,media --appearance both
+./out/render .. ../site/images --still-set editorPhone,mediaPhone,claudePhone,publishedPhone --appearance both
 ```
 
 `--appearance` is `light`, `dark` (writes `<file>-dark.webp`) or `both`. The stills take seconds and don't render the video, which always stays light. Each still reloads the stage, so they don't depend on each other.
@@ -64,8 +65,8 @@ If a still's size changes, update its `<img>` `width`/`height` in `site/index.ht
 Rendering the same still twice gives identical pixels; check that after changing anything the editor does asynchronously:
 
 ```bash
-./out/render .. out/a --still-set hero,editor,claude,offline,media --appearance both
-./out/render .. out/b --still-set hero,editor,claude,offline,media --appearance both
+./out/render .. out/a --still-set hero,editor,claude,published,media --appearance both
+./out/render .. out/b --still-set hero,editor,claude,published,media --appearance both
 for f in out/a/*.webp; do n=$(basename "$f"); dwebp -quiet "$f" -o out/a.png; dwebp -quiet "out/b/$n" -o out/b.png; cmp -s out/a.png out/b.png && echo "same $n" || echo "DIFF $n"; done
 ```
 

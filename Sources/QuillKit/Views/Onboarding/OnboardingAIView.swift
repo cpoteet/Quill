@@ -20,7 +20,7 @@ struct OnboardingAIView: View {
                 .font(.title)
                 .fontWeight(.semibold)
                 .padding(.bottom, 8)
-            Text("Quill can draft posts, review your writing and rewrite selections with Claude. It uses your own Anthropic API key, and Anthropic bills you for what you use.")
+            Text("Quill can draft posts, review your writing and rewrite selections with Claude. It uses your own Claude API key, and Anthropic bills you for what you use.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -28,11 +28,11 @@ struct OnboardingAIView: View {
                 .padding(.bottom, 22)
 
             VStack(spacing: 6) {
-                OnboardingField(label: "Anthropic API key") {
-                    SecureField("Anthropic API key", text: $model.apiKey, prompt: Text(""))
+                OnboardingField(label: "Claude API key") {
+                    SecureField("Claude API key", text: $model.apiKey, prompt: Text(""))
                 }
                 OnboardingError(message: model.errorMessage)
-                Text("Get a key from the [Claude Platform](https://platform.claude.com/settings/keys). After setup, teach Quill your writing style in Settings.")
+                Text("Get a key from the [Claude Console](https://platform.claude.com/settings/keys). After setup, teach Quill your writing style in Settings.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .tint(Color.accentColor)

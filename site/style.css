@@ -1,3 +1,427 @@
+/* ── Fonts ── */
+/* IBM Plex, self-hosted (SIL Open Font License, fonts/OFL.txt): the files and unicode-ranges Google
+   Fonts served for Sans 400–700 and Mono 400–600. A browser downloads only the subsets a page uses;
+   Sans is one variable file per subset for every weight. */
+/* IBM Plex Mono 400, cyrillic-ext */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-cyrillic-ext-400.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* IBM Plex Mono 400, cyrillic */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-cyrillic-400.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* IBM Plex Mono 400, symbols2 */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-symbols2-400.woff2) format('woff2');
+  unicode-range: U+2000-2001, U+2004-2008, U+200A, U+23B8-23BD, U+2500-259F;
+}
+
+/* IBM Plex Mono 400, vietnamese */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-vietnamese-400.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* IBM Plex Mono 400, latin-ext */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-latin-ext-400.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* IBM Plex Mono 400, latin */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-latin-400.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* IBM Plex Mono 500, cyrillic-ext */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-cyrillic-ext-500.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* IBM Plex Mono 500, cyrillic */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-cyrillic-500.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* IBM Plex Mono 500, symbols2 */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-symbols2-500.woff2) format('woff2');
+  unicode-range: U+2000-2001, U+2004-2008, U+200A, U+23B8-23BD, U+2500-259F;
+}
+
+/* IBM Plex Mono 500, vietnamese */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-vietnamese-500.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* IBM Plex Mono 500, latin-ext */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-latin-ext-500.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* IBM Plex Mono 500, latin */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-latin-500.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* IBM Plex Mono 600, cyrillic-ext */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-cyrillic-ext-600.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* IBM Plex Mono 600, cyrillic */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-cyrillic-600.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* IBM Plex Mono 600, symbols2 */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-symbols2-600.woff2) format('woff2');
+  unicode-range: U+2000-2001, U+2004-2008, U+200A, U+23B8-23BD, U+2500-259F;
+}
+
+/* IBM Plex Mono 600, vietnamese */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-vietnamese-600.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* IBM Plex Mono 600, latin-ext */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-latin-ext-600.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* IBM Plex Mono 600, latin */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-mono-latin-600.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* IBM Plex Sans 400, cyrillic-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic-ext.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* IBM Plex Sans 400, cyrillic */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* IBM Plex Sans 400, greek */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-greek.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* IBM Plex Sans 400, vietnamese */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-vietnamese.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* IBM Plex Sans 400, latin-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* IBM Plex Sans 400, latin */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* IBM Plex Sans 500, cyrillic-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic-ext.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* IBM Plex Sans 500, cyrillic */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* IBM Plex Sans 500, greek */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-greek.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* IBM Plex Sans 500, vietnamese */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-vietnamese.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* IBM Plex Sans 500, latin-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* IBM Plex Sans 500, latin */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* IBM Plex Sans 600, cyrillic-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic-ext.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* IBM Plex Sans 600, cyrillic */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* IBM Plex Sans 600, greek */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-greek.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* IBM Plex Sans 600, vietnamese */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-vietnamese.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* IBM Plex Sans 600, latin-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* IBM Plex Sans 600, latin */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* IBM Plex Sans 700, cyrillic-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic-ext.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* IBM Plex Sans 700, cyrillic */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-cyrillic.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* IBM Plex Sans 700, greek */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-greek.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* IBM Plex Sans 700, vietnamese */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-vietnamese.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* IBM Plex Sans 700, latin-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* IBM Plex Sans 700, latin */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/ibm-plex-sans-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ── Design Tokens ── */
 :root {
   --color-surface:      #F2F1EF;
@@ -686,63 +1110,6 @@ kbd {
   margin-bottom: 34px;
 }
 
-/* Each fact's dot sits in the strip before it; the first fact has none. The facts come in two
-   unbreakable pairs, so the line can only wrap at the <wbr> between them, and on a phone (where it
-   must wrap) the second pair starts its own line without a dot. `~`, not `+`: the <wbr> sits between. */
-.hero__facts {
-  --facts-gap: 0.8em;
-  margin-top: 24px;
-  font-size: 14px;
-  color: var(--color-ink-60);
-}
-
-.hero__facts-pair {
-  white-space: nowrap;
-}
-
-.hero__fact {
-  position: relative;
-  margin-left: var(--facts-gap);
-}
-
-.hero__fact:first-child {
-  margin-left: 0;
-}
-
-.hero__fact::before {
-  content: '·' / '';
-  position: absolute;
-  right: 100%;
-  width: var(--facts-gap);
-  text-align: center;
-}
-
-.hero__facts-pair:first-child .hero__fact:first-child::before {
-  content: none;
-}
-
-.hero__facts-pair ~ .hero__facts-pair {
-  margin-left: var(--facts-gap);
-}
-
-@media (max-width: 480px) {
-  .hero__facts-pair {
-    display: block;
-  }
-
-  .hero__facts wbr {
-    display: none;
-  }
-
-  .hero__facts-pair ~ .hero__facts-pair {
-    margin-left: 0;
-  }
-
-  .hero__facts-pair ~ .hero__facts-pair .hero__fact:first-child::before {
-    content: none;
-  }
-}
-
 .hero__cta {
   display: flex;
   flex-wrap: wrap;
@@ -889,167 +1256,235 @@ kbd {
   margin-top: 10px;
 }
 
-/* ── Feature Rows ── */
-.feature-row {
+/* ── Journey: one post, start to finish ── */
+/* One column, one line: the four steps hang off a dashed amber rail, each numeral a stop on it, and the
+   last a filled check where the post is published. Each still sits under its step's text at 0.8 px per
+   point, so the window's text is one size in every step; its caption carries the post's status, as the
+   app's post rows do. Below 700 px each still is a close-up (images/*-phone, a crop of the same window at
+   full size; video/stills.js). */
+.journey {
+  --rail: 72px;
+  --stop: 40px;
+  --journey-dur: 250ms;
+  --journey-fill: 700ms;
+  --journey-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--color-card);
   border-top: 1px solid var(--color-hairline);
   overflow-x: clip;
 }
 
-.feature-row__inner {
+.journey__inner {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 88px 40px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 64px;
+  padding: 88px 40px 96px;
 }
 
-.feature-row__text {
-  flex: 1 1 340px;
-  min-width: 0;
+.journey__header {
+  margin: 0 0 56px var(--rail);
+  max-width: 40rem;
 }
 
-.feature-row__image {
-  flex: 1.35 1 420px;
-  min-width: 0;
-}
-
-.feature-row__headline {
-  font-size: 32px;
+.journey__title {
+  font-size: 36px;
   font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  margin-bottom: 16px;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  margin-bottom: 10px;
 }
 
-.feature-row__body {
+.journey__sub {
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--color-ink-60);
+  text-wrap: pretty;
+}
+
+.journey__steps {
+  list-style: none;
+  counter-reset: step;
+}
+
+.journey-step {
+  counter-increment: step;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  padding-bottom: 72px;
+}
+
+.journey-step > * {
+  grid-column: 2;
+}
+
+/* The stop: the list's own number, drawn; screen readers hear the <ol>'s. */
+.journey-step::before {
+  content: counter(step);
+  content: counter(step) / '';
+  grid-column: 1;
+  grid-row: 1;
+  width: var(--stop);
+  height: var(--stop);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-label);
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-card));
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+  transition: background var(--journey-dur) var(--journey-ease), color var(--journey-dur) var(--journey-ease), box-shadow var(--journey-dur) var(--journey-ease);
+}
+
+.journey-step--done::before {
+  content: '✓';
+  content: '✓' / '';
+  font-size: 19px;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+/* The rail: from under this stop to the next one, a dashed border with a solid amber fill painted under
+   it (border-box) that runs its length once the next step is reached (the post has moved on). */
+.journey-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--stop) / 2 - 1px);
+  top: calc(var(--stop) + 10px);
+  bottom: 10px;
+  border-left: 2px dashed color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background: linear-gradient(var(--color-accent), var(--color-accent)) top / 100% 100% no-repeat border-box;
+  transition: background-size var(--journey-fill) var(--journey-ease);
+}
+
+/* While journey.js runs, a step waits (empty stop, unfilled rail) until the reader scrolls to it. Without
+   JS the page shows the finished state above. */
+html.journey-live .journey-step:not(.is-reached)::before {
+  color: var(--color-ink-60);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+html.journey-live .journey-step--done:not(.is-reached)::before {
+  color: var(--color-accent-text);
+}
+
+html.journey-live .journey-step:not(:has(+ .journey-step.is-reached))::after {
+  background-size: 100% 0%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-step::before,
+  .journey-step::after { transition: none; }
+}
+
+.journey-step__text {
+  max-width: 34rem;
+}
+
+.journey-step__title {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: var(--stop);
+  letter-spacing: -0.02em;
+  margin-bottom: 10px;
+}
+
+.journey-step__lede {
   font-size: 16px;
   line-height: 1.65;
   color: var(--color-ink-60);
   text-wrap: pretty;
-  margin-bottom: 22px;
+}
+
+.journey-step__list {
+  margin-top: 18px;
 }
 
 .feature-list li {
   font-size: 15px;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
-.feature-img {
-  width: 100%;
+.journey-step__figure {
+  margin-top: 40px;
 }
 
-/* Window edge, not shadow margin (96px of 2x pixels each side), aligns with the column; the margin
-   can then pass the page edge, which .feature-row, .lead and .pair clip. Each still has its own size:
-   width = canvas / window, margin = 96 / window. */
-.lead__image .feature-img {
-  width: calc(100% * 2772 / 2580);
+/* The window edge, not the image's 96-pixel shadow margin, makes the width; the margin spills out on
+   every side (--canvas and --window are the still's image and window widths in pixels). */
+.journey-step__figure picture {
+  display: block;
+  width: min(100%, var(--window) * 0.4px);
+}
+
+.journey-step__figure img {
+  width: calc(100% * var(--canvas) / var(--window));
   max-width: none;
-  margin-left: calc(-100% * 96 / 2580);
+  margin: calc(-100% * (var(--canvas) - var(--window)) / 2 / var(--window));
 }
 
-.feature-row__image .feature-img {
-  width: calc(100% * 2380 / 2188);
-  max-width: none;
-  margin-left: calc(-100% * 96 / 2188);
+.journey-step__figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 4px;
+  margin-top: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-ink-60);
 }
 
-.pair__item .feature-img {
-  width: calc(100% * 2564 / 2372);
-  max-width: none;
-  margin-left: calc(-100% * 96 / 2372);
-}
-
-/* ── Lead: Editor ── */
-.lead {
-  background: var(--color-card);
-  border-top: 1px solid var(--color-hairline);
-  overflow-x: clip;
-}
-
-.lead__inner {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 96px 40px;
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  column-gap: 64px;
-  row-gap: 56px;
-  align-items: start;
-}
-
-.lead__headline {
-  font-size: 42px;
+.journey-post {
   font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -0.028em;
-  text-wrap: balance;
-  margin-bottom: 18px;
+  color: var(--color-ink);
 }
 
-.lead__intro .feature-row__body {
-  margin-bottom: 0;
+/* The post's status, as the app's post rows show it: a dot in Color.statusColor's value and a label. */
+.journey-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
-.lead__lists {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
+.journey-status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status);
 }
 
-.lead__list-title {
+.journey-status--local     { --status: #6C63C9; }
+.journey-status--published { --status: #3E9E63; }
+
+/* Also in Quill: one line, continuing the column under the last stop. */
+.journey__also {
+  margin-left: var(--rail);
+  padding-top: 28px;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.journey__also-label {
   font-size: 15px;
   font-weight: 600;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
-.lead__image {
-  grid-column: 1 / -1;
-  justify-self: center;
-  width: 100%;
-  max-width: 960px;
-}
-
-/* ── Pair: Offline and Media ── */
-.pair {
-  background: var(--color-card);
-  border-top: 1px solid var(--color-hairline);
-  overflow-x: clip;
-}
-
-.pair__inner {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 88px 40px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 64px;
-}
-
-.pair__item {
+.journey__also-list {
+  list-style: none;
   display: flex;
-  flex-direction: column;
-}
-
-.pair__headline {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
-  margin-bottom: 12px;
-}
-
-.pair__item picture {
-  margin-top: auto;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 /* ── Requirements and Setup ── */
 .setup {
   padding: 88px 40px;
-  background: var(--color-card);
+  background: var(--color-surface);
   border-top: 1px solid var(--color-hairline);
 }
 
@@ -1103,6 +1538,36 @@ kbd {
   color: var(--color-ink-60);
 }
 
+.steps {
+  counter-reset: setup;
+}
+
+/* Small amber counters, unlike the journey's large numerals: a different sequence. */
+.step {
+  counter-increment: setup;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+.step::before {
+  content: counter(setup);
+  content: counter(setup) / '';
+  grid-row: 1 / span 2;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-label);
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent-line);
+}
+
 .step__title {
   font-size: 15px;
   font-weight: 600;
@@ -1110,47 +1575,7 @@ kbd {
 }
 
 .step__body {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--color-ink-60);
-}
-
-/* ── Also in Quill ── */
-.also {
-  padding: 88px 40px;
-  border-top: 1px solid var(--color-hairline);
-}
-
-.also__inner {
-  max-width: 1100px;
-  margin: 0 auto;
-}
-
-.also__heading {
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  margin-bottom: 28px;
-}
-
-.also__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  column-gap: 48px;
-}
-
-.also__list > div {
-  padding: 18px 0;
-  border-top: 1px solid var(--color-hairline);
-}
-
-.also__list dt {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.also__list dd {
+  max-width: 36rem;
   font-size: 14px;
   line-height: 1.6;
   color: var(--color-ink-60);
@@ -2076,7 +2501,6 @@ kbd {
   .hero,
   .page-header,
   .setup,
-  .also,
   .closing-cta,
   .footer,
   .docs-layout,
@@ -2103,24 +2527,23 @@ kbd {
     font-size: 44px;
   }
 
-  .feature-row__inner {
-    padding: 56px 24px;
-    gap: 32px;
+  .journey__inner {
+    padding: 56px 24px 64px;
   }
 
-  .lead__inner,
-  .pair__inner {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 56px 24px;
-    row-gap: 40px;
+  .journey {
+    --rail: 56px;
   }
 
-  .lead__headline {
-    font-size: 2rem;
+  .journey-step {
+    padding-bottom: 56px;
   }
 
-  .setup,
-  .also {
+  .journey__title {
+    font-size: 30px;
+  }
+
+  .setup {
     padding-top: 56px;
     padding-bottom: 56px;
   }
@@ -2162,6 +2585,62 @@ kbd {
   }
 }
 
+/* Up to 819 px each still is a close-up (the <picture>'s own 819 px source), opaque and without a shadow
+   margin; a whole window would show its text at under 0.6 px per point. */
+@media (max-width: 819px) {
+  .journey-step__figure picture {
+    width: min(100%, 460px);
+  }
+
+  .journey-step__figure img {
+    width: 100%;
+    margin: 0;
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px var(--color-hairline), 0 10px 24px -14px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Phones: a narrower rail, and each close-up takes the rail's width too, passing over the line. */
+@media (max-width: 699px) {
+  .journey {
+    --rail: 44px;
+    --stop: 32px;
+  }
+
+  .journey-step::before {
+    font-size: 15px;
+  }
+
+  .journey-step__title {
+    font-size: 23px;
+    line-height: 1.25;
+    padding-top: 3px;
+    margin-bottom: 8px;
+  }
+
+  .journey__title {
+    font-size: 28px;
+  }
+
+  .journey-step__figure {
+    grid-column: 1 / -1;
+    position: relative;
+    z-index: 1;
+    margin-top: 28px;
+    padding-bottom: 4px;
+    background: var(--color-card);
+  }
+
+  .journey-step__figure figcaption {
+    padding-left: var(--rail);
+  }
+
+  .journey__header,
+  .journey__also {
+    margin-left: 0;
+  }
+}
+
 @media (max-width: 760px) {
   .changelog-layout {
     grid-template-columns: 1fr;
@@ -2175,15 +2654,6 @@ kbd {
 }
 
 @media (max-width: 600px) {
-  .lead__headline br,
-  .feature-row__headline br {
-    display: none;
-  }
-
-  .lead__lists {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .hero__headline {
     font-size: 2.25rem;
   }

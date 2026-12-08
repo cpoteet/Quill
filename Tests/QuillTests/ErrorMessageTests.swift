@@ -84,7 +84,7 @@ import Testing
     }
 
     @Test func anthropicOverloadAndServerErrorsSayTryAgainLater() {
-        let expected = "Anthropic's API is busy or having problems. Try again in a moment."
+        let expected = "The Claude API is busy or having problems. Try again in a moment."
         #expect(AnthropicError.httpError(529, "{}").errorDescription == expected)
         #expect(AnthropicError.httpError(500, "{}").errorDescription == expected)
     }
@@ -107,7 +107,7 @@ import Testing
     @Test func anthropicServerErrorIgnoresTheBodyMessage() {
         let body = #"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#
         #expect(AnthropicError.httpError(529, body).errorDescription
-                == "Anthropic's API is busy or having problems. Try again in a moment.")
+                == "The Claude API is busy or having problems. Try again in a moment.")
         #expect(AnthropicError.httpError(499, body).errorDescription
                 == "Anthropic didn't accept the request: Overloaded")
     }

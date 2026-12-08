@@ -10,6 +10,8 @@
     if (dialog.open && !dialog.classList.contains('is-closing')) return;
     clearTimeout(closeTimer);
     dialog.classList.remove('is-closing');
+    // The poster loads only once the tour opens: the dialog is closed on every page view that doesn't.
+    if (!video.poster && video.dataset.poster) video.poster = video.dataset.poster;
     if (!dialog.open) dialog.showModal();
     void dialog.offsetWidth;
     dialog.classList.add('is-open');
