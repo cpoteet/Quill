@@ -623,6 +623,29 @@ import Testing
         #expect(OutlineGeometry.deleteTarget(Self.row("c", in: s), s)! == (3, 9, 10))
     }
 
+    @Test func deleteTargetIsNilForARowTheSnapshotNoLongerLists() {
+        // A row kept from an older snapshot, its block gone: the delete must not reach another block.
+        let stale = Self.row("c", in: Self.post())
+        let shorter = Self.snapshot([Self.p(0, "Intro"), Self.p(1, "a")], rev: 4)
+        #expect(OutlineGeometry.deleteTarget(stale, shorter) == nil)
+    }
+
+    @Test func aSelectionTheListNeverHadIsDroppedAfterADelete() {
+        let before = Self.rows(Self.snapshot([Self.p(0, "a"), Self.p(1, "b")]))
+        let removed = OutlineRange(from: 0, to: 1)
+        let after = OutlineGeometry.rows(Self.snapshot([Self.p(0, "b")], rev: 2, removed: removed), previous: before)
+        let unknown = (before.map(\.id).max() ?? 0) + 100
+        #expect(OutlineGeometry.selectionAfterRemoval(unknown, previous: before, rows: after, removed: removed) == nil)
+    }
+
+    @Test func deletingEveryBlockSelectsTheEmptyParagraphLeftInTheirPlace() {
+        let before = Self.rows(Self.snapshot([Self.p(0, "a"), Self.p(1, "b")]))
+        let removed = OutlineRange(from: 0, to: 2)
+        let after = OutlineGeometry.rows(Self.snapshot([Self.p(0, "")], rev: 2, removed: removed), previous: before)
+        #expect(!before.map(\.id).contains(after[0].id), "the new paragraph takes no deleted row's ID")
+        #expect(OutlineGeometry.selectionAfterRemoval(before[1].id, previous: before, rows: after, removed: removed) == after[0].id)
+    }
+
     @Test func sectionDeleteTargetCoversTheSectionAndItsSubsections() {
         let s = Self.post(rev: 3)
         #expect(OutlineGeometry.sectionDeleteTarget(Self.row("A", in: s), s)! == (3, 1, 5))

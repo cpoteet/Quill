@@ -1,6 +1,6 @@
 # Quill — Test Suite Reference
 
-_Last updated: 2026-12-07 — 1,010 Swift tests + 2,855 JS tests (2,854 pass, 1 skipped), no failures._
+_Last updated: 2026-12-08 — 1,026 Swift tests + 2,953 JS tests (2,952 pass, 1 skipped), no failures._
 
 This document is the authoritative reference for Quill's automated test suite and manual testing checklists. It covers how to run every test, what each test covers, and which manual checks to run before a release.
 
@@ -16,17 +16,17 @@ This document is the authoritative reference for Quill's automated test suite an
 
 `test.sh` runs both test layers in sequence and prints a pass/fail summary:
 
-1. **Swift tests** — `swift test` (1,010 tests)
+1. **Swift tests** — `swift test` (1,026 tests)
 2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (76 tests — pure Node, compared against WordPress's own parser)
 3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (154 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
-5. **JS editor tests** — `node --test Scripts/test-editor.js` (300 tests via Node's built-in runner + jsdom)
-6. **JS editor bridge tests** — `node --test Scripts/test-editor-bridge.js` (46 tests — live Tiptap editor in jsdom; `window.flushContent`, `window.insertImage`'s caption, `window.setContent`'s undo history and `closeLeakingTags`)
+5. **JS editor tests** — `node --test Scripts/test-editor.js` (302 tests via Node's built-in runner + jsdom)
+6. **JS editor bridge tests** — `node --test Scripts/test-editor-bridge.js` (55 tests — live Tiptap editor in jsdom; `window.flushContent`, `window.insertImage`'s caption, `window.setContent`'s undo history, `closeLeakingTags`, and the Edit and View menus' Find Next/Previous, code view toggle and `historyChanged` on load)
 7. **JS editor keyboard tests** — `node --test Scripts/test-editor-keyboard.js` (186 tests — live Tiptap editor in jsdom)
 8. **JS gallery tests** — `node --test Scripts/test-editor-gallery.js` (73 tests — live Tiptap editor in jsdom)
 9. **JS container tests** — `node --test Scripts/test-editor-containers.js` (758 tests — live Tiptap editor in jsdom)
-10. **JS block move tests** — `node --test Scripts/test-editor-block-move.js` (125 tests — live Tiptap editor in jsdom; `block-move.js`, `block-grip.js` and the moves, grip and drop wiring in `editor.html`)
-11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (79 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
+10. **JS block move tests** — `node --test Scripts/test-editor-block-move.js` (136 tests — live Tiptap editor in jsdom; `block-move.js` (moves and `deleteTopLevelBlocks`), `block-grip.js` and the moves, grip and drop wiring in `editor.html`)
+11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (89 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
 12. **JS change bar tests** — `node --test Scripts/test-editor-change-bars.js` (103 tests — live Tiptap editor in jsdom; `change-bars.js` and the baseline, bridge and overlay wiring in `editor.html`)
 13. **JS passthrough tests** — `node --test Scripts/test-editor-passthrough.js` (65 tests — live Tiptap editor in jsdom)
 14. **JS footnote tests** — `node --test Scripts/test-editor-footnotes.js` (60 tests — live Tiptap editor in jsdom)
@@ -41,7 +41,7 @@ This document is the authoritative reference for Quill's automated test suite an
 23. **JS click seat tests** — `node --test Scripts/test-click-seat.js` (25 tests — `click-seat.js` in pure Node, `_seatForPress` in jsdom against a stubbed view)
 24. **JS showcase story tests** — `node --test Scripts/test-showcase-story.js` (10 tests — `video/story.js`, the intro video's and the site's showcase content, loaded in the editor and checked by WordPress's validator)
 25. **JS live demo build tests** — `node --test Scripts/test-live-demo-build.js` (4 tests — `site/demo/` equals a fresh `node Scripts/build-live-demo.js`, the editor copy is the source plus one Content-Security-Policy line, every generated page carries its policy and no `eval(`, and the window has none of the stage's video-only parts)
-26. **JS live demo model tests** — `node --test Scripts/test-live-demo-model.js` (20 tests — `video/demo/demo-model.js`: the demo's lists, Continue Writing by `Masthead.leads`, opening from the masthead, the publish button, saves and toasts, the inspector, AI availability)
+26. **JS live demo model tests** — `node --test Scripts/test-live-demo-model.js` (21 tests — `video/demo/demo-model.js`: the demo's lists, Continue Writing by `Masthead.leads`, opening from the masthead, the publish button, saves and toasts, the inspector, AI availability)
 27. **JS live demo outline tests** — `node --test Scripts/test-live-demo-outline.js` (38 tests — `video/demo/outline-model.js`, ported test for test from `OutlineModelTests.swift`, and `outline-panel.js`'s glyphs against the editor grip's)
 
 `test.sh` runs them in that order and stops nothing early — every suite runs, and the summary line reports how many of the twenty-seven passed.
@@ -172,7 +172,7 @@ Requires `node` and the `jsdom` package, installed in **`Scripts/`** (`Scripts/p
 
 ---
 
-## Swift test suite (1,010 tests, 64 suites)
+## Swift test suite (1,026 tests, 65 suites)
 
 One file can hold more than one suite: `EditorCoordinatorTests.swift` holds four (`EditorCoordinatorTests`, `EditorPushDecisionTests`, `EditorCoordinatorBridgeTests`, `SyncedPatternScriptTests`), and `PostEditorHelpersTests.swift` holds three (`PostEditorHelpersTests`, `GalleryEditTests`, `SyncedPatternResultTests`), and `TitleTextFieldTests.swift` holds two (`TitleTextFieldTests`, `TitleTextFieldCoordinatorTests`); each suite gets a row.
 
@@ -227,7 +227,7 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 41 | `AppStateStatusFilterTests` | `AppStateTests.swift` | 16 | The Posts/Pages status filter: each filter, filter plus search, a separate filter per section, Pending/Private offered only when present and falling back to All (and back again), counts that ignore search, Scheduled sorted soonest first by UTC; `sectionListError` hidden only on Local Drafts |
 | 42 | `FeaturedImageSectionTests` | `FeaturedImageSectionTests.swift` | 3 | `FeaturedImageSection.copyDroppedImage`: the dropped file is copied under its own name, alone in a new temp folder (the caller deletes that folder), each drop gets its own folder, and a provider with no image yields `nil` |
 | 43 | `AISettingsTests` | `AISettingsTests.swift` | 22 | `AISettings` decoding a file written before model selection, the default model (newest Haiku, else `claude-haiku-5-5`), a pinned model, the reasoning options per model kind and their normalization, and `applyingFetchedModels` (a retired pinned model falls back with a notice) |
-| 44 | `EvaluationPromptsTests` | `EvaluationPromptsTests.swift` | 24 | `postText` markers for headings, list items, table rows, tab labels (each before its panel), block images with their alt text, captions and footnotes, inline images left unmarked, code and embeds left out, no phantom spaces, every line findable in the editor's text (`Scripts/fixtures/evaluate/`); the review and fact-check prompts (date, publish line, guide paragraph only with a guide); the schemas; parsing (no-op findings dropped, claims counted) |
+| 44 | `EvaluationPromptsTests` | `EvaluationPromptsTests.swift` | 30 | `postText` markers for headings, list items, table rows, tab labels (each before its panel, only in an exact `wp-block-tabs`; elsewhere where they stand), block images with their alt text (in any case, unquoted, or holding `<` or `>`), captions and footnotes, inline images and images in a tab label or caption left unmarked, code and embeds left out, no phantom spaces, every line findable in the editor's text (`Scripts/fixtures/evaluate/`); the review and fact-check prompts (date, publish line, guide paragraph only with a guide, every marker `postText` writes named); the schemas; parsing (no-op findings dropped, claims counted) |
 | 45 | `EvaluationStateTests` | `EvaluationStateTests.swift` | 14 | The Evaluate panel's state: either half can fail while the other shows, Facts unavailable without web search, Applied marking, statuses from `findingStatus`, Apply All skipping changed text, each list's count and loading state |
 | 46 | `SelectionPromptsTests` | `SelectionPromptsTests.swift` | 8 | The right-click rewrites' prompt: the length targets tiered at 40 and 150 words, the tag order around the selection, each command's instruction, list and table variants that return the whole container, the system prompt with and without a guide, and the JSON reply |
 | 47 | `AIModelLoadingTests` | `AppStateTests.swift` | 6 | `AppState.loadAIModelsIfNeeded`: an empty model list is fetched and saved as soon as there's a key; an existing list, a missing key or a failed fetch changes nothing; a key changed during the fetch drops the result |
@@ -245,7 +245,8 @@ Framework: Swift Testing, from the toolchain (no package dependency). Target: `T
 | 59 | `MastheadCopyTests` | `MastheadTests.swift` | 6 | `Masthead.displayName` falls back to the host; `emptyLine` asks for a selection, or says the section is empty; `emptyDetail` says new work stays on this Mac; `newItemTypes` gives the empty state's New Post/New Page buttons; `spokenLabel` joins the VoiceOver label with commas |
 | 60 | `MastheadRecentlyEditedTests` | `MastheadTests.swift` | 5 | `Masthead.recentlyEdited`: the fallback when Continue writing is empty; any status but scheduled, newest `modified_gmt` first, at most three; another author's post left out once the user is known; Posts and Pages stay in their own section, Drafts has none |
 | 61 | `TitlebarDoubleClickActionTests` | `TitlebarDoubleClickActionTests.swift` | 8 | `TitlebarDoubleClickAction`: each Desktop & Dock value of `AppleActionOnDoubleClick` (Fill zooms, None does nothing), the legacy `AppleMiniaturizeOnDoubleClick` fallback, and `current(_:)` reading the setting from the defaults it is given |
-| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 61 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag, `removed`, `inserted`), row IDs that survive typing, follow a moved section (`moved`), follow their blocks past a delete (`removed`) and its undo (`inserted`) and stay on their blocks through an undo, `indexAfterMove`, `indexAfterRemoval`, `indexAfterInsertion`, the selection after a delete, Delete Block and Delete Section targets and the section item's title, the deletion announcement, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light; fixed at the system's levels in dark, so the drag image stays legible; a selected row's the same) |
+| 62 | `OutlineModelTests` | `OutlineModelTests.swift` | 64 | The Outline pane's model: decoding `outlineChanged` (`sectionEnd` on headings, the code view flag, `removed`, `inserted`), row IDs that survive typing, follow a moved section (`moved`), follow their blocks past a delete (`removed`) and its undo (`inserted`) and stay on their blocks through an undo, `indexAfterMove`, `indexAfterRemoval`, `indexAfterInsertion`, the selection after a delete (an unknown one dropped; deleting every block selects the paragraph left), Delete Block and Delete Section targets (nil for a row the snapshot no longer lists) and the section item's title, the deletion announcement, the rows ⌘ tints on a selected heading, the drag result with and without ⌘ (any gap; a drop on its own range sends nothing), ⇧⌃⌘↑/↓ section targets at the edges, ⌃⌘↑/↓ block targets with the snapshot's `rev`, row labels (a heading's text; any other block its type alone), what VoiceOver reads, the VoiceOver announcement, a ⌃⌘O focus request taken, kept or dropped, block markers drawn as the editor grip draws them (its glyphs and text sizes, read from `block-grip.js`, `block-move.js` and `editor.html`), and each row's ink (dynamic in light; fixed at the system's levels in dark, so the drag image stays legible; a selected row's the same) |
+| 63 | `ListSelectionTests` | `ListSelectionTests.swift` | 7 | The amber washes: `Color.AmberWash`'s three opacities equal `--amber-wash-*` in `editor.html` (light and dark), are ordered, and resolve to those opacities in each appearance; `Color.accentLine` in dark is the editor's dark `--accent`. `NearestTableAnchor` (in `SidebarView.swift`, used by `focusSidebarList`) finds the sidebar's own table, not an earlier one in the window, the nearest over a farther one, and nil without a view or a table. `TableProbe` is private and has no unit seam (§7.2) |
 
 ---
 
@@ -894,7 +895,7 @@ Guards the `isAllowedExternalURL` scheme allowlist (linked to the S2 security fi
 | `everyHandlerThePagePostsToIsRegisteredAndHandled` | Every `messageHandlers.<name>` in `Resources/*.html` and `*.js` (read from the files) is registered in `EditorView` and has a `case` in `EditorCoordinator`: the jsdom suites stub every handler, so an unregistered name (`outlineChanged`, say) passes them all while the message goes nowhere |
 ---
 
-### 20. Editor helpers — `PostEditorHelpersTests` (73 tests)
+### 20. Editor helpers — `PostEditorHelpersTests` (76 tests)
 
 File: `Tests/QuillTests/PostEditorHelpersTests.swift`
 
@@ -1047,6 +1048,16 @@ Static message builders behind the Finder-drop progress pill and its summary toa
 | `controlCommandOFocusesAnOpenListThatIsNotFocused` | An open list without focus takes it |
 | `controlCommandOClosesAnOpenPaneWithNothingToFocus` | A loaded post with no headings closes the pane instead of leaving a focus request that would later take focus from the editor |
 | `controlCommandOWaitsForAPostStillLoading` | While a post loads, the request waits for its rows |
+
+#### Toolbar pane buttons (3 tests)
+
+`paneButton(_:current:)`: what the Outline, Post Settings and Evaluate buttons do.
+
+| Test | What it checks |
+|---|---|
+| `paneButtonOpensAClosedInspectorOnItsPane` | With the inspector closed, each button opens it on its own pane |
+| `paneButtonSwitchesFromAnotherPane` | Post Settings from the Outline or Evaluate shows settings (it used to close the inspector); Outline from settings and Evaluate from the Outline switch too |
+| `paneButtonClosesItsOwnPane` | A button pressed on its own pane closes the inspector |
 
 ### 21. App — `UpdateCheckerTests` (12 tests)
 
@@ -1515,7 +1526,7 @@ Pure tests of `AISettings` and its model rules; fixtures from `Support/AIModelFi
 
 ---
 
-### 44. AI — `EvaluationPromptsTests` (24 tests)
+### 44. AI — `EvaluationPromptsTests` (30 tests)
 
 File: `Tests/QuillTests/EvaluationPromptsTests.swift`
 
@@ -1530,6 +1541,11 @@ Pure tests of Evaluate's two prompts. `postTextMatchesEditorText` reads `Scripts
 | `postTextMarksASingleImageBeforeItsCaption` | A single image's marker comes before its `[Caption]` |
 | `postTextMarksAnImageAloneInAParagraph` | An image alone in a paragraph (linked or not, as a classic post has it) is marked, since the editor makes it an image block (`_isInlineImage`) |
 | `postTextLeavesInlineImagesUnmarked` | An image inside a paragraph or table cell gets no marker, which would split the line or row the editor's text matches |
+| `postTextReadsAltInAnyCaseAndUnquoted` | `<IMG ALT="…">` and an unquoted `alt=…` are read |
+| `postTextReadsAnAltHoldingAngleBrackets` | An alt holding `>` or `<` is read whole and the rest of the tag never leaks into the text: the tag pattern consumes a quoted value whole (wrap-up review, 2026-12-08) |
+| `postTextLeavesImagesInATabLabelOrACaptionUnmarked` | An icon inside a tab label or a caption gets no marker, so the label and caption lines stay as the editor's text has them |
+| `postTextQueuesLabelsOnlyForTheExactTabsClass` | `wp-block-tabs` with another class pairs labels with panels; a look-alike class (`wp-block-tabs-extra`) is no Tabs block, so its labels are marked where they stand |
+| `postTextMarksATabLabelOutsideATabsBlockWhereItStands` | A tab label outside any Tabs block is a `[Tab]` line in place |
 | `postTextHeadingLevelsAndTableRows` | Post text heading levels and table rows |
 | `postTextMarksFootnotes` | Post text marks footnotes |
 | `postTextLeavesOutCodeAndEmbeds` | Post text leaves out code and embeds |
@@ -1543,6 +1559,7 @@ Pure tests of Evaluate's two prompts. `postTextMatchesEditorText` reads `Scripts
 | `reviewSystemOmitsGuideParagraphWithoutGuide` | Review system omits guide paragraph without guide |
 | `reviewPromptHasDateAndPublishLine` | Review prompt has date and publish line |
 | `factCheckPromptsCarryDateAndSearchLimit` | Fact check prompts carry date and search limit |
+| `reviewAndFactCheckPromptsNameEveryMarkerPostTextWrites` | Both prompts name `## `, `- `, the table-row form, `[Tab]`, `[Image: …]`, `[Image]`, `[Caption]` and `[Footnote]`, and say alt text is not the post's text and is never quoted as an original |
 | `reviewSchemaListsTheCategories` | Review schema lists the categories |
 | `parseReviewDropsNoOpItems` | Parse review drops no op items |
 | `parseFactCheckCountsClaims` | Parse fact check counts claims |
@@ -1766,7 +1783,7 @@ File: `Tests/QuillTests/TitlebarDoubleClickActionTests.swift`. The values are th
 
 ---
 
-### 62. Editor — `OutlineModelTests` (61 tests)
+### 62. Editor — `OutlineModelTests` (64 tests)
 
 File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H2 A (1), a, H3 A1 (3), a1, H2 B (5), b, Accordion (7), H2 C (8), c — `movableCount` 10, each heading with its `sectionEnd`. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md`.
 
@@ -1825,14 +1842,33 @@ File: `Tests/QuillTests/OutlineModelTests.swift`. A Blocks fixture: Intro (0), H
 | `aDeletedRowsIDDoesNotPassToASameLookingRowBelow` | Deleting the middle of three separators (empty titles) drops its ID; by title alone it would pass to the next one |
 | `rowIDsAfterASectionDeleteFollowTheirRows` | After A's section is deleted, every remaining row keeps its ID through `removed` |
 | `aDeletedSelectionPassesToTheRowThatTookItsPlace` | A selected row inside a deleted section passes to the row now at its index; a selection elsewhere (a right-click delete on another row) stays; none stays none |
+| `aSelectionTheListNeverHadIsDroppedAfterADelete` | A selection ID no row ever had gives no selection after a delete |
+| `deletingEveryBlockSelectsTheEmptyParagraphLeftInTheirPlace` | The paragraph the editor leaves takes no deleted row's ID, and the selection goes to it |
 | `deletingTheLastRowSelectsTheRowAbove` | With nothing after the deleted row, the row above is selected, as the editor's caret goes there |
 | `deleteTargetIsTheRowsBlockAloneEvenForAHeading` | Delete Block (and ⌫) on a heading is its one block, with the snapshot's `rev` |
+| `deleteTargetIsNilForARowTheSnapshotNoLongerLists` | A row kept from an older snapshot, its block gone, has no delete target, so the delete never reaches another block |
 | `sectionDeleteTargetCoversTheSectionAndItsSubsections` | Delete Section on H2 A covers 1..<5 (its H3 included), on H3 A1 3..<5; nil for a paragraph; the item reads "Delete Section (4 Blocks)" |
 | `aHeadingWithNothingUnderItHasNoSectionDelete` | A heading straight before the next heading of its level has no Delete Section (it would equal Delete Block), and the item reads plainly |
 | `deletionAnnouncementNamesWhatWent` | "Deleted section Setup"; an empty block reads its type alone |
 | `decodesAnInsertedRange` | An undone delete's `inserted` range decodes |
 | `indexAfterInsertionShiftsBlocksFromTheRangeOn` | Indexes before the range stay; the rest move down by its length |
 | `undoingADeleteKeepsTheSelectionOnTheSurvivingRow` | Two captionless images, the second selected and the first deleted from its menu, then undone: the selection stays on the second image, and the restored one gets a new ID rather than the selection (by title it would take it) |
+
+---
+
+### 63. View — `ListSelectionTests` (7 tests)
+
+File: `Tests/QuillTests/ListSelectionTests.swift`. The amber washes and line that Quill's list selection (`ListSelectionBackground`, `Views/ListSelection.swift`) and the editor page share, and `NearestTableAnchor` (`Views/Sidebar/SidebarView.swift`), which hands keyboard focus to the sidebar's list. `TableProbe` is private; its focus rule is §7.2's manual check.
+
+| Test | What it checks |
+|---|---|
+| `amberWashOpacitiesMatchTheEditorsCSS` | The three `--amber-wash-*` in `editor.html`'s `:root` and `body.dark`, read from the file, equal `Color.AmberWash`'s light and dark opacities |
+| `amberWashStrengthsAreOrderedInBothAppearances` | faint < selection < strong in light and in dark, and each is stronger in dark |
+| `amberWashResolvesToEachAppearancesOpacity` | `Color.amberWash(_:)` resolves to the light or dark opacity in each appearance |
+| `accentLineInDarkIsTheEditorsDarkAccent` | `Color.accentLine` in dark is the `--accent` of `body.dark`, opaque |
+| `nearestTableIsTheSidebarsOwnNotAnEarlierTableInTheWindow` | With the Outline's table first in the window, the anchor finds the sidebar's own |
+| `nearestTableIsNilWithoutAViewOrATable` | No view, or no table anywhere above it, gives nil |
+| `theNearestTableWinsOverAFartherOne` | A table beside the anchor is found before one higher up the tree |
 
 ---
 
@@ -2287,7 +2323,7 @@ Characterization tests for the Tiptap 2 → 3 migration (`docs/superpowers/plans
 | `a later parse that changes nothing visible is not cleared by an earlier clean record` | After an undone lossy parse recorded the shown document as clean, a parse that drops a block without changing that document records its own alarm for it, so typing and undoing the typing keeps the banner up (regression row 343) |
 | `a post loaded afterwards is judged on its own` | Loading a post clears `_riskSides`, so the new post, though it equals the parse's document, posts no alarm, and an edit and undo there raise none |
 
-## JS editor tests (299 tests)
+## JS editor tests (302 tests)
 
 File: `Scripts/test-editor.js`
 Transforms file: `Sources/QuillKit/Resources/editor-transforms.js`
@@ -2823,7 +2859,7 @@ Core's `anchor` and `customClassName` supports. A block that came from outside G
 | `the move is idempotent` | |
 | `a preformatted block is left out of it` | `core/preformatted` is a different block and keeps its own markup |
 
-### `trailing paragraph` (6 tests)
+### `trailing paragraph` (8 tests)
 
 The editor keeps an empty paragraph after a block the caret cannot get past, and the save removes it again. The condition is scoped to exactly the shapes that paragraph follows — "drop the last child if it is an empty paragraph" also deletes an empty `core/paragraph` an author wrote at the end of a post, and the block tripwire cannot see the difference.
 
@@ -2835,6 +2871,8 @@ The editor keeps an empty paragraph after a block the caret cannot get past, and
 | `keeps a trailing paragraph that has text` | |
 | `never empties a document that is only an empty paragraph` | |
 | `keeps an empty paragraph with an anchor after a table (#35)` | Only a bare `<p></p>` is generated; one with any attribute was authored |
+| `keeps an empty paragraph with only a class after a table, as the last block` | A class alone marks it as authored |
+| `drops a bare empty paragraph after a table but keeps one with any attribute before the footnotes list` | The same rule ahead of the footnotes list |
 
 ### `unsupported block unwrapping` (7 tests)
 
@@ -2850,12 +2888,12 @@ The save side of unsupported-block preservation. Each wrapper element is replace
 | `restores a source containing a dollar sequence` | A shortcode holding `$&` is not mangled by `String.replace`'s substitution syntax, which is why the replacement is a function |
 | `a post with no wrappers is unchanged by the pass` | The selector misses and the pass is a no-op |
 
-## JS bridge tests (46 tests)
+## JS bridge tests (55 tests)
 
 File: `Scripts/test-editor-bridge.js`
 Editor file: `Sources/QuillKit/Resources/editor.html`
 
-Loads the real `editor.html` in jsdom and checks `window.flushContent`, which Swift calls before it saves, previews, switches posts or quits, so typing inside the 500ms `contentChanged` debounce is not lost, and the library caption `window.insertImage` copies into a picked image.
+Loads the real `editor.html` in jsdom and checks `window.flushContent`, which Swift calls before it saves, previews, switches posts or quits, so typing inside the 500ms `contentChanged` debounce is not lost, the library caption `window.insertImage` copies into a picked image, and what the Edit and View menus call: `findNext`/`findPrevious`, `toggleCodeView` with its `codeViewChanged` message, and the `historyChanged` pair a load posts.
 
 | Test | Asserts |
 |---|---|
@@ -2918,6 +2956,30 @@ The two functions `closeLeakingTags` is built from, checked on exact strings: wh
 | `each leak saves closed off once edited: the paragraph after a quote, a Details or a column stays plain` | For each of the three, an edit to the paragraph after saves it without the link or bold |
 | `a post with nothing left open comes back as the same string` | No change when nothing leaks |
 | `an edit saves the leaking block closed off and every other block byte for byte` | The whole saved post: only the leaking paragraph gains `</a>` |
+
+### `findNext and findPrevious from the Edit menu` (4 tests)
+
+| Test | What it checks |
+|---|---|
+| `findNext with the bar closed opens it on the first match without stepping` | Edit → Find → Find Next (⌘G) opens the bar as ⌘F does, on the first match |
+| `findPrevious with the bar closed opens it on the first match too` | ⇧⌘G the same |
+| `with the bar open they step through the matches in order and wrap both ways` | |
+| `in code view they do nothing and the bar stays closed` | |
+
+### `toggleCodeView and codeViewChanged` (3 tests)
+
+| Test | What it checks |
+|---|---|
+| `toggleCodeView enters and leaves code view, posting true then false` | View → Show / Hide Code View's title follows `codeViewChanged` |
+| `the toolbar button posts the same pair` | `</>` updates the menu title the same way |
+| `loading a post with code view open leaves it and posts false` | The next post opens in the visual editor and the item reads Show Code View |
+
+### `historyChanged on load` (2 tests)
+
+| Test | What it checks |
+|---|---|
+| `a load posts the pair, ending on nothing to undo or redo` | Edit → Undo / Redo (and the Outline's) are disabled after a load |
+| `a keepHistory load posts the pair even when it has not changed` | |
 
 ## JS keyboard tests (186 tests)
 
@@ -3975,7 +4037,7 @@ cpoteet/Quill#24, bugs 2–4. Each case records the document, the selection type
 
 ---
 
-## JS block move tests (124 tests)
+## JS block move tests (136 tests)
 
 File: `Scripts/test-editor-block-move.js`
 Editor files: `Sources/QuillKit/Resources/block-move.js`, `block-grip.js`, `editor.html`
@@ -4043,7 +4105,7 @@ One test per block: `paragraph`, `H2`, `bulleted list`, `numbered list (start=3)
 | `a move sends contentChanged to Swift` | The post is marked edited |
 | `typing straight after a move is its own undo step` | `_selectAfterMove` sets `closeHistory$` too |
 
-### grip overlay (15 tests)
+### grip overlay (16 tests)
 
 | Test | What it checks |
 |---|---|
@@ -4175,7 +4237,29 @@ From the branch review on 2026-10-31.
 | `a drag near the bottom edge scrolls down` | |
 | `the tooltip names the block, and a heading adds the section hint` | "Heading 2 · Drag to move, ⌘ for the section" on a heading, "Paragraph · Drag to move" on a paragraph, shown after a delay and hidden on `mouseleave` |
 
-## JS outline tests (78 tests)
+### deleteTopLevelBlocks (4 tests)
+
+The Outline's Delete Block and Delete Section (`window.deleteFromOutline` in `editor.html` calls it).
+
+| Test | What it checks |
+|---|---|
+| `a range outside the movable blocks, empty, reversed or not integers is null` | -1, an empty or reversed range, one past `movableCount`, 1.5, `'0'` and `null` |
+| `deletes exactly the range, as one closed undo step` | |
+| `the post's one bare empty paragraph is null, an empty paragraph with an anchor is not` | Deleting a lone bare paragraph would replace it with itself; an anchored one is deleted and replaced by a bare one |
+| `deleting a table that is the only block leaves one paragraph` | |
+
+### the generated trailing paragraph is a bare one (7 tests)
+
+cpoteet/Quill#35: only a bare empty paragraph after a final table is the editor's own.
+
+| Test | What it checks |
+|---|---|
+| `listing and saving agree on an empty paragraph after a final table (${shape})` | One test each for `bare`, `anchor`, `className` and `align` (4 tests): `generatedTrailingIndex`, `blocksSnapshot` and the save all drop the bare one and keep the other three |
+| `an anchored empty paragraph after a final table saves byte for byte as it loaded` | And a second load of that save saves the same |
+| `an anchored empty paragraph before the footnotes list is kept` | |
+| `moving an anchored empty paragraph to the top and back saves what loaded` | With it at the top the table is last again and gets its generated paragraph; moved back, the save equals the loaded one |
+
+## JS outline tests (89 tests)
 
 File: `Scripts/test-editor-outline.js`
 Editor files: `Sources/QuillKit/Resources/outline.js`, `editor.html` (the Outline bridge beside `window.moveBlock`)
@@ -4266,7 +4350,7 @@ Delete Block, Delete Section and ⌫ from the Outline, through `window.deleteFro
 |---|---|
 | `a heading deleted alone leaves its section's body to the section above` | Delete Block on an H2 removes only its line; the post carries `removed: { from, to }` |
 | `a section delete takes its subsections and stops at the next heading of its level` | Delete Section saves exactly as deleting the range by hand: the H2, its body and its H3 subsection go; the next H2 stays |
-| `the caret goes to the block that took the deleted one's place, without focusing the editor` | The caret is in the next block, `outlineCurrent` reports it, and focus stays out of the editor |
+| `the caret goes to the block that took the deleted one's place, without focusing the editor` | The caret is in the next block, the post carries `removed: { from, to }`, `outlineCurrent` reports the new index only after the post with its rows, and focus stays out of the editor |
 | `deleting the last block puts the caret in the block above` | With nothing after it, the caret goes to the block above |
 | `deleting the only block leaves one empty paragraph` | The post is never left with no block |
 | `deleting a whole post's only section above its footnotes leaves one empty paragraph and no notes` | The footnotes list goes with its last marker |
@@ -4282,6 +4366,23 @@ Delete Block, Delete Section and ⌫ from the Outline, through `window.deleteFro
 | `undoing a pane delete posts the rows it brings back, and redoing it posts the delete` | `inserted` on the undo, `removed` on the redo, so Swift's row IDs and selection follow their blocks (`_outlineReplayed`) |
 | `undoing a swap of two same-looking blocks posts the reverse move and refuses the pre-undo rev` | The rows read the same after the undo, but a new rev and the reverse `moved` are posted, so a delete or move computed before the undo is refused instead of landing on the other image |
 | `deleteFromOutline refuses in code view and while the pane is closed` | |
+
+### undo, redo and refusals from the pane (10 tests)
+
+`window.undoFromOutline` and the mappings `_outlineReplayed` posts for an undo or redo (regression rows 365, 367, 372–374).
+
+| Test | What it checks |
+|---|---|
+| `redoing a section move posts the move again, and undoing it posts the reverse of all its blocks` | |
+| `an undo from the pane posts its mapping at once, so a delete sent straight after it at the old rev is refused` | After undoing a swap of two same-looking blocks, the reverse `moved` and a new rev are posted before `undoFromOutline` returns (a direct `_outlinePost`, since no throttle timer is pending yet), so a ⌫ computed against the pre-undo rows is refused (wrap-up review, 2026-12-08) |
+| `undoing a move made with moveBlock posts the reverse move` | |
+| `undoing a grip drop posts the reverse move` | |
+| `undoing two pane edits in turn posts each one's own mapping, newest first` | |
+| `undoing typing made after a pane delete carries no mapping` | Only an undo that lands on a recorded edit carries one |
+| `a caret index waiting on an edit the rows do not show is sent once the throttle runs` | |
+| `the editor posts whether it can undo and redo as the pane moves and undoes, with the editor unfocused` | `historyChanged` keeps Edit → Undo / Redo current for the list |
+| `deleteFromOutline refuses with the find bar open, where undoFromOutline does not` | |
+| `a delete and an undo from the pane are refused while an AI operation is pending` | |
 
 ## JS change bar tests (103 tests)
 
@@ -4513,7 +4614,7 @@ File: `Scripts/test-live-demo-build.js` · builds with `Scripts/build-live-demo.
 - `every generated html page carries its CSP` — the window and editor pages carry theirs, and no generated page or script contains `eval(`.
 - `the window has no stage-only parts` — none of the video's preview, back button, upload pill, drag ghost, pointer, captions, opening or closing; the editor frame points at `editor/editor.html`.
 
-## JS live demo model tests (20 tests)
+## JS live demo model tests (21 tests)
 
 File: `Scripts/test-live-demo-model.js` · module: `video/demo/demo-model.js`
 
@@ -4523,7 +4624,7 @@ The demo's state without a DOM, each rule as the app has it.
 - Continue Writing (`Masthead.leads`): `leads for drafts`, `leads for pages`, `leads for posts`, `leads for media are none`, `a stashed published page leads pages`.
 - Publishing (`PostEditorView`): `publishButton covers the five states`, `saving a local post moves it to posts`, `saving a local page moves it to pages`, `publishing the trip post`, `switching a published post to draft`, `a save makes the stashed content the saved content`, `saving locally keeps the draft where it is`.
 - Inspector: `inspector holds one pane`, `leaving the Media tab closes the media inspector`.
-- AI replays: `aiEnabled is the trip post only`, `shorter only on the untouched paragraph`.
+- AI replays: `aiEnabled is the trip post only`, `shorter only on the untouched paragraph`, `the recorded evaluation stays on the trip post`.
 
 ## JS live demo outline tests (38 tests)
 
@@ -5130,6 +5231,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] **Inline formats Quill has no button for.** In Gutenberg, write a paragraph using subscript, superscript, keyboard input, highlight and an abbreviation. Open it in Quill, type one character elsewhere, save → all five survive.
 - [ ] **Deliberate `&nbsp;` indentation** at the start of a paragraph survives an edit and a save.
 - [ ] **An empty paragraph the author wrote at the end of a post** is still there after an edit and a save. (Quill keeps its own empty paragraph after a table or image so the caret has somewhere to land; that one is chrome and should not be saved.)
+- [ ] **An empty paragraph with attributes after a final table** (cpoteet/Quill#35). In WordPress, end a post with a table and then an empty paragraph given an HTML anchor (Advanced → HTML anchor); make a second post with an Additional CSS class instead, and a third with the paragraph centred. Open each in Quill → the Outline lists the empty paragraph as a row after the table. Edit another block and save → code view and WordPress still have the `<p>` with its anchor, class or alignment after the table, and Gutenberg opens the post with no block recovery. A bare empty paragraph after a table is still not listed or saved.
 - [ ] Confirm the four blocks Quill *does* model still behave normally in the same post: an image is still selectable/resizable, a gallery still shows its thumbnail grid, an embed still renders, and a table is still editable.
 
 - [ ] **Second toolbar row during a click.** On a new local draft with a heading directly above a table, and a heading directly above a quote: put the caret in the table, then click the heading's text, about twenty times, slowly and quickly → row 2 keeps its buttons while the button is down and hides once on release each time, never flickers, and the caret sits in the heading with nothing selected. Click a body cell from the heading → row 2 shows once and the caret is in that cell, not a two-cell selection. Repeat with the quote.
@@ -5144,6 +5246,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] **Outline: moving** (the ⌘ steps need a person: computer use's `left_click_drag` holds no modifier). In a post of about 40 blocks: drag a paragraph row and a heading row without ⌘ → each moves alone. Select a heading row and hold ⌘ → its section is tinted (through the block before the next heading of the same or a higher level); let go → the tint goes; on a paragraph row ⌘ tints nothing. Hold ⌘, then drag the heading row → the whole section moves, including to a gap before a lower heading (an H2 before an H3). Drop a row or section on its own place → nothing happens and ⌘Z has no new step. Each move is one ⌘Z and shows as a move in the change bars. Mid-drag, the dragged row's icon and text are legible in light and dark. The right-click menu has Go to Block, Move Block Up/Down and, on a heading, Move Section Up/Down, each disabled where it can't move, then Delete Block and, on a heading, Delete Section (see Outline: deleting). With code view open, a move beeps and changes nothing. Agent note: a plain drag only completes with computer use's `left_click_drag`, at least ~60pt long.
 - [ ] **Outline: keyboard.** ⌃⌘O from the editor opens the pane with the list focused. Click a heading row and press ⌃⌘↑ twice quickly → the heading moves up two blocks and focus stays in the list; ⇧⌃⌘↑ and ⇧⌃⌘↓ move its whole section to the next section boundary. Edit → Move → Section Up/Down are enabled only with a heading selected in the focused list, each only when the section can move that way; Move Block Up/Down always read so. With a paragraph selected, ⇧⌃⌘↓ beeps and leaves the selection where it is. In the editor ⌃⌘↑ moves only the caret's block and ⇧⌃⌘↑ does nothing. After a move from the list, ⌘Z undoes it and ⇧⌘Z redoes it with focus still in the list (↓ moves the row selection), and Edit → Undo / Redo there are enabled only when there is something to undo or redo. ⌃⌘O in the focused list closes the pane and the next keystroke lands at the editor's caret. A pass with no mouse: ⌃⌘O, ↓, ⌃⌘↓, Return, type.
 - [ ] **Outline: deleting.** On a new local draft with an intro, H2 A (a paragraph and an H3 with its own paragraph), H2 B and a final table: right-click H2 A → after the Move items, Delete Block and "Delete Section (4 Blocks)". Delete Block → only the heading line goes, its body stays. ⌘Z, then Delete Section → A, its paragraph and the H3 subsection go, B stays; ⌘Z brings all of it back in one step. On a heading straight above the next heading of its level, Delete Section is disabled; a paragraph row has no Delete Section. Select a row and press ⌫ → only its block goes, the row that took its place is selected, and keyboard focus stays in the list, so ⌫ again deletes the next one. ⌫ on a selected heading deletes the heading alone. Delete the table → no empty paragraph row is left behind. Right-click a row other than the selected one and delete it → the selection stays where it was. With the caret in the editor, ⌫ deletes text as usual and never reaches the list. Delete a block with a footnote → its note goes; ⌘Z restores both. In code view, a delete beeps and changes nothing.
+- [ ] **Outline: undo and redo from the list.** On a new local draft with a paragraph and two captionless images with different pictures (same-looking rows): select a paragraph row, press ⌫, then ⌘Z with focus still in the list → the block is back, the row selection stays where it was, and ⇧⌘Z deletes it again. Select the second image's row and press ⌃⌘↑ (the two swap; the selection follows the moved image), then press ⌘Z and ⌫ straight after it, as fast as you can → the image you moved goes (or, if the ⌫ beat the update, Quill beeps and nothing changes), never the other picture; repeat with ⌃⌘↓ for the second key (regression row 367). Open the find bar (⌘F), click a row and press ⌫ → it beeps and nothing goes, while ⌘Z from the list still undoes. Start a right-click AI rewrite and, while "✶ Rewriting…" shows, press ⌫ and ⌘Z in the list → both beep and change nothing (row 372).
 - [ ] **Outline: ⌃⌘O three times.** With the caret in the editor, press ⌃⌘O (the pane opens, list focused), ⌃⌘O again (it closes, the next keystroke lands at the caret), then ⌃⌘O a third time → the pane opens with keyboard focus in the list (↓ moves the row selection, not the caret) and the View menu reads Hide Outline; a fourth ⌃⌘O closes the pane rather than just focusing the list (regression row 359).
 - [ ] **Outline: the editor's own moves and the list's end.** With the pane open, type a new paragraph at the top and, at once, drag another block by its grip in the editor → the rows show the new paragraph and the move. (A selected row no longer survives this: the caret leaving its block clears it, since 2026-12-06. Row IDs following their blocks are covered by `OutlineModelTests`.) In a post that ends in a table, drag a row below the last row → the block lands after the table, with no empty paragraph left between them. Switch to another post with the pane open, then to a second post with the same body → each time the bar shows beside the row of the block holding the caret (regression rows 355, 357, 358).
 - [ ] **Outline: a long post.** With the pane open in a post of a few hundred blocks, type steadily → no visible lag.
@@ -5452,6 +5555,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] With VoiceOver on, every Fixes, Ideas and Facts row offers the "Show in Post" action, which selects the matching text.
 - [ ] With Web Search off → Facts reads "Turn on Web Search in Settings to check facts." With a model that can't search → "This model can't search the web. Choose another model in Settings to check facts." Either way no fact-check request is made.
 - [ ] Footnote bodies are evaluated: a typo inside a footnote is flagged.
+- [ ] **Tabs, images and alt text.** Evaluate a post with a Tabs block of three tabs ("Day 1", "Day 2", "Day 3", a paragraph in each), a captionless gallery straight under a heading, and a single image with alt text holding `>` ("Before > after") and a caption → no finding reads the labels run together ("Day 1Day 2Day 3"), calls the gallery's section empty, quotes alt text, a `[Tab]` / `[Image: …]` / `[Caption]` marker or a stray `alt=` as the original, and Apply on a finding inside a tab panel changes that panel's text.
 - [ ] If a style guide is saved, intentionally conversational tone that matches it is not flagged.
 - [ ] If either request fails → that half shows an inline error and the other half's results still show. Re-evaluate runs both again.
 - [ ] Click evaluate, then immediately switch to another post → the old evaluation result does not appear for the new post.
@@ -6207,6 +6311,19 @@ Each row is a documented gotcha from `CLAUDE.md`. ✅ = automated test, 👁 = m
 | 364 | A selected Outline row is cleared once the caret is in another block with the list unfocused (2026-12-06). `outlineCurrent` was posted at once but the rows only after the 250 ms throttle, so Return at a paragraph's start paired the paragraph's new index with its old row and cleared a selection the caret had never left. An index into a document Swift has no rows for now waits for that post | ✅ `test-editor-outline.js` `'an index into an edited document waits for the post with its rows'` + `OutlineModelTests.aCaretMoveInTheEditorClearsAStaleSelection` (found by Codex review) |
 | 365 | Undoing a swap of two same-looking blocks (two captionless images) posted no snapshot, since the rows read the same, so a delete or move computed before the undo kept its rev and landed on the other image; and undoing a pane delete gave the restored image the surviving one's row ID, and its selection, by title (Codex review, 2026-12-06). The editor now records each move and pane delete by the documents on either side, and an undo or redo that lands on one posts a new rev with the reverse `moved` or `inserted` (`_outlineReplayed`) | ✅ `test-editor-outline.js` `'undoing a swap of two same-looking blocks posts the reverse move and refuses the pre-undo rev'`, `'undoing a pane delete posts the rows it brings back, and redoing it posts the delete'` + `OutlineModelTests.undoingADeleteKeepsTheSelectionOnTheSurvivingRow` |
 | 366 | An empty paragraph with attributes (an anchor) straight after a final table, gallery, embed, passthrough or separator was taken for the generated trailing paragraph: left out of the Outline, and stripped on save with its anchor (cpoteet/Quill#35). `generatedTrailingIndex` and the save strip both require a bare paragraph now | ✅ `test-editor.js` `'keeps an empty paragraph with an anchor after a table (#35)'`, `test-editor-block-move.js` `'an anchored empty paragraph after a final table is not treated as generated (#35)'`, `test-editor-outline.js` `'blocksSnapshot lists an anchored empty paragraph left after a final table by Delete Block (#35)'` |
+| 367 | Row 365's fix posted an undo from the pane only through the 250 ms throttle, so a ⌫ or ⌃⌘↑ pressed in the list within that window, after undoing a swap of two same-looking blocks, was accepted against the pre-undo rows and rev and acted on the other block (and the delete's own post cancelled the pending timer, so the undo's mapping was never sent). `window.undoFromOutline` now posts the snapshot, with the undo's `moved`/`inserted` and a new rev, straight after a successful undo or redo, through a direct `_outlinePost(false)`: `_outlineFlush()` would find no timer, since Tiptap's `update` has not fired when the command returns (wrap-up review, 2026-12-08) | ✅ `test-editor-outline.js` `'an undo from the pane posts its mapping at once, so a delete sent straight after it at the old rev is refused'` + 👁 §7.3 (Outline: undo and redo from the list) |
+| 368 | Evaluate's post text ended an `<img>` tag at the first `>`, so an alt text holding `>` or `<` was cut short and the rest of the tag leaked into the text Claude reads. `EvaluationPrompts.postText`'s tag pattern now consumes a quoted attribute value whole (wrap-up review, 2026-12-08) | ✅ `EvaluationPromptsTests.postTextReadsAnAltHoldingAngleBrackets` (and `postTextReadsAltInAnyCaseAndUnquoted` for upper-case and unquoted attributes) |
+| 369 | Evaluate read a Tabs block's labels run together ("Day 1Day 2Day 3") as a stray line, and a captionless gallery under a heading as an empty section. `postText` writes each label as a `[Tab]` line before its panel and each block image as `[Image: alt]`, only for the exact `wp-block-tabs` class (a look-alike class marks its labels where they stand), and leaves an image inside a tab label or a caption unmarked; the review and fact-check prompts name every marker `postText` writes and say alt text is not the post's text | ✅ `EvaluationPromptsTests` `postTextMarksEachTabLabelBeforeItsPanel`, `postTextLeavesImagesInATabLabelOrACaptionUnmarked`, `postTextQueuesLabelsOnlyForTheExactTabsClass`, `postTextMarksATabLabelOutsideATabsBlockWhereItStands`, `reviewAndFactCheckPromptsNameEveryMarkerPostTextWrites` + 👁 §7.11 |
+| 370 | Row 366's rule must hold for every attribute and on both sides: the Outline's listing (`generatedTrailingIndex`) and the save strip agree that only a bare empty paragraph after a final table is generated, for an anchor, a class alone or an alignment; an anchored one saves byte for byte and is stable on reload, is kept before the footnotes list, and survives a move to the top and back | ✅ `test-editor-block-move.js` `the generated trailing paragraph is a bare one` (7 tests) + `test-editor.js` `'keeps an empty paragraph with only a class after a table, as the last block'`, `'drops a bare empty paragraph after a table but keeps one with any attribute before the footnotes list'` + 👁 §7.3 |
+| 371 | `deleteTopLevelBlocks` takes its range from Swift: a range outside the movable blocks, empty, reversed or not integers must return null; a delete is exactly the range and one closed undo step; deleting the post's one bare empty paragraph is null (it would replace itself), but an anchored one is deleted and replaced by a bare one; deleting an only-block table leaves one paragraph | ✅ `test-editor-block-move.js` `deleteTopLevelBlocks` (4 tests) |
+| 372 | A delete from the Outline must be refused wherever a move is: with the find bar open (where `undoFromOutline` still works, as the editor's own ⌘Z does) and, for both a delete and an undo from the pane, while an AI operation is pending | ✅ `test-editor-outline.js` `'deleteFromOutline refuses with the find bar open, where undoFromOutline does not'`, `'a delete and an undo from the pane are refused while an AI operation is pending'` + 👁 §7.3 |
+| 373 | Row 365's mapping must reach every move path and nothing else: undoing a `moveBlock` move or a grip drop posts the reverse move, redoing a section move posts it again and undoing it the reverse of all its blocks, undoing two pane edits in turn posts each one's own mapping newest first, and undoing typing made after a pane delete posts no mapping | ✅ `test-editor-outline.js` `undo, redo and refusals from the pane` (`'undoing a move made with moveBlock posts the reverse move'`, `'undoing a grip drop posts the reverse move'`, `'redoing a section move posts the move again, …'`, `'undoing two pane edits in turn posts each one\'s own mapping, newest first'`, `'undoing typing made after a pane delete carries no mapping'`) |
+| 374 | Row 362's Edit → Undo / Redo enabling depends on `historyChanged`: the page must post whether it can undo and redo as the pane moves and undoes with the editor unfocused, and on every load (ending on nothing to undo or redo), including a `keepHistory` load whose pair has not changed. Row 364's held caret index must still be sent once the throttle runs when the rows do not show the edit | ✅ `test-editor-outline.js` `'the editor posts whether it can undo and redo as the pane moves and undoes, with the editor unfocused'`, `'a caret index waiting on an edit the rows do not show is sent once the throttle runs'` + `test-editor-bridge.js` `historyChanged on load` (2 tests) + 👁 §7.3 |
+| 375 | Edit → Find → Find Next / Find Previous (⌘G / ⇧⌘G) with the bar closed must open it on the first match without stepping past it, step in order and wrap with it open, and do nothing in code view; View → Show / Hide Code View reads its title from `codeViewChanged`, which must be posted on entering and leaving from the menu (`toggleCodeView`) and from the toolbar's `</>`, and as `false` when a post loads with code view open | ✅ `test-editor-bridge.js` `findNext and findPrevious from the Edit menu` (4 tests), `toggleCodeView and codeViewChanged` (3 tests) + `EditorCoordinatorBridgeTests` (`codeViewChanged`) + 👁 §7.27 |
+| 376 | An Outline delete computed from rows Swift no longer has must not reach another block, and the selection after a delete must never land on a row the list never had: `deleteTarget` is nil for a row the snapshot no longer lists, an unknown selection is dropped, and deleting every block selects the empty paragraph left in their place, which takes no deleted row's ID | ✅ `OutlineModelTests` `deleteTargetIsNilForARowTheSnapshotNoLongerLists`, `aSelectionTheListNeverHadIsDroppedAfterADelete`, `deletingEveryBlockSelectsTheEmptyParagraphLeftInTheirPlace` |
+| 377 | The amber washes are one value in two files: `Color.AmberWash`'s three opacities must equal `--amber-wash-*` in `editor.html` for light and dark, stay ordered, and resolve to those opacities in each appearance; `Color.accentLine` in dark must be the editor's dark `--accent` | ✅ `ListSelectionTests` `amberWashOpacitiesMatchTheEditorsCSS`, `amberWashStrengthsAreOrderedInBothAppearances`, `amberWashResolvesToEachAppearancesOpacity`, `accentLineInDarkIsTheEditorsDarkAccent` + 👁 §7.2 |
+| 378 | A post clicked while typing in the editor, with the Outline open, left the new sidebar row grey: `focusSidebarList` searched the window for a table and found the Outline's first. It now asks `NearestTableAnchor`, which sits in the sidebar's own hosting view and finds the nearest table above it (found 2026-12-06) | ✅ `ListSelectionTests` `nearestTableIsTheSidebarsOwnNotAnEarlierTableInTheWindow`, `nearestTableIsNilWithoutAViewOrATable`, `theNearestTableWinsOverAFartherOne` + 👁 §7.2 (Sidebar focus: Outline open) |
+| 379 | Each toolbar pane button switches to its own pane: Post Settings from the Outline or Evaluate showed nothing new and closed the inspector instead | ✅ `PostEditorHelpersTests` `paneButtonOpensAClosedInspectorOnItsPane`, `paneButtonSwitchesFromAnotherPane`, `paneButtonClosesItsOwnPane` + 👁 §7.3 (Toolbar pane buttons) |
 
 ---
 

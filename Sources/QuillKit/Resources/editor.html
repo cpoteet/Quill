@@ -8271,9 +8271,19 @@
     // keyboard focus stays in the native pane, as after a move from it. Not _blockMoveAllowed():
     // the editor's own ⌘Z works with the find bar or a menu open, and historyChanged, which
     // enables the menu items, knows nothing of them.
+    // Posts at once, as a move does: the undo's mapping and rev must reach Swift before its next
+    // ⌫ or ⌃⌘↑, or undoing a swap of two same-looking blocks leaves Swift's rows and rev
+    // unchanged and that edit lands on the other block (the delete's own post would then cancel
+    // the pending timer, and the mapping would never be sent). A direct _outlinePost, not
+    // _outlineFlush: the editor's `update` has not fired yet when the command returns, so no
+    // timer is pending to flush. The flush before it posts any edit still inside the throttle,
+    // so _outlineReplayed compares against the document that edit left.
     window.undoFromOutline = redo => {
       if (codeViewActive || _aiOperation()) return false
-      return redo ? editor.commands.redo() : editor.commands.undo()
+      _outlineFlush()
+      const done = redo ? editor.commands.redo() : editor.commands.undo()
+      if (done) _outlinePost(false)
+      return done
     }
 
     window.moveBlock = direction => {

@@ -1339,3 +1339,105 @@ describe('autoscroll and the grip tooltip', () => {
     grip().dispatchEvent(new win.MouseEvent('mouseleave'))
   })
 })
+
+// The Outline's Delete Block and Delete Section (block-move.js), called directly: deleteFromOutline
+// checks every range before it gets here, so these pin the function's own guards and edges.
+describe('deleteTopLevelBlocks', () => {
+  const TABLE = () => SAMPLES.find(s => s.type === 'table').html
+  const del = (from, to) => win.deleteTopLevelBlocks(editor.state, from, to, TRAILING())
+  const texts = () => { const out = []; doc().forEach(n => out.push(n.textContent)); return out }
+
+  test('a range outside the movable blocks, empty, reversed or not integers is null', () => {
+    load([P('a' + marker(ID)), P('b'), FOOTNOTES].join('\n\n'), META(ID))
+    assert.deepEqual(types(), ['paragraph', 'paragraph', 'footnotesList'])
+    for (const [from, to] of [[-1, 1], [1, 1], [2, 1], [0, 3], [0, 1.5], ['0', 1], [null, 1]]) {
+      assert.equal(del(from, to), null, `${from}..${to}`)
+    }
+  })
+
+  test('deletes exactly the range, as one closed undo step', () => {
+    load([P('a'), P('b'), P('c'), P('d')].join('\n\n'))
+    const result = del(1, 3)
+    assert.equal(result.tr.getMeta('closeHistory$'), true)
+    editor.view.dispatch(result.tr)
+    assert.deepEqual(texts(), ['a', 'd'])
+  })
+
+  test('the post\'s one bare empty paragraph is null, an empty paragraph with an anchor is not', () => {
+    load(P(''))
+    assert.deepEqual(types(), ['paragraph'])
+    assert.equal(del(0, 1), null)
+    load(KEEP)
+    const result = del(0, 1)
+    assert.ok(result, 'the anchored paragraph is content, so deleting it is an edit')
+    editor.view.dispatch(result.tr)
+    assert.deepEqual(types(), ['paragraph'])
+    assert.ok(doc().child(0).eq(editor.schema.nodes.paragraph.create()), 'left with a bare paragraph')
+    assert.doesNotMatch(saved(), /keep/)
+  })
+
+  test('deleting a table that is the only block leaves one paragraph', () => {
+    load(TABLE())
+    assert.deepEqual(types(), ['table', 'paragraph'])
+    editor.view.dispatch(del(0, 1).tr)
+    assert.deepEqual(types(), ['paragraph'])
+    assert.equal(doc().textContent, '')
+  })
+})
+
+// The editor's generated paragraph after a final table is bare; any attribute makes it the
+// author's (#35). The Outline (generatedTrailingIndex) and the save (toWordPressHTML) must agree.
+describe('the generated trailing paragraph is a bare one', () => {
+  const TABLE = () => SAMPLES.find(s => s.type === 'table').html
+  const blockNames = html => Array.from(html.matchAll(/<!-- wp:([a-z/-]+)/g), m => m[1])
+  const EMPTY = {
+    bare: block('paragraph', '<p></p>'),
+    anchor: KEEP,
+    className: block('paragraph', '<p class="note"></p>', '{"className":"note"}'),
+    align: block('paragraph', '<p style="text-align:center" class="has-text-align-center"></p>', '{"align":"center"}'),
+  }
+
+  for (const [shape, html] of Object.entries(EMPTY)) {
+    test(`listing and saving agree on an empty paragraph after a final table (${shape})`, () => {
+      load([P('A'), TABLE(), html].join('\n\n'))
+      assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'])
+      const generated = win.generatedTrailingIndex(doc(), TRAILING())
+      const listed = Array.from(win.blocksSnapshot(doc(), TRAILING()).blocks, b => b.index)
+      const names = blockNames(saved())
+      if (shape === 'bare') {
+        assert.equal(generated, 2)
+        assert.deepEqual(listed, [0, 1])
+        assert.deepEqual(names, ['paragraph', 'table'])
+      } else {
+        assert.equal(generated, -1)
+        assert.deepEqual(listed, [0, 1, 2])
+        assert.deepEqual(names, ['paragraph', 'table', 'paragraph'])
+      }
+    })
+  }
+
+  test('an anchored empty paragraph after a final table saves byte for byte as it loaded', () => {
+    const html = [P('A'), TABLE(), KEEP].join('\n\n')
+    const once = savedFreshLoad(html)
+    assert.ok(once.endsWith('<!-- wp:paragraph {"anchor":"keep"} -->\n<p id="keep"></p>\n<!-- /wp:paragraph -->'))
+    assert.equal(savedFreshLoad(once), once)
+  })
+
+  test('an anchored empty paragraph before the footnotes list is kept', () => {
+    load([P('Body' + marker(ID)), TABLE(), KEEP, FOOTNOTES].join('\n\n'), META(ID))
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph', 'footnotesList'])
+    assert.equal(win.generatedTrailingIndex(doc(), TRAILING()), -1)
+    assert.deepEqual(blockNames(saved()), ['paragraph', 'table', 'paragraph', 'footnotes'])
+  })
+
+  test('moving an anchored empty paragraph to the top and back saves what loaded', () => {
+    const html = [P('A'), TABLE(), KEEP].join('\n\n')
+    const expected = savedFreshLoad(html)
+    assert.ok(move(2, 3, 0))
+    assert.deepEqual(types(), ['paragraph', 'paragraph', 'table', 'paragraph'])
+    assert.equal(win.generatedTrailingIndex(doc(), TRAILING()), 3, 'the table is last again, so the editor adds its paragraph')
+    assert.ok(move(0, 1, 3))
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'])
+    assert.equal(saved(), expected)
+  })
+})

@@ -2,7 +2,7 @@
 
 Implementation gotchas specific to this directory. See the root `CLAUDE.md` for architecture, build/test commands, and cross-cutting conventions.
 
-`outline.js` builds the Outline pane's snapshot (`blocksSnapshot`: one entry per movable top-level block, headings with their `sectionEnd`) as pure functions over the document; its bridge (`setOutlineActive(true|false)`, `moveFromOutline` — one block or a heading's section, at any gap — `deleteFromOutline` — the same two shapes, through `deleteTopLevelBlocks` in `block-move.js` — and `revealTopLevel`) lives in `editor.html` beside `window.moveBlock`. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md`.
+`outline.js` builds the Outline pane's snapshot (`blocksSnapshot`: one entry per movable top-level block, headings with their `sectionEnd`) as pure functions over the document; its bridge (`setOutlineActive(true|false)`, `moveFromOutline` — one block or a heading's section, at any gap — `deleteFromOutline` — the same two shapes, through `deleteTopLevelBlocks` in `block-move.js` — `undoFromOutline` and `revealTopLevel`) lives in `editor.html` beside `window.moveBlock`. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md`.
 
 ## Gutenberg HTML output
 
@@ -164,6 +164,7 @@ onto it" — its children are still replayed.
 - Tiptap 3's StarterKit adds Link, Underline, TrailingNode and ListKeymap, and all four must stay off
 - In Tiptap 3 an inherited `this.parent()` runs once per `.extend()` layer, so a wrapped extension repeats its own override
 - The Outline acts on the editor while keyboard focus is in the native pane, so it never focuses the editor and scrolls by hand
+- An undo from the Outline must post the snapshot itself: Tiptap's `update` has not fired when `editor.commands.undo()` returns, so `_outlineFlush()` finds no timer
 - `pushContentToSwift()` returns `footnotes: '[]'` once the post has been edited
 - ProseMirror prevents the default of every Enter and Esc, so `defaultPrevented` can't say whether the editor used the key
 

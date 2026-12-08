@@ -72,7 +72,9 @@ public enum EvaluationPrompts {
                         ##"(?s)<a[^>]*href="#[^"]*-link"[^>]*>.*?</a>"##] {
             source = source.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
         }
-        let tag = try! NSRegularExpression(pattern: #"<!--[\s\S]*?-->|<(/?)([A-Za-z][A-Za-z0-9]*)\b([^>]*)>"#)
+        // Quill's serializer leaves `<` and `>` literal inside attribute values, so a quoted
+        // value is consumed whole: `[^>]*` would end the tag at an alt text's `>` and cut it off.
+        let tag = try! NSRegularExpression(pattern: #"<!--[\s\S]*?-->|<(/?)([A-Za-z][A-Za-z0-9]*)\b((?:"[^"]*"|'[^']*'|[^>"'])*)>"#)
         let ns = source as NSString
         var out = ""
         var cursor = 0

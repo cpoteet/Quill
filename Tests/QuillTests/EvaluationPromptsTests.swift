@@ -96,6 +96,49 @@ import Testing
         #expect(EvaluationPrompts.postText(html: html) == "Look here\n\n| a | b |")
     }
 
+    @Test func postTextReadsAltInAnyCaseAndUnquoted() {
+        let html = #"<figure class="wp-block-image"><IMG SRC="a.jpg" ALT="Upper case"></figure><figure class="wp-block-image"><img src=b.jpg alt=Unquoted></figure>"#
+        #expect(EvaluationPrompts.postText(html: html) == "[Image: Upper case]\n\n[Image: Unquoted]")
+    }
+
+    // Quill saves `>` literal inside an attribute value; the tag must not end there, or the alt
+    // text is lost and the rest of the tag leaks into the post text.
+    @Test func postTextReadsAnAltHoldingAngleBrackets() {
+        let html = #"<figure class="wp-block-image"><img src="x.jpg" alt="Before > after"></figure><p><img src="y.jpg" alt='a < b'></p>"#
+        #expect(EvaluationPrompts.postText(html: html) == "[Image: Before > after]\n\n[Image: a < b]")
+    }
+
+    @Test func postTextLeavesImagesInATabLabelOrACaptionUnmarked() {
+        let html = #"<div class="wp-block-tabs"><div role="tablist" class="wp-block-tab-list"><button type="button" role="tab"><img src="i.png" alt="icon">Day 1</button></div><div class="wp-block-tab-panels"><section role="tabpanel" class="wp-block-tab-panel"><p>In.</p></section></div></div><figure class="wp-block-image"><img src="a.jpg" alt="Main"><figcaption class="wp-element-caption">See <img src="i.png" alt="icon"> here</figcaption></figure>"#
+        #expect(EvaluationPrompts.postText(html: html) == "[Tab] Day 1\n\nIn.\n\n[Image: Main]\n\n[Caption] See here")
+    }
+
+    @Test func postTextQueuesLabelsOnlyForTheExactTabsClass() {
+        func tabs(_ cls: String) -> String {
+            #"<div class="\#(cls)"><div role="tablist"><button type="button" role="tab">A</button><button type="button" role="tab">B</button></div>"#
+                + #"<section role="tabpanel" class="wp-block-tab-panel"><p>a</p></section><section role="tabpanel" class="wp-block-tab-panel"><p>b</p></section></div>"#
+        }
+        // A Tabs block pairs each label with its panel; a look-alike class is no Tabs block, so its
+        // labels are marked where they stand.
+        #expect(EvaluationPrompts.postText(html: tabs("wp-block-tabs is-style-x")) == "[Tab] A\n\na\n\n[Tab] B\n\nb")
+        #expect(EvaluationPrompts.postText(html: tabs("wp-block-tabs-extra")) == "[Tab] A\n\n[Tab] B\n\na\n\nb")
+    }
+
+    @Test func postTextMarksATabLabelOutsideATabsBlockWhereItStands() {
+        let html = #"<p>before</p><div role="tablist"><button type="button" role="tab">Solo</button></div><p>after</p>"#
+        #expect(EvaluationPrompts.postText(html: html) == "before\n\n[Tab] Solo\n\nafter")
+    }
+
+    @Test func reviewAndFactCheckPromptsNameEveryMarkerPostTextWrites() {
+        for prompt in [EvaluationPrompts.review(title: "T", html: "<p>Body</p>", publishedOn: nil),
+                       EvaluationPrompts.factCheck(title: "T", html: "<p>Body</p>", publishedOn: nil)] {
+            for marker in ["\"## \"", "\"- \"", "\"| … |\"", "\"[Tab]\"", "\"[Image: …]\"", "\"[Image]\"", "\"[Caption]\"", "\"[Footnote]\""] {
+                #expect(prompt.contains(marker), "\(marker)")
+            }
+            #expect(prompt.contains(#"Alt text is not part of the post's text, so never quote it in "original"."#))
+        }
+    }
+
     @Test func postTextHeadingLevelsAndTableRows() {
         let html = "<h3>Sub</h3><table><thead><tr><th>Year</th><th>Posts</th></tr></thead><tbody><tr><td>2006</td><td></td></tr></tbody></table><p>After</p>"
         #expect(EvaluationPrompts.postText(html: html) == "### Sub\n\n| Year | Posts |\n| 2006 | |\n\nAfter")

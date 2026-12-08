@@ -889,6 +889,8 @@ describe('deleteFromOutline', () => {
     assert.equal(caretIndex(), 1)
     assert.equal(doc().child(1).textContent, 'c')
     assert.equal(currents.at(-1), 1)
+    assert.deepEqual({ ...posted.at(-1).removed }, { from: 1, to: 2 })
+    assert.equal(snapshotsBeforeCurrent.at(-1), posted.length, 'the new index follows the post with its rows')
     assert.notEqual(win.document.activeElement, editor.view.dom)
   })
 
@@ -1064,5 +1066,172 @@ describe('deleteFromOutline', () => {
     win.setOutlineActive(false)
     assert.equal(win.deleteFromOutline(rev, 0, 1), false)
     assert.equal(doc().childCount, 2)
+  })
+})
+
+// Undo and redo of the pane's own edits, and the checks a move and a delete share.
+describe('undo, redo and refusals from the pane', () => {
+  const texts = () => Array.from(posted.at(-1).snapshot.blocks, b => b.text)
+  const settle = () => wait(300)
+  // A keystroke in block i, closed off as its own undo step.
+  const typeIn = (i, text) => editor.view.dispatch(editor.state.tr.insertText(text, endOfBlock(i)).setMeta('closeHistory$', true))
+
+  test('redoing a section move posts the move again, and undoing it posts the reverse of all its blocks', async () => {
+    load([H(2, 'A'), P('a'), H(2, 'B'), P('b')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.moveFromOutline(lastRev(), 2, 4, 0))
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 2, to: 4, newFrom: 0 })
+    assert.equal(win.undoFromOutline(false), true)
+    await settle()
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 0, to: 2, newFrom: 2 })
+    assert.deepEqual(texts(), ['A', 'a', 'B', 'b'])
+    const undone = lastRev()
+    assert.equal(win.undoFromOutline(true), true)
+    await settle()
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 2, to: 4, newFrom: 0 })
+    assert.deepEqual(texts(), ['B', 'b', 'A', 'a'])
+    assert.equal(lastRev(), undone + 1)
+  })
+
+  // Undoing a swap of two same-looking blocks leaves the snapshot as it was, so only the undo's
+  // own post (mapping and rev) stops a ⌫ sent straight after it from deleting the other block.
+  // Before the flush in undoFromOutline that post waited for the 250 ms throttle, and the delete
+  // was accepted against the pre-undo rows.
+  test('an undo from the pane posts its mapping at once, so a delete sent straight after it at the old rev is refused', () => {
+    load([P('x'), P('x'), P('y')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.moveFromOutline(lastRev(), 1, 2, 0))
+    const beforeUndo = lastRev()
+    assert.equal(win.undoFromOutline(false), true)
+    assert.equal(lastRev(), beforeUndo + 1)
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 0, to: 1, newFrom: 1 })
+    assert.ok(!win.deleteFromOutline(beforeUndo, 1, 2))
+    assert.deepEqual(texts(), ['x', 'x', 'y'])
+    assert.equal(editor.state.doc.childCount, 3)
+  })
+
+  // The editor's own move paths record their edit too (_outlineMoved with tr.before), so an undo
+  // from the list after ⌃⌘↓ or a grip drop posts the reverse move.
+  test('undoing a move made with moveBlock posts the reverse move', async () => {
+    load([P('A'), P('B'), P('C')].join('\n\n'))
+    win.setOutlineActive(true)
+    editor.commands.setTextSelection(endOfBlock(0))
+    assert.equal(win.moveBlock('down'), true)
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 0, to: 1, newFrom: 1 })
+    assert.equal(win.undoFromOutline(false), true)
+    await settle()
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 1, to: 2, newFrom: 0 })
+    assert.deepEqual(texts(), ['A', 'B', 'C'])
+  })
+
+  test('undoing a grip drop posts the reverse move', async () => {
+    load([P('A'), P('B'), P('C')].join('\n\n'))
+    win.setOutlineActive(true)
+    const stub = { effectAllowed: 'uninitialized', dropEffect: 'none', clearData() {}, setData() {}, setDragImage() {} }
+    win.gripDragStart(editor.view, { dataTransfer: stub }, { from: 0, to: 1 })
+    const plugin = editor.state.plugins.find(p => p.key.startsWith('blockMove$'))
+    // jsdom lays nothing out, so every gap is at y 0 and the drop lands at the last one.
+    assert.equal(plugin.props.handleDrop(editor.view, { clientY: 100, clientX: 0, preventDefault() {} }, null, true), true)
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 0, to: 1, newFrom: 2 })
+    assert.deepEqual(texts(), ['B', 'C', 'A'])
+    assert.equal(win.undoFromOutline(false), true)
+    await settle()
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 2, to: 3, newFrom: 0 })
+    assert.deepEqual(texts(), ['A', 'B', 'C'])
+  })
+
+  test('undoing two pane edits in turn posts each one\'s own mapping, newest first', async () => {
+    load([P('a'), P('b'), P('c'), P('d')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.moveFromOutline(lastRev(), 0, 1, 2))
+    assert.deepEqual(texts(), ['b', 'a', 'c', 'd'])
+    assert.ok(win.deleteFromOutline(lastRev(), 3, 4))
+    assert.deepEqual(texts(), ['b', 'a', 'c'])
+    assert.equal(win.undoFromOutline(false), true)
+    await settle()
+    assert.deepEqual({ ...posted.at(-1).inserted }, { from: 3, to: 4 })
+    assert.equal(posted.at(-1).moved, undefined)
+    assert.deepEqual(texts(), ['b', 'a', 'c', 'd'])
+    assert.equal(win.undoFromOutline(false), true)
+    await settle()
+    assert.deepEqual({ ...posted.at(-1).moved }, { from: 1, to: 2, newFrom: 0 })
+    assert.equal(posted.at(-1).inserted, undefined)
+    assert.deepEqual(texts(), ['a', 'b', 'c', 'd'])
+  })
+
+  test('undoing typing made after a pane delete carries no mapping', async () => {
+    load([P('a'), P('b'), P('c')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.deleteFromOutline(lastRev(), 1, 2))
+    typeIn(0, 'x')
+    await settle()
+    assert.deepEqual(texts(), ['ax', 'c'])
+    assert.equal(win.undoFromOutline(false), true)
+    await settle()
+    const last = posted.at(-1)
+    assert.deepEqual(texts(), ['a', 'c'])
+    assert.deepEqual([last.moved, last.removed, last.inserted], [undefined, undefined, undefined])
+  })
+
+  // The early return for an unchanged snapshot must still send a caret index left waiting.
+  test('a caret index waiting on an edit the rows do not show is sent once the throttle runs', async () => {
+    load([P('one'), P('two')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.equal(currents.at(-1), 0)
+    const count = posted.length
+    const bold = editor.schema.marks.bold.create()
+    const tr = editor.state.tr.addMark(1, endOfBlock(0), bold)
+    // The caret moves to the second block in the same transaction (TextSelection is the selection's class).
+    tr.setSelection(editor.state.selection.constructor.create(tr.doc, endOfBlock(1)))
+    editor.view.dispatch(tr)
+    assert.equal(win.topLevelIndexAt(doc(), editor.state.selection.from), 1)
+    assert.equal(currents.at(-1), 0, 'waits for the post')
+    await settle()
+    assert.equal(posted.length, count, 'the rows read the same, so no snapshot')
+    assert.equal(currents.at(-1), 1)
+  })
+
+  test('the editor posts whether it can undo and redo as the pane moves and undoes, with the editor unfocused', async () => {
+    load([H(2, 'A'), P('a'), H(2, 'B'), P('b')].join('\n\n'))
+    win.setOutlineActive(true)
+    await wait(50) // a focus the load scheduled for the next frame
+    editor.view.dom.blur()
+    assert.deepEqual({ ...histories.at(-1) }, { undo: false, redo: false })
+    assert.ok(win.moveFromOutline(lastRev(), 2, 4, 0))
+    assert.deepEqual({ ...histories.at(-1) }, { undo: true, redo: false })
+    assert.equal(win.undoFromOutline(false), true)
+    assert.deepEqual({ ...histories.at(-1) }, { undo: false, redo: true })
+    assert.equal(win.undoFromOutline(true), true)
+    assert.deepEqual({ ...histories.at(-1) }, { undo: true, redo: false })
+    assert.equal(editor.view.hasFocus(), false)
+  })
+
+  test('deleteFromOutline refuses with the find bar open, where undoFromOutline does not', () => {
+    load([P('a'), P('b')].join('\n\n'))
+    win.setOutlineActive(true)
+    win.openFindBar()
+    try {
+      assert.equal(win.deleteFromOutline(lastRev(), 0, 1), false)
+      assert.equal(doc().childCount, 2)
+    } finally {
+      win.document.getElementById('find-close').click()
+    }
+  })
+
+  test('a delete and an undo from the pane are refused while an AI operation is pending', () => {
+    load([P('One'), P('Two is long enough')].join('\n\n'))
+    win.setOutlineActive(true)
+    assert.ok(win.moveFromOutline(lastRev(), 0, 1, 2))
+    const moved = saved()
+    const from = win.firstTextblockPos(doc(), win.topLevelPos(doc(), 0))
+    editor.commands.setTextSelection({ from, to: from + 15 })
+    try {
+      assert.ok(win.beginAIOperation())
+      assert.equal(win.deleteFromOutline(lastRev(), 0, 1), false)
+      assert.equal(win.undoFromOutline(false), false)
+      assert.equal(saved(), moved)
+    } finally {
+      load('<p></p>')
+    }
   })
 })

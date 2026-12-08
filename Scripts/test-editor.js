@@ -1788,6 +1788,25 @@ describe('trailing paragraph', () => {
     const out = wp('<table><tbody><tr><td><p>a</p></td></tr></tbody></table><p id="keep" data-quill-block-attrs=\'{"anchor":"keep"}\'></p>')
     assert.match(out, /<!-- wp:paragraph \{"anchor":"keep"\} -->\s*<p id="keep"><\/p>/)
   })
+
+  // Any attribute marks the author's paragraph, not only an anchor; the kept one stays last, after the table.
+  test('keeps an empty paragraph with only a class after a table, as the last block', () => {
+    const out = wp('<table><tbody><tr><td><p>a</p></td></tr></tbody></table><p class="note" data-quill-block-attrs=\'{"className":"note"}\'></p>')
+    assert.deepEqual(Array.from(out.matchAll(/<!-- wp:([a-z-]+)/g), m => m[1]), ['table', 'paragraph'])
+    assert.ok(out.endsWith('<!-- wp:paragraph {"className":"note"} -->\n<p class="note"></p>\n<!-- /wp:paragraph -->'), out)
+  })
+
+  test('drops a bare empty paragraph after a table but keeps one with any attribute before the footnotes list', () => {
+    const notes = '<ol class="wp-block-footnotes"><li id="x">n</li></ol>'
+    const table = '<table><tbody><tr><td><p>a</p></td></tr></tbody></table>'
+    const names = out => Array.from(out.matchAll(/<!-- wp:([a-z-]+)/g), m => m[1])
+    const bare = wp(table + '<p></p>' + notes)
+    assert.deepEqual(names(bare), ['table'])
+    assert.ok(bare.endsWith('<!-- /wp:table -->' + notes), bare)
+    const kept = wp(table + '<p id="keep" data-quill-block-attrs=\'{"anchor":"keep"}\'></p>' + notes)
+    assert.deepEqual(names(kept), ['table', 'paragraph'])
+    assert.ok(kept.endsWith('<p id="keep"></p>\n<!-- /wp:paragraph -->' + notes), kept)
+  })
 })
 
 describe('block delimiters', () => {

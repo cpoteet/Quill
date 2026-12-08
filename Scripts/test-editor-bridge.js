@@ -15,6 +15,8 @@ const htmlPath = path.resolve(__dirname, '../Sources/QuillKit/Resources/editor.h
 let editor
 let win
 const sentToSwift = []
+const codeViewPosts = []
+const historyPosts = []
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -38,7 +40,11 @@ before(async () => {
   if (!win.matchMedia) win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
   if (!win.requestAnimationFrame) win.requestAnimationFrame = cb => setTimeout(cb, 0)
   if (!win.ResizeObserver) win.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
-  win.webkit = { messageHandlers: { contentChanged: { postMessage: html => sentToSwift.push(html) } } }
+  win.webkit = { messageHandlers: {
+    contentChanged: { postMessage: html => sentToSwift.push(html) },
+    codeViewChanged: { postMessage: active => codeViewPosts.push(active) },
+    historyChanged: { postMessage: m => historyPosts.push({ ...m }) },
+  } }
 
   editor = await new Promise((resolve, reject) => {
     let tries = 0
@@ -510,5 +516,150 @@ describe('leakingTagClosers and closeLeakingTags, exactly', () => {
       P('<p>A sentence with an <a href="https://example.com">unclosed link.</a></p>'),
       blocks[2], blocks[3],
     ].join('\n\n'))
+  })
+})
+
+// Edit → Find → Find Next / Find Previous (⌘G, ⇧⌘G): Swift calls window.findNext / findPrevious.
+describe('findNext and findPrevious from the Edit menu', () => {
+  const bar = () => win.document.getElementById('find-bar')
+  const count = () => win.document.getElementById('find-count').textContent
+  // The paragraph holding the one match drawn as active, so a step is pinned to its match.
+  const activeLine = () => {
+    const active = Array.from(win.document.querySelectorAll('.ProseMirror .find-match-active'))
+    assert.equal(active.length, 1, 'exactly one active match')
+    return active[0].closest('p').textContent
+  }
+  const close = () => win.document.getElementById('find-close').click()
+
+  function loadWithQuery() {
+    win.setContent('<p>cat one</p><p>cat two</p><p>cat three</p>', '[]')
+    win.getSelection().removeAllRanges()
+    win.document.getElementById('find-input').value = 'cat'
+    assert.equal(bar().classList.contains('visible'), false)
+  }
+
+  test('findNext with the bar closed opens it on the first match without stepping', () => {
+    loadWithQuery()
+    try {
+      win.findNext()
+      assert.equal(bar().classList.contains('visible'), true)
+      assert.equal(count(), '1 of 3')
+      assert.equal(activeLine(), 'cat one')
+    } finally {
+      close()
+    }
+  })
+
+  test('findPrevious with the bar closed opens it on the first match too', () => {
+    loadWithQuery()
+    try {
+      win.findPrevious()
+      assert.equal(bar().classList.contains('visible'), true)
+      assert.equal(count(), '1 of 3')
+      assert.equal(activeLine(), 'cat one')
+    } finally {
+      close()
+    }
+  })
+
+  test('with the bar open they step through the matches in order and wrap both ways', () => {
+    loadWithQuery()
+    try {
+      win.findNext()
+      const steps = []
+      for (const step of [win.findNext, win.findNext, win.findNext, win.findPrevious, win.findPrevious]) {
+        step()
+        steps.push([count(), activeLine()])
+      }
+      assert.deepEqual(steps, [
+        ['2 of 3', 'cat two'],
+        ['3 of 3', 'cat three'],
+        ['1 of 3', 'cat one'],
+        ['3 of 3', 'cat three'],
+        ['2 of 3', 'cat two'],
+      ])
+    } finally {
+      close()
+    }
+  })
+
+  test('in code view they do nothing and the bar stays closed', () => {
+    loadWithQuery()
+    win.toggleCodeView()
+    try {
+      win.findNext()
+      win.findPrevious()
+      assert.equal(bar().classList.contains('visible'), false)
+    } finally {
+      win.toggleCodeView()
+    }
+  })
+})
+
+// View → Show/Hide Code View: Swift calls window.toggleCodeView and names the item from codeViewChanged.
+describe('toggleCodeView and codeViewChanged', () => {
+  const shown = () => ({
+    editor: win.document.getElementById('editor').style.display,
+    code: win.document.getElementById('code-editor').style.display,
+    button: win.document.getElementById('btn-code-view').classList.contains('active'),
+  })
+
+  test('toggleCodeView enters and leaves code view, posting true then false', () => {
+    win.setContent('<p>Body</p>', '[]')
+    codeViewPosts.length = 0
+    win.toggleCodeView()
+    try {
+      assert.deepEqual(codeViewPosts, [true])
+      assert.deepEqual(shown(), { editor: 'none', code: 'block', button: true })
+      assert.match(win.getContent(), /<p>Body<\/p>/)
+    } finally {
+      win.toggleCodeView()
+    }
+    assert.deepEqual(codeViewPosts, [true, false])
+    assert.deepEqual(shown(), { editor: '', code: 'none', button: false })
+  })
+
+  test('the toolbar button posts the same pair', () => {
+    win.setContent('<p>Body</p>', '[]')
+    codeViewPosts.length = 0
+    const button = win.document.getElementById('btn-code-view')
+    button.click()
+    button.click()
+    assert.deepEqual(codeViewPosts, [true, false])
+  })
+
+  test('loading a post with code view open leaves it and posts false', () => {
+    win.setContent('<p>First</p>', '[]')
+    win.toggleCodeView()
+    codeViewPosts.length = 0
+    win.setContent('<p>Second</p>', '[]')
+    assert.deepEqual(codeViewPosts, [false])
+    assert.deepEqual(shown(), { editor: '', code: 'none', button: false })
+    assert.equal(editor.getText(), 'Second')
+  })
+})
+
+// The Outline list's Edit → Undo / Redo are enabled from historyChanged, which posts only when the
+// pair changes; every load must post it again, because Swift's copy may belong to the last post.
+describe('historyChanged on load', () => {
+  test('a load posts the pair, ending on nothing to undo or redo', () => {
+    win.setContent('<p>A</p>', '[]')
+    assert.deepEqual(historyPosts.at(-1), { undo: false, redo: false })
+    const count = historyPosts.length
+    win.setContent('<p>B</p>', '[]')
+    assert.ok(historyPosts.length > count, 'the second load posted too')
+    assert.deepEqual(historyPosts.at(-1), { undo: false, redo: false })
+  })
+
+  // The case only the reset of _historySent in setContent covers: a keepHistory load whose own
+  // transactions leave the pair as it was, so nothing else would post it.
+  test('a keepHistory load posts the pair even when it has not changed', () => {
+    win.setContent('<p>Original</p>', '[]')
+    typeAtEnd(' typed')
+    assert.deepEqual(historyPosts.at(-1), { undo: true, redo: false })
+    const count = historyPosts.length
+    win.setContent('<p>Generated</p>', '[]', true)
+    assert.ok(historyPosts.length > count, 'the load posted the unchanged pair')
+    assert.deepEqual(historyPosts.at(-1), { undo: true, redo: false })
   })
 })
