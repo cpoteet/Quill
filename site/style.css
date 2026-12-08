@@ -509,40 +509,29 @@ kbd {
   max-width: 1180px;
   margin: 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 64px;
+  gap: 56px;
 }
 
 .hero__text {
-  flex: 1 1 340px;
   min-width: 0;
-  max-width: 500px;
+  max-width: 680px;
+  text-align: center;
 }
 
-.hero__crop {
-  flex: 1.35 1 420px;
-  min-width: 0;
-  align-self: stretch;
-  min-height: 520px;
-  position: relative;
+/* The whole window at its own size (1040 pt), centred under the text. The image carries a 96-of-2272px
+   transparent shadow margin on every side; the negative margins let the window edge, not the margin,
+   fill the box, and .hero's overflow clips the shadow at narrow widths. */
+.hero__window {
+  width: min(100%, 1040px);
 }
 
-.hero__crop-img {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 924px;
+.hero__window-img {
+  display: block;
+  width: calc(100% * 2272 / 2080);
   max-width: none;
-  height: 100%;
-  object-fit: cover;
-  object-position: left top;
-  border-top-left-radius: 12px;
-  border-left: 1px solid var(--color-hairline);
-  border-top: 1px solid var(--color-hairline);
-  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.18);
-  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
-  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  margin: calc(-100% * 96 / 2080);
 }
 
 .hero__selected {
@@ -580,24 +569,30 @@ kbd {
   margin-bottom: 34px;
 }
 
-/* Each fact's dot sits in the strip before it; clip-path hides the strip at the start of every line */
+/* Each fact's dot sits in the strip before it; the first fact has none. The facts come in two
+   unbreakable pairs, so the line can only wrap at the <wbr> between them, and on a phone (where it
+   must wrap) the second pair starts its own line without a dot. `~`, not `+`: the <wbr> sits between. */
 .hero__facts {
   --facts-gap: 0.8em;
   margin-top: 24px;
-  margin-left: calc(-1 * var(--facts-gap));
-  clip-path: inset(0 0 0 var(--facts-gap));
   font-size: 14px;
   color: var(--color-ink-60);
-  text-wrap: balance;
 }
 
-.hero__facts span {
-  position: relative;
-  margin-left: var(--facts-gap);
+.hero__facts-pair {
   white-space: nowrap;
 }
 
-.hero__facts span::before {
+.hero__fact {
+  position: relative;
+  margin-left: var(--facts-gap);
+}
+
+.hero__fact:first-child {
+  margin-left: 0;
+}
+
+.hero__fact::before {
   content: '·' / '';
   position: absolute;
   right: 100%;
@@ -605,10 +600,37 @@ kbd {
   text-align: center;
 }
 
+.hero__facts-pair:first-child .hero__fact:first-child::before {
+  content: none;
+}
+
+.hero__facts-pair ~ .hero__facts-pair {
+  margin-left: var(--facts-gap);
+}
+
+@media (max-width: 480px) {
+  .hero__facts-pair {
+    display: block;
+  }
+
+  .hero__facts wbr {
+    display: none;
+  }
+
+  .hero__facts-pair ~ .hero__facts-pair {
+    margin-left: 0;
+  }
+
+  .hero__facts-pair ~ .hero__facts-pair .hero__fact:first-child::before {
+    content: none;
+  }
+}
+
 .hero__cta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 20px;
 }
 
@@ -802,13 +824,25 @@ kbd {
   width: 100%;
 }
 
-/* Window edge, not shadow margin (65 of 1400px each side), aligns with the column;
-   the margin can then pass the page edge, which .feature-row, .lead and .pair clip */
-.feature-row__image .feature-img,
-.pair__item .feature-img {
-  width: calc(100% * 1400 / 1270);
+/* Window edge, not shadow margin (96px of 2x pixels each side), aligns with the column; the margin
+   can then pass the page edge, which .feature-row, .lead and .pair clip. Each still has its own size:
+   width = canvas / window, margin = 96 / window. */
+.lead__image .feature-img {
+  width: calc(100% * 2772 / 2580);
   max-width: none;
-  margin-left: calc(-100% * 65 / 1270);
+  margin-left: calc(-100% * 96 / 2580);
+}
+
+.feature-row__image .feature-img {
+  width: calc(100% * 2380 / 2188);
+  max-width: none;
+  margin-left: calc(-100% * 96 / 2188);
+}
+
+.pair__item .feature-img {
+  width: calc(100% * 2564 / 2372);
+  max-width: none;
+  margin-left: calc(-100% * 96 / 2372);
 }
 
 /* ── Lead: Editor ── */
@@ -1952,12 +1986,6 @@ kbd {
     font-size: 44px;
   }
 
-  .hero__crop {
-    flex-basis: 100%;
-    min-height: 420px;
-    margin-right: -24px;
-  }
-
   .feature-row__inner {
     padding: 56px 24px;
     gap: 32px;
@@ -1972,13 +2000,6 @@ kbd {
 
   .lead__headline {
     font-size: 2rem;
-  }
-
-  /* Stacked, the window edge (not the 93-of-2200px shadow margin) meets the column, as the feature images below do */
-  .lead__image .feature-img {
-    width: calc(100% * 2200 / 2014);
-    max-width: none;
-    margin-left: calc(-100% * 93 / 2014);
   }
 
   .setup,
@@ -2048,14 +2069,6 @@ kbd {
 
   .hero__headline {
     font-size: 2.25rem;
-  }
-
-  .hero__crop {
-    min-height: 300px;
-  }
-
-  .hero__crop-img {
-    width: 562px;
   }
 
   .nav__toggle {

@@ -1,4 +1,4 @@
-// Usage: render <repo-root> <output.mp4> [--fps 60] [--bitrate n] [--stills t,t --stills-dir dir] [--mux silent.mp4 --music file --music-gain 0.55]
+// Usage: render <repo-root> <output.mp4 | dir> [--export-photos] [--still-set hero,editor --appearance light|dark|both] [--fps 60] [--bitrate n] [--stills t,t --stills-dir dir] [--mux silent.mp4 --music file --music-gain 0.55]
 import AppKit
 import AVFoundation
 import WebKit
@@ -17,6 +17,9 @@ struct Options {
     var music: URL?
     var musicGain: Float = 0.55
     var effectsGain: Float = 1
+    var exportPhotos = false
+    var stillSet: [String] = []
+    var appearance = "light"
 
     init() {
         var args = Array(CommandLine.arguments.dropFirst())
@@ -28,6 +31,7 @@ struct Options {
         output = URL(fileURLWithPath: args.removeFirst())
         while !args.isEmpty {
             let flag = args.removeFirst()
+            if flag == "--export-photos" { exportPhotos = true; continue }
             let value = args.isEmpty ? "" : args.removeFirst()
             switch flag {
             case "--fps": fps = Int(value) ?? fps
@@ -38,6 +42,8 @@ struct Options {
             case "--music": music = URL(fileURLWithPath: value)
             case "--music-gain": musicGain = Float(value) ?? musicGain
             case "--effects-gain": effectsGain = Float(value) ?? effectsGain
+            case "--still-set": stillSet = value.split(separator: ",").map(String.init)
+            case "--appearance": appearance = value
             default: break
             }
         }

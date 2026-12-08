@@ -1,6 +1,6 @@
 # Quill — Test Suite Reference
 
-_Last updated: 2026-12-06 — 1,010 Swift tests + 2,845 JS tests (2,844 pass, 1 skipped), no failures._
+_Last updated: 2026-12-07 — 1,010 Swift tests + 2,855 JS tests (2,854 pass, 1 skipped), no failures._
 
 This document is the authoritative reference for Quill's automated test suite and manual testing checklists. It covers how to run every test, what each test covers, and which manual checks to run before a release.
 
@@ -39,8 +39,9 @@ This document is the authoritative reference for Quill's automated test suite an
 21. **JS evaluate tests** — `node --test Scripts/test-editor-evaluate.js` (24 tests — Evaluate's Apply in the live editor; also keeps `Scripts/fixtures/evaluate/post.editor-text.txt` equal to the editor's search text)
 22. **JS fixture validity sweep** — `node --test Scripts/test-fixture-validity.js` (78 tests — same validator, over every fixture)
 23. **JS click seat tests** — `node --test Scripts/test-click-seat.js` (25 tests — `click-seat.js` in pure Node, `_seatForPress` in jsdom against a stubbed view)
+24. **JS showcase story tests** — `node --test Scripts/test-showcase-story.js` (10 tests — `video/story.js`, the intro video's and the site's showcase content, loaded in the editor and checked by WordPress's validator)
 
-`test.sh` runs them in that order and stops nothing early — every suite runs, and the summary line reports how many of the twenty-three passed.
+`test.sh` runs them in that order and stops nothing early — every suite runs, and the summary line reports how many of the twenty-four passed.
 
 If either layer fails, `test.sh` exits non-zero and reports which suite failed.
 
@@ -4446,6 +4447,20 @@ Drives the `mousedown` handler and `handleClick` together with stubbed geometry,
 | `a press on a line takes no seat, so the click is WebKit's` | A press where `posAtCoords` returns a position inside a node stores no seat |
 
 ---
+
+## JS showcase story tests (10 tests)
+
+File: `Scripts/test-showcase-story.js`
+Content file: `video/story.js` (design: `docs/superpowers/specs/2026-12-06-showcase-stage-design.md`)
+
+The story feeds the intro video, the site's stills, the seeded showcase Studio site and the homepage's live demo, so every body must load as real blocks and survive a save, or those four show different posts. Media references are resolved with a stand-in lookup (IDs from 900, URLs on `slowmiles.example`).
+
+- `every story body loads with no passthrough cards`, `every story body saves back byte-identically unedited`, `every story body passes WordPress's validator`, `every story body still passes WordPress's validator once Quill saves it` — over the finished story post, its opening, and every other post, page and local draft.
+- `the story post opens with the blocks the spec lists` — captioned lead image, paragraph, pull quote, Tabs (Day 1–3), Columns, table, three-image gallery, in that order; a footnote in the prose; no Accordion (the video's write beat adds it).
+- `the finished post ends with the closing section` — `finished()` is the opening with the typed closing section before the footnotes.
+- `shorter targets a paragraph` — the block at `shorterIndex` is a paragraph whose text is the recorded Shorter source.
+- `the lists match the demo` — 6 posts, 4 pages, 3 local drafts (one a page), one draft page.
+- `no filler copy`, `every media reference resolves`.
 
 ## JS passthrough tests (65 tests)
 

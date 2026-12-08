@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Stage vs. Quill</title>
+  <style>
+    :root { color-scheme: light dark; font: 13px -apple-system, "SF Pro Text", sans-serif; }
+    body { margin: 0; background: #e9e8e4; color: #1d1d1f; }
+    body.dark { background: #1b1b1c; color: #f2f2f2; }
+    header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 16px; background: inherit; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+    header label { display: inline-flex; align-items: center; gap: 6px; }
+    header .group { display: inline-flex; gap: 4px; }
+    header button { font: inherit; padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(128, 128, 128, 0.4); background: transparent; color: inherit; }
+    header button[aria-pressed="true"] { background: #c77700; border-color: #c77700; color: #fff; }
+    #note { color: #86868b; }
+    #view { position: relative; overflow: auto; height: calc(100vh - 54px); }
+    #frame { position: relative; transform-origin: 0 0; }
+    #frame img { position: absolute; left: 0; top: 0; display: block; }
+    #reference { mix-blend-mode: normal; }
+    #frame.difference #reference { mix-blend-mode: difference; }
+    #missing { padding: 24px; color: #b3261e; }
+  </style>
+</head>
+<body>
+  <header>
+    <label>Still <select id="still"></select></label>
+    <span class="group" id="appearance">
+      <button data-value="light">Light</button>
+      <button data-value="dark">Dark</button>
+    </span>
+    <label>Reference <input id="opacity" type="range" min="0" max="100" value="50"> <span id="opacity-value">50%</span></label>
+    <button id="difference" aria-pressed="false">Difference</button>
+    <span class="group" id="region">
+      <button data-value="whole">Whole</button>
+      <button data-value="sidebar">Sidebar</button>
+      <button data-value="toolbar">Toolbar</button>
+      <button data-value="editor">Editor</button>
+      <button data-value="inspector">Inspector</button>
+    </span>
+    <span id="note"></span>
+  </header>
+  <div id="view"><div id="frame"><img id="stage" alt="Stage still"><img id="reference" alt="Quill reference"></div></div>
+  <div id="missing" hidden></div>
+
+  <script src="../stills.js"></script>
+  <script src="compare.js"></script>
+</body>
+</html>

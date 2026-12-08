@@ -1,5 +1,5 @@
 // Prints "<window id> <x> <y> <width> <height>" (points) for each on-screen, normal-level window of an app.
-// Build once: swiftc -O winid.swift -o "$SCRATCH/winid"   Run: "$SCRATCH/winid" Quill
+// Build once: swiftc -O video/fidelity/winid.swift -o "$SCRATCH/winid"   Run: "$SCRATCH/winid" Quill
 import CoreGraphics
 
 let owner = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Quill"

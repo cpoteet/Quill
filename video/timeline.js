@@ -6,14 +6,17 @@ const LEAD = 1
 const $ = sel => document.querySelector(sel)
 const $$ = sel => [...document.querySelectorAll(sel)]
 
-const COPY = {
-  title: 'Above the Tree Line',
-  p1: 'We left the trailhead well before sunrise, when the meadow was still grey and quiet and the lake was still holding on to the last few stars of the night.',
-  p1Short: 'We left the trailhead before sunrise, while the lake still held the last stars.',
-  heading: 'The last mile',
-  accHeading: 'What I packed',
-  accPanel: 'Layers, a headlamp and more water than seemed sensible.',
-}
+// Content comes from the story file (video/story.js); the video opens on its post two-thirds written.
+const TITLE = Story.post.title
+const CLOSING = Story.post.closing
+const SHORTER = Story.post.shorterIndex
+const SHORT = Story.ai.shorter
+// Quill's inspector column: .inspectorColumnWidth(min: 260, ideal: 300, max: 400).
+const INSPECTOR_W = 300
+const DROP = Story.media.find(m => m.key === Story.post.dropMedia)
+
+// The post as saved before Shorter rewrote its paragraph: the change-bar baseline in the offline beat.
+let BEFORE_SHORTER = null
 
 const BEATS = {
   write: [5.6, 15.9],
@@ -63,7 +66,7 @@ const CAMERA = [
   [55.0, [520, 340, 0.2], Ease.in],
 ]
 
-const SITE_TAGS = ['alpine', 'backpacking', 'camping', 'lakes', 'maps', 'snow', 'summit', 'wildflowers']
+const SITE_TAGS = Story.tags
 
 // How far Post Settings scrolls to bring the featured image into view.
 const SETTINGS_SCROLL = 211
@@ -74,7 +77,13 @@ const TOASTS = [
   [51.0, 53.6, 'Published'],
 ]
 
-const CLICKS = [11.35, 11.85, 13.1, 13.65, 17.9, 22.6, 23.6, 23.98, 24.12, 25.3, 26.0, 27.2, 28.0, 30.7, 31.7, 36.2, 38.6, 43.3, 44.5, 45.2, 45.9, 48.2, 49.5, 50.2, 50.95]
+const CLICKS = [7.35, 7.85, 13.1, 13.65, 17.9, 22.6, 23.6, 23.98, 24.12, 25.3, 26.0, 27.2, 28.0, 30.7, 31.7, 36.2, 38.6, 43.3, 44.5, 45.2, 45.9, 48.2, 49.5, 50.2, 50.95]
+
+// The stage's media: generated photos, with IDs from 900 (the seed script uses real attachments).
+function stageMediaLookup(key) {
+  const index = Story.media.findIndex(m => m.key === key)
+  return { id: 900 + index, src: Photos.library[Story.media[index].photo] }
+}
 
 // Document nodes
 
@@ -90,43 +99,75 @@ const ACCORDION = (heading, panel) => ({
     ],
   }],
 })
-const IMAGE = src => ({ type: 'image', attrs: { src, alt: '', mediaId: 101, linkTo: 'none' } })
+const IMAGE = media => ({
+  type: 'image',
+  attrs: { src: Photos.library[media.photo], alt: media.alt, mediaId: stageMediaLookup(media.key).id, linkTo: 'none', figureClass: 'size-large' },
+  content: [{ type: 'text', text: media.caption }],
+})
 
+// The story post as loaded, with the closing section typed into the empty paragraph the editor keeps
+// after the gallery (just before the footnotes). Carets and selections are [top-level child, offset, nth textblock].
 function editorState(t) {
-  const p1 = t < 29.6 ? COPY.p1 : COPY.p1Short
-  const content = []
+  const content = EditorDriver.baseDoc()
+  const tail = closingStart(content)
+  if (t >= 29.6) content[SHORTER] = P(SHORT.result)
+  const closing = []
   let caret = null
   let selection = null
 
-  if (t < 8.1) {
-    content.push(P(''))
-  } else if (t < 10.8) {
-    content.push(P(typed(t, 8.1, 10.7, COPY.p1)))
-    caret = [0, 'end']
-  } else if (t < 11.9) {
-    content.push(P(COPY.p1), P(''))
-    caret = [1, 'end']
+  if (t < 7.6) {
+    closing.push(P(''))
+    if (t >= 7.2) caret = [tail, 'end']
+  } else if (t < 7.9) {
+    // The toolbar's paragraph menu is open (7.4–7.9); choosing Heading 2 turns the empty paragraph into a heading.
+    closing.push(P(''))
+    caret = [tail, 'end']
+  } else if (t < 8.75) {
+    closing.push(H2(typed(t, 8.05, 8.6, CLOSING.heading)))
+    caret = [tail, 'end']
+  } else if (t < 11.1) {
+    closing.push(H2(CLOSING.heading), P(typed(t, 8.85, 11.0, CLOSING.paragraph)))
+    caret = [tail + 1, 'end']
   } else if (t < 13.7) {
-    content.push(P(COPY.p1), H2(typed(t, 12.0, 12.6, COPY.heading)))
-    caret = [1, 'end']
+    closing.push(H2(CLOSING.heading), P(CLOSING.paragraph), P(''))
+    caret = [tail + 2, 'end']
   } else {
-    content.push(P(p1), H2(COPY.heading), ACCORDION(typed(t, 13.85, 14.4, COPY.accHeading), typed(t, 14.55, 15.35, COPY.accPanel)))
-    caret = t < 14.5 ? [2, 'end'] : [3, 'end']
-    if (t >= 19.1) content.push(IMAGE(Photos.hero))
-    content.push(P(''))
+    closing.push(H2(CLOSING.heading), P(CLOSING.paragraph), ACCORDION(typed(t, 13.85, 14.4, CLOSING.accordionHeading), typed(t, 14.55, 15.35, CLOSING.accordionPanel)))
+    caret = t < 14.5 ? [tail + 2, 'end', 0] : [tail + 2, 'end', 1]
+    if (t >= 19.1) closing.push(IMAGE(DROP))
+    // No empty paragraph after: Quill's trailingParagraph rule (editor.html) adds one only after a
+    // table, gallery, embed, passthrough or rule, and the Accordion replaced the one typed into.
   }
+  content.splice(tail, 1, ...closing)
 
   if (t >= 15.6) caret = null
   if (t >= 26.0 && t < 30.7) {
-    const end = t < 29.6 ? Math.round(lerp(0, COPY.p1.length, Ease.inOut(span(t, 26.0, 26.9)))) : COPY.p1Short.length
-    selection = [[0, 0], [0, end]]
+    const end = t < 29.6 ? Math.round(lerp(0, SHORT.source.length, Ease.inOut(span(t, 26.0, 26.9)))) : SHORT.result.length
+    selection = [[SHORTER, 0], [SHORTER, end]]
   }
-  if (t >= 30.7 && t < 36.0) caret = [0, 'end']
+  if (t >= 30.7 && t < 36.0) caret = [SHORTER, 'end']
 
   return { content, caret, selection }
 }
 
-const TYPING = [[6.9, 7.9], [8.1, 10.7], [12.0, 12.6], [13.85, 14.4], [14.55, 15.35], [46.0, 46.5], [46.8, 47.3]]
+// Index of the empty paragraph before the footnotes list, where the closing section is typed.
+function closingStart(content) {
+  return content.findIndex(n => n.type === 'footnotesList') - 1
+}
+
+// How far the editor is scrolled: the top of the post as the window opens, the closing section while
+// it is written, the dropped photo, then (behind the media view) the paragraph Shorter rewrites.
+function editorScroll(t) {
+  const tail = closingStart(EditorDriver.baseDoc())
+  const write = EditorDriver.blockTop(tail) - 150
+  if (t < 6.4) return 0
+  if (t < 7.2) return lerp(0, write, Ease.inOut(span(t, 6.4, 7.2)))
+  if (t < 19.1) return write
+  if (t < 22.65) return lerp(write, EditorDriver.blockTop(tail + 3) - 150, Ease.inOut(span(t, 19.1, 19.8)))
+  return EditorDriver.blockTop(SHORTER) - 40
+}
+
+const TYPING = [[8.05, 8.6], [8.85, 11.0], [13.85, 14.4], [14.55, 15.35], [46.0, 46.5], [46.8, 47.3]]
 
 function typingSince(t) {
   let since = 0
@@ -143,10 +184,10 @@ const TARGETS = {
   accordionItem: () => EditorDriver.pointOfSelector('#insert-menu [data-insert="accordion"]', 0.3),
   mediaTab: () => pointOf('.tab[data-tab="media"]'),
   draftsTab: () => pointOf('.tab[data-tab="drafts"]'),
-  firstTile: () => pointOf('#media-grid img', 0.4, 0.45),
-  p1Start: () => EditorDriver.pointOfPos(EditorDriver.posIn(0, 0)),
-  p1End: () => EditorDriver.pointOfPos(EditorDriver.posIn(0, 'end')),
-  p1Mid: () => EditorDriver.pointOfPos(EditorDriver.posIn(0, 34)),
+  firstTile: () => pointOf('#drop-tile img', 0.4, 0.45),
+  p1Start: () => EditorDriver.pointOfPos(EditorDriver.posInTop(SHORTER, 0)),
+  p1End: () => EditorDriver.pointOfPos(EditorDriver.posInTop(SHORTER, 'end')),
+  p1Mid: () => EditorDriver.pointOfPos(EditorDriver.posInTop(SHORTER, 34)),
   shorter: () => pointOf('#menu-shorter', 0.35),
   accept: () => pointOf('#ai-accept'),
   evaluate: () => EditorDriver.pointOfSelector('#btn-evaluate'),
@@ -162,12 +203,14 @@ const TARGETS = {
 }
 
 const POINTER = [
-  [10.5, [720, 430]],
-  [11.25, 'headingButton'],
-  [11.4, 'headingButton'],
-  [11.75, 'heading2'],
-  [11.9, [377, 244]],
-  [12.6, [384, 250]],
+  [6.9, [700, 330]],
+  [7.3, 'headingButton'],
+  [7.4, 'headingButton'],
+  [7.75, 'heading2'],
+  [7.95, [401, 236]], // where Heading 2 was: the menu has closed, so the item has no position to track
+  [8.6, [720, 470]],
+  [10.5, [720, 470]],
+  [12.4, [700, 460]],
   [13.0, 'insert'],
   [13.15, 'insert'],
   [13.5, 'accordionItem'],
@@ -196,7 +239,10 @@ const POINTER = [
   [30.8, 'accept'],
   [31.6, 'evaluate'],
   [31.8, 'evaluate'],
-  [33.2, [880, 470]],
+  // Rest in the empty middle of the Fixes row while the evaluation is read (the recorded text fills the
+  // panel down to y 506), then go to the inspector button.
+  [33.2, [900, 526]],
+  [35.55, [900, 526]],
   [36.1, 'inspector'],
   [36.3, 'inspector'],
   [37.0, [980, 50]],
@@ -274,25 +320,63 @@ function setupCaptions() {
 }
 
 function setupMedia() {
+  // Newest first, as Quill lists the library. The photo just dropped into the post is the newest
+  // upload (Story.uploads), so it leads the grid, and the media beat opens it.
   const grid = $('#media-grid')
-  Photos.library.forEach(src => {
+  Story.uploads.slice().reverse().forEach(item => {
+    const tile = document.createElement('div')
+    tile.className = 'tile'
+    if (item === DROP) tile.id = 'drop-tile'
     const img = document.createElement('img')
-    img.src = src
+    img.src = Photos.library[item.photo]
     img.alt = ''
-    grid.appendChild(img)
+    const name = document.createElement('span')
+    name.textContent = item.title
+    tile.append(img, name)
+    grid.appendChild(tile)
   })
-  $('#drag-img').src = Photos.hero
-  $('#media-preview img').src = Photos.hero
-  $('#featured-img').src = Photos.hero
+  $('#drag-img').src = Photos.library[DROP.photo]
+  // One photo carries through: dropped into the post, found first in the library, set as the featured image.
+  $('#media-preview img').src = Photos.library[DROP.photo]
+  $('#featured-img').src = Photos.library[DROP.photo]
+
+  // The media inspector (stills only) describes the first tile, the one the media beat selects.
+  const item = DROP
+  $('#mi-title').textContent = item.title
+  $('#mi-alt').textContent = item.alt
+  $('#mi-caption').textContent = item.caption
+  $('#mi-file').textContent = `${item.key}.png`
+  $('#mi-url').textContent = `https://${Story.site.host}/wp-content/uploads/2026/10/${item.key}.png`
+  // The exported high-meadow.png is 3,612,121 bytes (ByteCountFormatter .file: 3.6 MB); uploaded on the
+  // post's date, while it is written.
+  $('#mi-size').textContent = '3.6 MB'
+  $('#mi-date').textContent = 'Oct 9, 2026 at 6:12 PM'
+}
+
+// The post list, categories and Evaluate panel come from the story file.
+function setupStory() {
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const posts = $('.side-list[data-list="posts"]')
+  posts.querySelectorAll('.row:not(#post-row)').forEach(r => r.remove())
+  $('#post-row .row-title').textContent = TITLE
+  posts.insertAdjacentHTML('beforeend', Story.posts.slice(1).map(p => `<div class="row"><div class="row-title">${esc(p.title)}</div><div class="row-meta"><i class="dot${p.status === 'publish' ? ' published' : ''}"></i>${esc(p.meta)}</div></div>`).join(''))
+  $('#categories').innerHTML = Story.categories.map(c => `<div class="check" data-cat="${c.toLowerCase().replace(/ /g, '-')}"><i></i>${esc(c)}</div>`).join('')
+  const ev = Story.ai.evaluation
+  $('#eval-body').innerHTML = `<p>${esc(ev.summary)}</p><ol>${ev.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>
+    <div class="eval-rows"><div>Fixes<span>${ev.counts.fixes}<i class="sf sf-row-chevron"></i></span></div><div>Ideas<span>${ev.counts.ideas}<i class="sf sf-row-chevron"></i></span></div><div>Facts to Check<span>${ev.counts.facts}<i class="sf sf-row-chevron"></i></span></div></div>`
 }
 
 const ready = (async () => {
   setupCaptions()
+  setupStory()
   setupMedia()
   await document.fonts.ready
   openIconHome = stagePoint($('#open-icon'))
   closeIconHome = stagePoint($('#close-icon'))
   await EditorDriver.init($('#editor-frame'))
+  await EditorDriver.loadStory(Story.resolve(Story.post.opening.html, stageMediaLookup), Story.post.opening.footnotes)
+  EditorDriver.setDoc({ type: 'doc', content: editorState(29.5).content })
+  BEFORE_SHORTER = EditorDriver.saved()
 })()
 
 // Render
@@ -369,12 +453,10 @@ function renderCamera(t) {
 }
 
 function renderTitle(t) {
-  const text = typed(t, 6.9, 7.9, COPY.title)
-  $('#post-title-text').textContent = text
-  css($('#title-placeholder'), { display: text ? 'none' : 'inline' })
-  const active = t >= 6.6 && t < 8.1
-  css($('#title-caret'), { opacity: String(active ? blink(t, typingSince(t) || 6.6) : 0) })
-  $('#draft-row-title').textContent = t >= 8.0 ? COPY.title : 'Untitled'
+  $('#post-title-text').textContent = TITLE
+  css($('#title-placeholder'), { display: 'none' })
+  css($('#title-caret'), { opacity: '0' })
+  $('#draft-row-title').textContent = TITLE
 
   const saved = t >= 39.0
   const published = t >= 51.0
@@ -385,21 +467,25 @@ function renderTitle(t) {
   css($('#status-icon'), { transform: `scale(${pop})` })
 }
 
-function renderSidebar(t) {
-  const tab = t >= 22.6 && t < 25.3 ? 'media' : t >= 39.0 ? 'posts' : 'drafts'
+function selectTab(tab) {
+  $('#window').classList.toggle('media-mode', tab === 'media')
   $$('.tab').forEach(el => el.classList.toggle('selected', el.dataset.tab === tab))
   $('#search-label').textContent = { media: 'Search Media', posts: 'Search Posts', drafts: 'Search Drafts' }[tab]
   $('#sidebar').classList.toggle('has-filter', tab === 'posts')
   $$('.side-list').forEach(list => css(list, { display: list.dataset.list === tab ? 'block' : 'none' }))
+}
+
+function renderSidebar(t) {
+  selectTab(t >= 22.6 && t < 25.3 ? 'media' : t >= 39.0 ? 'posts' : 'drafts')
   const mv = Math.min(span(t, 22.6, 22.85), 1 - span(t, 25.3, 25.5))
   css($('#media-view'), { opacity: String(mv), visibility: mv > 0 ? 'visible' : 'hidden' })
-  $('#media-grid img').classList.toggle('selected', t >= 23.6)
+  $('#drop-tile').classList.toggle('selected', t >= 23.6)
   const preview = Ease.out(span(t, 24.12, 24.37))
   css($('#media-preview'), { opacity: String(preview) })
   css($('#btn-back'), { opacity: String(preview) })
 
   const arrive = Ease.outQuint(span(t, 39.15, 39.7))
-  css($('#post-row'), { maxHeight: `${arrive * 60}px`, opacity: String(arrive), paddingTop: `${arrive * 8}px`, paddingBottom: `${arrive * 8}px` })
+  css($('#post-row'), { maxHeight: `${arrive * 60}px`, opacity: String(arrive), paddingTop: `${arrive * 10}px`, paddingBottom: `${arrive * 10}px` })
   const published = t >= 51.0
   $('#post-row-meta').textContent = published ? 'Oct 9, 2026 · Published' : 'Oct 9, 2026 · Draft'
   css($('#post-row-dot'), { background: published ? '#3e9e63' : '#d99a2b' })
@@ -423,8 +509,9 @@ function renderToolbar(t) {
 function renderInspector(t) {
   const evalOpen = Ease.inOut(span(t, 31.8, 32.3)) * (1 - Ease.inOut(span(t, 36.25, 36.65)))
   const settingsOpen = Ease.inOut(span(t, 43.35, 43.85))
-  css($('#inspector'), { width: `${Math.round(280 * Math.max(evalOpen, settingsOpen))}px` })
+  css($('#inspector'), { width: `${Math.round(INSPECTOR_W * Math.max(evalOpen, settingsOpen))}px` })
   css($('#eval-panel'), { opacity: String(evalOpen > 0 && t < 40 ? 1 : 0) })
+  EditorDriver.setEvaluationPanelOpen(evalOpen > 0 && t < 40)
   css($('#eval-loading'), { display: t < 33.0 ? 'flex' : 'none' })
   css($('#eval-body'), { opacity: String(Ease.out(span(t, 33.0, 33.4))) })
   css($('#eval-footer'), { opacity: t < 33.0 ? '0.45' : '1' })
@@ -434,16 +521,17 @@ function renderInspector(t) {
   $('.check[data-cat="trail-notes"]').classList.toggle('on', t >= 45.2)
 
   const tags = []
-  if (t >= 46.6) tags.push('alpine')
-  if (t >= 47.45) tags.push('sunrise')
+  const [tag1, tag2] = Story.post.addTags
+  if (t >= 46.6) tags.push(tag1)
+  if (t >= 47.45) tags.push(tag2)
   const tagBox = $('#tags')
   if (tagBox.dataset.value !== tags.join(',')) {
     tagBox.dataset.value = tags.join(',')
     tagBox.innerHTML = tags.map(tag => `<span class="token">${tag}</span>`).join('')
   }
   let tagText = ''
-  if (t >= 46.0 && t < 46.6) tagText = typed(t, 46.0, 46.5, 'alpine')
-  if (t >= 46.8 && t < 47.45) tagText = typed(t, 46.8, 47.3, 'sunrise')
+  if (t >= 46.0 && t < 46.6) tagText = typed(t, 46.0, 46.5, tag1)
+  if (t >= 46.8 && t < 47.45) tagText = typed(t, 46.8, 47.3, tag2)
   $('#tag-text').textContent = tagText
   const rows = SITE_TAGS.filter(tag => !tags.includes(tag) && tag.includes(tagText)).map(tag => `<div class="tag-row">${tag}</div>`)
   if (tagText && !SITE_TAGS.includes(tagText)) rows.push(`<div class="tag-row add"><svg viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9"/></svg>Add "${tagText}"</div>`)
@@ -502,7 +590,7 @@ function renderHUD(t) {
 function renderPointer(t) {
   const [x, y] = pointerAt(t)
   const down = CLICKS.some(c => t >= c - 0.06 && t < c + 0.08)
-  const visible = Math.min(span(t, 10.5, 10.7), 1 - span(t, 51.6, 51.9))
+  const visible = Math.min(span(t, 6.9, 7.1), 1 - span(t, 51.6, 51.9))
   css($('#pointer'), { opacity: String(visible), transform: `translate(${(x - 5).toFixed(1)}px, ${(y - 3).toFixed(1)}px) scale(${down ? 0.86 : 1})` })
 
   const dragging = t >= 16.2 && t < 17.95
@@ -513,20 +601,22 @@ function renderPointer(t) {
 function renderEditor(t) {
   const state = editorState(t)
   EditorDriver.setDoc({ type: 'doc', content: state.content })
-  const caretPos = state.caret ? EditorDriver.posIn(...state.caret) : null
-  EditorDriver.select(caretPos ?? EditorDriver.posIn(0, 0))
+  EditorDriver.setChangeBars(t >= 36.1 && t < 39.0 ? BEFORE_SHORTER : null)
+  const caretPos = state.caret ? EditorDriver.posInTop(...state.caret) : null
+  EditorDriver.select(caretPos ?? EditorDriver.posInTop(SHORTER, 0))
 
-  const scroll = kf(t, [[19.1, 0], [19.8, 1], [22.6, 1], [22.7, 0, Ease.linear]])
-  EditorDriver.setScroll(scroll * (EditorDriver.blockTop(3) - 40))
+  EditorDriver.setScroll(editorScroll(t))
 
   EditorDriver.showCaret(caretPos, state.caret && blink(t, typingSince(t)))
-  const selection = state.selection && [EditorDriver.posIn(...state.selection[0]), EditorDriver.posIn(...state.selection[1])]
-  if (t >= 26.0 && t < 26.9) selection[1] = clamp(EditorDriver.posAtPoint(pointerAt(t)) ?? selection[0], selection[0], EditorDriver.posIn(0, 'end'))
+  // The list's selection turns grey while the editor holds the caret, as it does in Quill.
+  $('#window').classList.toggle('editor-focused', !!state.caret)
+  const selection = state.selection && [EditorDriver.posInTop(...state.selection[0]), EditorDriver.posInTop(...state.selection[1])]
+  if (t >= 26.0 && t < 26.9) selection[1] = clamp(EditorDriver.posAtPoint(pointerAt(t)) ?? selection[0], selection[0], EditorDriver.posInTop(SHORTER, 'end'))
   EditorDriver.showSelection(selection)
 
   const pending = t >= 28.05 && t < 29.6
-  EditorDriver.setPending(pending ? 0 : null, 0.3 + 0.55 * (0.5 - 0.5 * Math.cos((t - 28.05) * Math.PI * 1.6)))
-  EditorDriver.setHeadingMenu(t >= 11.4 && t < 11.9, t >= 11.6 ? 2 : 0)
+  EditorDriver.setPending(pending ? SHORTER : null, 0.3 + 0.55 * (0.5 - 0.5 * Math.cos((t - 28.05) * Math.PI * 1.6)))
+  EditorDriver.setHeadingMenu(t >= 7.4 && t < 7.9, t >= 7.6 ? 2 : 0)
   EditorDriver.setInsertMenu(t >= 13.15 && t < 13.7, t >= 13.4 ? 'accordion' : null)
   EditorDriver.setDropOverlay(t >= 16.95 && t < 17.95)
 }
@@ -551,6 +641,88 @@ function audioCues() {
   TOASTS.forEach(([t, , text]) => cues.push({ t, kind: text.endsWith('Published') ? 'chime' : 'toast' }))
   cues.push({ t: 1.6, kind: 'logo' }, { t: 5.0, kind: 'open' }, { t: 17.95, kind: 'drop' }, { t: 54.0, kind: 'close' }, { t: 55.0, kind: 'logo' })
   return cues.map(c => ({ ...c, t: c.t + LEAD })).sort((x, y) => x.t - y.t)
+}
+
+// Each story photo as a 2400×1600 PNG, for the seed script to upload (render --export-photos).
+window.exportPhotos = async () => {
+  await ready
+  return Promise.all(Story.media.map(async media => {
+    const img = new Image()
+    img.src = Photos.library[media.photo]
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = 2400
+    canvas.height = 1600
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+    return { key: media.key, png: canvas.toDataURL('image/png') }
+  }))
+}
+
+// Stills: one named state from STILLS (video/stills.js), the window alone on a transparent canvas.
+
+function stillPanes(still) {
+  $('#window').classList.toggle('no-sidebar', !still.sidebar)
+  if (still.sidebar) selectTab(still.sidebar)
+  const media = still.sidebar === 'media'
+  css($('#media-view'), { opacity: media ? '1' : '0', visibility: media ? 'visible' : 'hidden' })
+  css($('#media-preview'), { opacity: '0' })
+  css($('#btn-back'), { opacity: '0' })
+  css($('#inspector'), { width: still.inspector ? `${INSPECTOR_W}px` : '0px' })
+  css($('#eval-panel'), { opacity: still.inspector === 'evaluate' ? '1' : '0' })
+  EditorDriver.setEvaluationPanelOpen(still.inspector === 'evaluate')
+  css($('#settings-panel'), { opacity: still.inspector === 'settings' ? '1' : '0' })
+  css($('#media-panel'), { opacity: still.inspector === 'media' ? '1' : '0' })
+}
+
+// A top-level child by index, or 'closing+N': the Nth block of the closing section the write beat types.
+function stillBlock(child) {
+  return typeof child === 'string' ? closingStart(EditorDriver.baseDoc()) + Number(child.split('+')[1] || 0) : child
+}
+
+function stillCaret(caret) {
+  if (!caret) return null
+  const [child, offset, nth] = caret
+  return EditorDriver.posInTop(stillBlock(child), offset, nth)
+}
+
+function stillScroll(scroll) {
+  if (scroll === 'top') return 0
+  if (typeof scroll === 'number') return scroll
+  if (typeof scroll !== 'object') throw new Error(`unknown still scroll ${scroll}`)
+  return EditorDriver.blockTop(stillBlock(scroll.block)) - scroll.offset
+}
+
+// Stages a still and returns its canvas size in points. Call once per page load: it rearranges the stage.
+window.stageStill = async name => {
+  await ready
+  const still = STILLS[name]
+  if (!still) throw new Error(`no still named ${name}`)
+  const [w, h] = still.points
+  const canvas = { width: w + 2 * still.margin, height: h + 2 * still.margin }
+  document.body.classList.add('still')
+  css($('#stage'), { width: `${canvas.width}px`, height: `${canvas.height}px` })
+  css($('#viewport'), { width: `${canvas.width}px`, height: `${canvas.height}px` })
+  css($('#window'), { width: `${w}px`, height: `${h}px` })
+
+  render(still.moment)
+  css($('#camera'), { transform: `translate(${still.margin}px, ${still.margin}px)` })
+  css($('#window'), { opacity: '1', visibility: 'visible' })
+  stillPanes(still)
+
+  const caret = stillCaret(still.caret)
+  EditorDriver.showSelection(null)
+  EditorDriver.setPending(null, 0)
+  EditorDriver.setInsertMenu(false, null)
+  EditorDriver.setDropOverlay(false)
+  EditorDriver.setChangeBars(still.extra?.includes('change-bar') ? BEFORE_SHORTER : null)
+  EditorDriver.select(caret ?? EditorDriver.posInTop(SHORTER, 0))
+  EditorDriver.setScroll(stillScroll(still.scroll))
+  EditorDriver.showCaret(caret, !!caret)
+  $('#window').classList.toggle('editor-focused', !!caret)
+  // The stage's own images (media grid, featured image) as well as the editor's, decoded before the snapshot.
+  await Promise.all([...document.images].map(img => img.decode().catch(() => {})))
+  await EditorDriver.settled()
+  return { ...canvas, file: still.file }
 }
 
 window.audioCues = audioCues

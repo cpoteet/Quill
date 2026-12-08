@@ -13,7 +13,7 @@ final class FileSchemeHandler: NSObject, WKURLSchemeHandler {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
-        let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "woff2": "font/woff2", "png": "image/png"]
+        let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "woff2": "font/woff2", "png": "image/png", "webp": "image/webp", "json": "application/json"]
         let mime = types[file.pathExtension] ?? "application/octet-stream"
         task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count, textEncodingName: mime.hasPrefix("text") ? "utf-8" : nil))
         task.didReceive(data)
@@ -36,6 +36,11 @@ final class Renderer: NSObject, WKNavigationDelegate {
         config.setURLSchemeHandler(FileSchemeHandler(root: options.root), forURLScheme: "quill-video")
         webView = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height), configuration: config)
         webView.appearance = NSAppearance(named: .aqua)
+        if !options.stillSet.isEmpty {
+            // Stills sit on a transparent canvas; the video's stage paints its own background.
+            webView.setValue(false, forKey: "drawsBackground")
+            webView.underPageBackgroundColor = .clear
+        }
         window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: false)
         super.init()
         webView.navigationDelegate = self
@@ -59,10 +64,12 @@ final class Renderer: NSObject, WKNavigationDelegate {
         _ = try await webView.callAsyncJavaScript("await window.seek(t); return true", arguments: ["t": t], contentWorld: .page)
     }
 
-    func snapshot() async throws -> CGImage {
+    func snapshot(width: Int = width, height: Int = height, pixelWidth: Int? = nil) async throws -> CGImage {
         let config = WKSnapshotConfiguration()
         config.rect = NSRect(x: 0, y: 0, width: width, height: height)
         config.afterScreenUpdates = true
+        // snapshotWidth is in points; the image comes out at that times the backing scale.
+        if let pixelWidth { config.snapshotWidth = NSNumber(value: Double(pixelWidth) / window.backingScaleFactor) }
         let image = try await webView.takeSnapshot(configuration: config)
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { throw URLError(.cannotDecodeContentData) }
         return cg
@@ -160,9 +167,67 @@ final class Renderer: NSObject, WKNavigationDelegate {
         print("wrote \(options.output.path) with \(cues.count) cues\(options.music.map { " and \($0.lastPathComponent)" } ?? "")")
     }
 
+    // The story's photos as PNGs, written into the output directory for the seed script.
+    func writePhotos() async throws {
+        let dir = options.output
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let photos = try await webView.callAsyncJavaScript("return await window.exportPhotos()", contentWorld: .page) as? [[String: Any]] ?? []
+        for photo in photos {
+            guard let key = photo["key"] as? String, let url = photo["png"] as? String,
+                  let comma = url.firstIndex(of: ","), let data = Data(base64Encoded: String(url[url.index(after: comma)...])) else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            let file = dir.appendingPathComponent("\(key).png")
+            try data.write(to: file)
+            print("photo \(file.lastPathComponent)")
+        }
+    }
+
+    // Named stills from video/stills.js: the window alone, 2 pixels per point, transparent, as WebP.
+    // The page is reloaded for each, since staging a still rearranges it.
+    func writeStillSet() async throws {
+        let dir = options.output
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let appearances: [(suffix: String, name: NSAppearance.Name)] = switch options.appearance {
+        case "dark": [("-dark", .darkAqua)]
+        case "both": [("", .aqua), ("-dark", .darkAqua)]
+        default: [("", .aqua)]
+        }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("quill-stills-\(ProcessInfo.processInfo.processIdentifier)")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        for name in options.stillSet {
+            for appearance in appearances {
+                webView.appearance = NSAppearance(named: appearance.name)
+                await load()
+                let staged = try await webView.callAsyncJavaScript("return await window.stageStill(name)", arguments: ["name": name], contentWorld: .page) as? [String: Any]
+                guard let w = (staged?["width"] as? NSNumber)?.intValue, let h = (staged?["height"] as? NSNumber)?.intValue,
+                      let file = staged?["file"] as? String, w <= width, h <= height else {
+                    throw StillError.staging(name)
+                }
+                let image = try await snapshot(width: w, height: h, pixelWidth: 2 * w)
+                guard image.width == 2 * w, image.height == 2 * h else { throw StillError.size(name, image.width, image.height) }
+                let png = tmp.appendingPathComponent("\(file)\(appearance.suffix).png")
+                try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: png)
+                let webp = dir.appendingPathComponent("\(file)\(appearance.suffix).webp")
+                let cwebp = Process()
+                cwebp.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                cwebp.arguments = ["cwebp", "-quiet", "-q", "90", "-alpha_q", "100", png.path, "-o", webp.path]
+                try cwebp.run()
+                cwebp.waitUntilExit()
+                guard cwebp.terminationStatus == 0 else { throw StillError.encode(webp.lastPathComponent) }
+                print("still \(webp.lastPathComponent)  \(image.width)×\(image.height)")
+            }
+        }
+    }
+
     func run() async throws {
         await load()
-        if let video = options.mux {
+        if !options.stillSet.isEmpty {
+            try await writeStillSet()
+        } else if options.exportPhotos {
+            try await writePhotos()
+        } else if let video = options.mux {
             try await writeAudio(muxing: video)
         } else if options.stills.isEmpty {
             try await writeVideo()
@@ -170,4 +235,10 @@ final class Renderer: NSObject, WKNavigationDelegate {
             try await writeStills()
         }
     }
+}
+
+enum StillError: Error {
+    case staging(String)
+    case size(String, Int, Int)
+    case encode(String)
 }

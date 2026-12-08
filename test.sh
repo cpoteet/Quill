@@ -41,6 +41,7 @@ run "JS AI output validity tests"  node --test Scripts/test-ai-output-validity.j
 run "JS evaluate tests"  node --test Scripts/test-editor-evaluate.js
 run "JS fixture validity sweep"  node --test Scripts/test-fixture-validity.js
 run "JS click seat tests"  node --test Scripts/test-click-seat.js
+run "JS showcase story tests"  node --test Scripts/test-showcase-story.js
 
 echo ""
 if [ "$FAIL" -eq 0 ]; then

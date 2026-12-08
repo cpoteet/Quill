@@ -1,30 +1,104 @@
-# Quill intro video
+# Quill intro video and product images
 
-A 60-second intro for the GitHub README and release pages. The stage is an HTML page that runs Quill's real `editor.html` inside a rebuilt window. Everything on screen is a function of one time value, `window.seek(t)`, so any frame can be rendered on its own. Design: `docs/superpowers/specs/2026-10-09-intro-video-design.md`.
+The stage is an HTML page that runs Quill's real `editor.html` inside a rebuilt window. Everything on screen is a function of one time value, `window.seek(t)`, so any frame can be rendered on its own. The same stage makes two things:
+
+- **The intro video**: 68 seconds for the site, the GitHub README and the release pages. Design: `docs/superpowers/specs/2026-10-09-intro-video-design.md`.
+- **The site's five product images**: named moments of the video, rendered as the window alone in Light and Dark. They replace screenshots of the app. Design: `docs/superpowers/specs/2026-12-06-showcase-stage-design.md`.
+
+Because the window is rebuilt, the images are checked against the real app: a Studio site seeded with the same content, captures of Quill on it, and a comparison view.
+
+## The story
+
+Everything the stage shows comes from `story.js`: the trip post (its opening, two-thirds written, and the closing section the write beat types), the other posts, pages and local drafts, the media items, categories and tags, and the Evaluate and Shorter text (recorded from the real app). Bodies are WordPress block markup, with images as `{{media:<key>:id}}` and `{{media:<key>:src}}`, which `Story.resolve` fills in. The stage loads the post through the real editor once and builds every frame on that document. `Scripts/test-showcase-story.js` (in `./test.sh`) checks every body loads as real blocks and passes WordPress's validator.
 
 ## Files
 
-- `index.html`, `stage.css`: the stage, captions and rebuilt window chrome
-- `timeline.js`: beats, camera, pointer path, toasts and audio cues
+- `index.html`, `stage.css`: the stage, captions and rebuilt window chrome (Light, and Dark for the stills)
+- `timeline.js`: beats, camera, pointer path, toasts, audio cues, and the stills
 - `editor-driver.js`: drives the real editor in its iframe (document, caret, selection overlay, menus)
 - `motion.js`: easing, keyframes and typing rhythm
+- `story.js`: the showcase content (see above)
+- `stills.js`: the five product images, each a window size, panes, moment, scroll and caret
 - `photos.js`: generated landscape images for the post and the media library
-- `preview.html`: scrubber for reviewing in a browser (serve the repo root; the `video` entry in `.claude/launch.json` does this)
-- `render/`: Swift renderer (WKWebView snapshots → AVAssetWriter, synthesized UI sounds, music mix, mux)
+- `symbols/`: the window's SF Symbols, exported by `swift Scripts/export-symbol-icons.swift` (don't edit by hand; add a symbol to the script's stage list)
+- `preview.html`: scrubber for reviewing in a browser (serve the repo root; the `video` entry in `.claude/launch.json` does this, at `http://localhost:8770/video/preview.html#t=<seconds>`)
+- `render/`: Swift renderer (WKWebView snapshots → AVAssetWriter, synthesized UI sounds, music mix, mux; stills; photo export)
+- `seed/seed.mjs`: seeds the showcase Studio site from `story.js`
+- `fidelity/`: capturing the real app and comparing it with the stills (see the last section)
 
-## Render
+Build the renderer once, and again after changing anything in `render/`:
 
 ```bash
 swiftc -O render/*.swift -o out/render
-./out/render .. out/quill-intro-silent.mp4
-./out/render .. out/quill-intro.mp4 --mux out/quill-intro-silent.mp4 --music assets/<track>
 ```
 
-- `--stills 9.5,20 --stills-dir out/stills`: PNG frames for review.
+Commands in this guide run from `video/`. Output goes to `out/`, which is gitignored.
+
+## Render the video
+
+```bash
+./out/render .. out/quill-intro-silent.mp4
+./out/render .. out/quill-intro.mp4 --mux out/quill-intro-silent.mp4 --music assets/audio.mp3
+```
+
+- `--stills 9.5,20 --stills-dir out/stills`: PNG frames for review. Times include the stage's 1-second lead, as `preview.html` shows them.
 - `--music-gain` (default 0.55) and `--effects-gain` (default 2) balance the music against the UI sounds.
 
-The video render takes about 15 minutes; re-muxing audio takes seconds. Output goes to `out/`, which is gitignored.
-
-The website plays the copy in `site/video/`, with `quill-intro-poster.webp` as its poster. After a new render, copy `out/quill-intro.mp4` to `site/video/quill-intro.mp4`, and replace `site/video/quill-intro-poster.webp` if the title card changed.
+The video render takes about 15 minutes; re-muxing audio takes seconds. The website plays the copy in `site/video/`, with `quill-intro-poster.webp` as its poster. After a new render, copy `out/quill-intro.mp4` to `site/video/quill-intro.mp4`, and replace `site/video/quill-intro-poster.webp` if the title card changed.
 
 The music track is "Smooth Jazz" by atlasaudio from [Pixabay](https://pixabay.com/music/smooth-jazz-smooth-jazz-589997/). The Pixabay license doesn't allow redistributing the file on its own, so it is gitignored. The final mux needs it: download it from that page and save it as `assets/audio.mp3`.
+
+## Render the stills
+
+The site's product images are named states of the stage, listed in `stills.js`: `hero` (`hero-editor`), `editor` (`blocks-view`), `claude` (`evaluate-view`), `offline` (`draft-view`) and `media` (`media-view`). Each still gives the window's size in points, which panes are open, the timeline moment whose content it shows, and the scroll and caret. The output is the window alone: no captions, stage or camera, on a transparent canvas with a 48-point shadow margin, at exactly 2 pixels per point, as WebP.
+
+```bash
+./out/render .. out/stills --still-set hero,editor,claude,offline,media --appearance light
+./out/render .. ../site/images --still-set hero,editor,claude,offline,media --appearance both
+```
+
+`--appearance` is `light`, `dark` (writes `<file>-dark.webp`) or `both`. The stills take seconds and don't render the video, which always stays light. Each still reloads the stage, so they don't depend on each other.
+
+If a still's size changes, update its `<img>` `width`/`height` in `site/index.html` and its canvas/window ratio in `site/style.css` (see `site/CLAUDE.md`, "Product images").
+
+Rendering the same still twice gives identical pixels; check that after changing anything the editor does asynchronously:
+
+```bash
+./out/render .. out/a --still-set hero,editor,claude,offline,media --appearance both
+./out/render .. out/b --still-set hero,editor,claude,offline,media --appearance both
+for f in out/a/*.webp; do n=$(basename "$f"); dwebp -quiet "$f" -o out/a.png; dwebp -quiet "out/b/$n" -o out/b.png; cmp -s out/a.png out/b.png && echo "same $n" || echo "DIFF $n"; done
+```
+
+The offline still's change bar is the editor's own: the stage sets the change baseline to the post as saved before Shorter rewrote its paragraph (the same bar shows in the video's offline beat).
+
+## Check the stills against the real app
+
+Three steps, needed only when the window chrome changes (in Quill or on the stage): seed the showcase site, capture Quill on it, compare.
+
+### 1. Seed the showcase site
+
+A dedicated Studio site, "Slow Miles" at `http://localhost:8883`, holds the same posts, pages, media and terms as the stage. `story.js` is the source; the site can be wiped and re-seeded at any time. It is not the testing site (`localhost:8881`) or the live site, and the seed refuses those paths.
+
+Create and start it once:
+
+```bash
+studio create --path ~/Studio/quill-showcase --name "Slow Miles"
+studio start --path ~/Studio/quill-showcase --skip-browser --skip-log-details
+```
+
+Export the photos (12 PNGs at 2400×1600, one per media item, into `out/photos/`), then seed:
+
+```bash
+./out/render .. out/photos --export-photos
+node seed/seed.mjs --site ~/Studio/quill-showcase --reset
+```
+
+`--reset` first deletes every post, page, attachment, category and tag, so running it again leaves the same content with no duplicates. The story post is created as a draft with its finished body; the other posts and pages get their own status and date. WordPress keeps its default "Uncategorized" category, so the site has one more category than the story. Local drafts live in Quill's own database, so the seed doesn't create them.
+
+### 2. Capture Quill
+
+`fidelity/capture.md` is the procedure: back up Quill's files and switch it to the showcase site (`backup-quill.sh`, `connect-showcase.sh`), capture each still's moment as `out/references/<still>[-dark].png`, and restore (`restore-quill.sh`, which must print `OK` for all four files and `credentials -> http://localhost:8881`, and exit 0). `fidelity/test-switch.sh` tests the three scripts without touching the real Quill files. Dark references need Chris to switch the system appearance; Evaluate needs his API key.
+
+### 3. Compare
+
+Open `http://localhost:8770/video/fidelity/compare.html?still=hero&appearance=light` through the `video` launch entry. It lays the reference over the still at the window's position, with an opacity slider, a difference blend and zoomed regions (sidebar, toolbar, editor, inspector). `fidelity/differences.md` records what still differs and why; update it after a pass.

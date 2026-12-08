@@ -1,7 +1,7 @@
 // Pixel-precise scrolling for framing a screenshot, which the computer-use scroll (about 38pt a
 // notch) can't do. Scrolls whatever is under (x, y), in screen points, by dy points: positive moves
 // the content up (like scrolling down). Refuses unless the window under the point is Quill's.
-// Build: swiftc -O scroll.swift -o "$S/scroll"   Run: "$S/scroll" 700 500 12
+// Build: swiftc -O video/fidelity/scroll.swift -o "$S/scroll"   Run: "$S/scroll" 700 500 12
 import CoreGraphics
 import Foundation
 

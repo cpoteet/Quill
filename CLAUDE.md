@@ -22,7 +22,7 @@ Runs every Swift and JS test. Current counts, every suite, the test-suite gotcha
 
 **The only test that runs in real WebKit**, required before release sign-off — jsdom cannot see a WebKit/jsdom divergence, and three have shipped. It also fails if a script handler in post content runs inside the editor (`Scripts/fixtures/script-sinks/`). Needs a current `./build.sh`.
 
-**Skills:** `wrap-up` (end-of-session checklist), `update-dependencies` (read-only report: `./Scripts/check-dependencies.sh`), `manual-test-pass` (runs `docs/testing-plan.md` §7 against the local Studio site), `site-screenshots` (retakes the public site's light/dark screenshots and og-image against the live site; Chris flips Light/Dark once per shot and frames any shot on request), `/release <version>`, `/wp-release <version> [prep|preflight|audit]` (checks Quill against a new WordPress release). Bundle ID is `com.siolon.quill` (was `com.quill.app` before 2.0.0).
+**Skills:** `wrap-up` (end-of-session checklist), `update-dependencies` (read-only report: `./Scripts/check-dependencies.sh`), `manual-test-pass` (runs `docs/testing-plan.md` §7 against the local Studio site), `/release <version>`, `/wp-release <version> [prep|preflight|audit]` (checks Quill against a new WordPress release). Bundle ID is `com.siolon.quill` (was `com.quill.app` before 2.0.0).
 
 **Requirements:** Swift 6.4, macOS 27, full Xcode (`build.sh` runs `actool`, which the Command Line Tools lack). `node` + `jsdom` are installed in **`Scripts/`**, not the project root, which has no `package.json` — an ad-hoc jsdom probe script must also live in `Scripts/`, or it dies with `Cannot find module 'jsdom'`.
 
@@ -91,6 +91,7 @@ Cross-cutting gotchas, full text in `docs/gotchas.md`. Titles that belong to one
 - `docs/swift-gotchas.md` — full text of the long gotchas in `API/`, `Views/Sidebar/`, `Views/Media/` and `Views/Editor/`, indexed by title in each directory's `CLAUDE.md`. A new entry over a couple of sentences goes there, with only its title in the `CLAUDE.md`
 - `docs/wordpress-release-audit.md` — once per WordPress major release, through the `wp-release` skill; each release's claims and results in `docs/wp-releases/<version>.md`
 - `docs/superpowers/specs/` and `docs/superpowers/plans/` — one spec + plan pair per feature, named by date
+- `video/README.md` — the intro video and the site's five product images, which are stills of the same stage (rendered, not screenshots); seeding the showcase Studio site and comparing the stills with the real app
 - `site/docs.html` — end-user guide, published on the site; edit it directly (no Markdown source). What belongs in it, and what doesn't, is in `site/CLAUDE.md`; read it before any guide edit
 
 **After major changes:** run `claude-md-management:revise-claude-md`. Keep this file an index — detail belongs in `docs/` or the per-directory `CLAUDE.md` files.

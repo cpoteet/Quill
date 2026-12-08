@@ -1,8 +1,13 @@
-// Rebuilds site/images/symbols/*.svg: the SF Symbols the user guide shows for
-// the window-toolbar buttons and the post status badges, one black-filled
-// vector SVG per icon. The guide draws each as a CSS mask filled with the
-// surrounding text colour (or a status colour), so it works in light and dark
-// mode alike.
+// Rebuilds two sets of SF Symbols, one black-filled vector SVG per icon:
+//
+// - site/images/symbols/*.svg: what the user guide shows for the window-toolbar
+//   buttons and the post status badges.
+// - video/symbols/*.svg: every symbol in the intro video's rebuilt window (its
+//   toolbar, sidebar tabs and search, media filters, inspector), which also
+//   makes the site's product images.
+//
+// Both draw each icon as a CSS mask filled with the surrounding text colour (or
+// a status colour), so it works in light and dark mode alike.
 //
 //   swift Scripts/export-symbol-icons.swift
 //
@@ -26,6 +31,11 @@
 //
 // Anything else that comes out as a bitmap stops the script rather than
 // shipping a raster.
+//
+// The stage list mirrors the same toolbar calls plus the sidebar's tab icons
+// (AppState), its search field and status filter, the media filters
+// (MediaFilter.icon), the media inspector's copy button and the Evaluate panel's
+// row chevron.
 //
 // The toolbar list mirrors the Image(systemName:) calls on the window toolbar
 // in SidebarView, PostEditorView (including publishButtonIcon) and
@@ -67,11 +77,51 @@ let symbols: [(id: String, name: String, kind: Kind)] = [
 /// Matched by eye against macOS's own rendering at 8x.
 let clearance = 1.0
 
+let stageSymbols: [(id: String, name: String, kind: Kind)] = [
+    // Window toolbar
+    ("sidebar-left", "sidebar.left", .plain),
+    ("refresh", "arrow.clockwise", .plain),
+    ("new", "plus", .plain),
+    ("menu-chevron", "chevron.down", .plain),
+    ("save-locally", "tray.and.arrow.down", .plain),
+    ("revert", "arrow.uturn.backward", .plain),
+    ("preview", "eye", .plain),
+    ("share", "square.and.arrow.up", .plain),
+    ("publish-draft", "icloud.and.arrow.up", .plain),
+    ("publish-update", "arrow.up.circle", .plain),
+    ("publish", "paperplane", .plain),
+    ("outline", "list.bullet.indent", .plain),
+    ("sidebar-right", "sidebar.right", .plain),
+    ("back", "chevron.backward", .plain),
+    // Sidebar
+    ("tab-posts", "doc.text", .plain),
+    ("tab-pages", "doc.plaintext", .plain),
+    ("tab-drafts", "pencil", .plain),
+    ("tab-media", "photo", .plain),
+    ("search", "magnifyingglass", .plain),
+    ("filter", "line.3.horizontal.decrease.circle", .plain),
+    // Media filters
+    ("media-all", "photo.on.rectangle.angled", .plain),
+    ("media-images", "photo", .plain),
+    ("media-documents", "doc", .plain),
+    ("media-audio", "waveform", .plain),
+    ("media-video", "film", .plain),
+    // Inspector and Evaluate
+    ("copy", "doc.on.doc", .plain),
+    ("row-chevron", "chevron.right", .plain),
+    // Status badges
+    ("status-draft", "pencil.circle.fill", .cutout),
+    ("status-publish", "checkmark.circle.fill", .cutout),
+    ("status-local", "tray.circle.fill", .cutout),
+]
+
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 let outputDir = root.appendingPathComponent("site/images/symbols")
+let stageDir = root.appendingPathComponent("video/symbols")
 let work = FileManager.default.temporaryDirectory.appendingPathComponent("quill-symbol-icons-\(getpid())")
 try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
 try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+try FileManager.default.createDirectory(at: stageDir, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: work) }
 
 func fail(_ message: String) -> Never {
@@ -182,9 +232,10 @@ func cutOut(_ cut: CGPath, from base: CGPath) -> String {
 }
 
 // Every file is built before any is written, so a failure leaves the old icons in place.
-var files: [(name: String, svg: String)] = []
-for (id, name, kind) in symbols {
-    let pdf = work.appendingPathComponent("\(id).pdf"), raw = work.appendingPathComponent("\(id).svg")
+var files: [(url: URL, svg: String)] = []
+for (dir, id, name, kind) in symbols.map({ (outputDir, $0.id, $0.name, $0.kind) }) + stageSymbols.map({ (stageDir, $0.id, $0.name, $0.kind) }) {
+    let tag = dir == stageDir ? "stage-\(id)" : id
+    let pdf = work.appendingPathComponent("\(tag).pdf"), raw = work.appendingPathComponent("\(tag).svg")
     MainActor.assumeIsolated { renderPDF(name, kind: kind, to: pdf) }
     convert(pdf, to: raw)
     let svg = try String(contentsOf: raw, encoding: .utf8)
@@ -226,9 +277,9 @@ for (id, name, kind) in symbols {
     </svg>
 
     """
-    files.append(("\(id).svg", out))
+    files.append((dir.appendingPathComponent("\(id).svg"), out))
 }
 for file in files {
-    try file.svg.write(to: outputDir.appendingPathComponent(file.name), atomically: true, encoding: .utf8)
+    try file.svg.write(to: file.url, atomically: true, encoding: .utf8)
 }
-print("wrote \(symbols.count) icons to \(outputDir.path)")
+print("wrote \(symbols.count) icons to \(outputDir.path) and \(stageSymbols.count) to \(stageDir.path)")
