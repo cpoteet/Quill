@@ -4992,6 +4992,29 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - **Toasts are short.** An error toast shows for about 6 s and the featured-image "wasn't set" toast for 2–3 s; take a screenshot every second, not every five.
 - Restore `credentials.json` and `ai_settings.json` byte-for-byte after §7.1 or §7.11 (keep a copy before you start; Quill rewrites the files with a different key order), quit the installed `/Applications/Quill.app` if it opened (a `quill://` URL launches it when only the dev build is running), and revoke the application passwords the pass created.
 
+### Rebuilding the testing site
+
+The testing site is Studio's site in `~/Dev/Studio`, at `http://localhost:8881`: a local copy of the live blog (title "Siolon", about 650 posts, the `editorial` theme and the blog's plugins), WordPress 7.1.5 on PHP 8.4. Its content is disposable: no check depends on a particular post, and agents may edit or delete anything on it. Nothing records how it was first made, so keep a backup to rebuild from:
+
+```bash
+cd ~/Dev/Studio && studio export ~/Backups/quill-testing-site.zip
+```
+
+**From the backup:**
+
+```bash
+studio create --path ~/Dev/Studio --name "Siolon" --php 8.4 --skip-browser
+cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
+```
+
+**Without a backup:** create the site as above, export the live blog's content from its WordPress admin (Tools → Export, All content), then `studio wp plugin install wordpress-importer --activate` and `studio wp import <export.xml> --authors=create`. The importer fetches media from the live site's URLs; that only reads from production. Theme and plugins don't matter to the checks.
+
+**Then:**
+- **The port.** Studio picks it; there is no option to set one. If the new site isn't at 8881, change every place that names it (`grep -rln 8881 CLAUDE.md .claude Scripts video/fidelity docs`), including `CLAUDE.md`, the `manual-test-pass` and `wp-release` skills, `Scripts/wp-release-preflight.sh`, `Scripts/wp-release-checks.sh` and the fidelity scripts in `video/fidelity/`.
+- **Connect Quill** the way the `manual-test-pass` skill's setup does it (a new application password written straight into `credentials.json`).
+- **The extras, only when a check needs them:** the second site (`studio create --path ~/Studio/codex --name codex`, used at port 8882 above), the fault injector (`Scripts/qa-fault-injector.php`, copied in per check) and WP-Cron off (`DISABLE_WP_CRON` in `wp-config.php`, per check, restored afterwards).
+- **The showcase site** ("Slow Miles", port 8883) is separate and rebuilt from the repo: `video/README.md`, "Seed the showcase site".
+
 ### 7.1 Authentication & onboarding
 
 **First run.** Move `~/Library/Application Support/Quill/credentials.json` and `ai_settings.json` aside before these checks (never delete them), and put them back afterwards. Dev and release builds both register `quill://`. Chunk 1 of the onboarding plan checked this on 2026-10-02: with an installed copy also declaring the scheme and launched first, every callback still reached the dev build, and each running copy kept one window. After a pass, revoke the "Quill on {Mac} ({date and time})" application passwords it created on the site's profile.

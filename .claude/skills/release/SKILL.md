@@ -182,6 +182,16 @@ Check every page in `site/` against the new release:
 2. **Download links:** every `Download` link must be exactly `https://github.com/cpoteet/Quill/releases/latest/download/Quill.zip` (`grep -n 'releases/' site/*.html`).
 3. **Stale statements:** for each item in the release notes, `grep -n` the site for the old behavior, labels and names, and correct every hit. Include the install, first-launch, requirements and update sections of `index.html` and `docs.html`.
 4. **Contents links:** every `href="#…"` on a page you edited must still resolve to an `id` on that page.
+5. **Stills are current:** the homepage's images are rendered from the video stage with the real editor in it, and nothing else notices when an editor change leaves them behind. Render them to a scratch folder and compare the pixels with what the site ships (renders are deterministic, so any difference is real):
+
+   ```bash
+   cd video && swiftc -O render/*.swift -o out/render   # only if render/ changed since the last build
+   out=$(mktemp -d)
+   ./out/render .. "$out" --still-set hero,editor,media,claude,published,editorPhone,mediaPhone,claudePhone,publishedPhone --appearance both
+   for f in "$out"/*.webp; do n=$(basename "$f"); dwebp -quiet "$f" -o "$out/a.png"; dwebp -quiet "../site/images/$n" -o "$out/b.png"; cmp -s "$out/a.png" "$out/b.png" || echo "STALE $n"; done
+   ```
+
+   No `STALE` lines → go on. Otherwise show the user each stale still beside the shipped one (open both PNGs) and ask before replacing them; on a yes, render into `../site/images` with the same `--still-set`, then run `node Scripts/build-live-demo.js` and `./test.sh` from the repo root. A difference in chrome rather than editor content means the stage needs updating first (`video/README.md`, "After a UI change").
 
 List every change you made, and anything that looks wrong but isn't clearly stale, as a question for the user.
 

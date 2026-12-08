@@ -48,6 +48,16 @@ The video render takes about 15 minutes; re-muxing audio takes seconds. The webs
 
 The music track is "Smooth Jazz" by atlasaudio from [Pixabay](https://pixabay.com/music/smooth-jazz-smooth-jazz-589997/). The Pixabay license doesn't allow redistributing the file on its own, so it is gitignored. The final mux needs it: download it from that page and save it as `assets/audio.mp3`.
 
+## After a UI change
+
+The site's images and the live demo come from this stage, not from screenshots (the old `site-screenshots` skill is retired). What a change to Quill needs depends on where it lands:
+
+- **The editor** (`editor.html` and the scripts it loads): the stage and the demo load the real editor, so nothing needs editing. Re-render the stills ("Render the stills", both commands) and rebuild the demo (`node Scripts/build-live-demo.js`). `./test.sh` fails while the demo is stale; nothing catches stale stills except the release skill's stills check, so re-render whenever the editor changes what a still shows.
+- **The window chrome** (sidebar, toolbar, inspector, Evaluate panel, Media grid, anything SwiftUI): the stage rebuilds it in HTML, so it doesn't follow on its own. Change `index.html`'s `#window` and `stage.css` to match, check them against the real app ("Check the stills against the real app"), then re-render the stills, rebuild the demo and, if the video should show it, re-render the video.
+- **The story or a still's framing:** edit `story.js` or `stills.js`, then re-render and rebuild. A still whose size changes needs its `width`/`height` in `site/index.html` and its `--canvas`/`--window` updated (`site/CLAUDE.md`, "Product images").
+
+Chris approves a still before it replaces one on the site.
+
 ## Render the stills
 
 The site's product images are named states of the stage, listed in `stills.js`: `hero` (`hero-editor`), `editor` (`blocks-view`), `media` (`media-view`), `claude` (`evaluate-view`) and `published` (`published-view`), the homepage's hero and its four steps. Each of the four step stills has a phone close-up, `editorPhone`, `mediaPhone`, `claudePhone` and `publishedPhone` (`*-phone`): the same still with a `crop`, a region of the window at its full size written out alone, with no margin or shadow. A window can't be narrower than Quill's own 900-point minimum, so phones get a detail of a real-size window rather than a narrow one. A still with `half` (the hero) also gets a 1-pixel-per-point twin, `<file>-1x(-dark).webp`, for the site's `srcset`. Each still gives the window's size in points, which panes are open, the timeline moment whose content it shows, and the scroll and caret. The output is the window alone: no captions, stage or camera, on a transparent canvas with a 48-point shadow margin, at exactly 2 pixels per point, as WebP.
