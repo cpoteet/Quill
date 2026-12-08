@@ -359,6 +359,29 @@ test('aHeadingWithNothingUnderItHasNoSectionDelete', () => {
   assert.notEqual(G.deleteTarget(row('A', s), s), null)
 })
 
+test('deleteTargetIsNilForARowTheSnapshotNoLongerLists', () => {
+  // A row kept from an older snapshot, its block gone: the delete must not reach another block.
+  const stale = row('c', post())
+  const shorter = snapshot([p(0, 'Intro'), p(1, 'a')], { rev: 4 })
+  assert.equal(G.deleteTarget(stale, shorter), null)
+})
+
+test('aSelectionTheListNeverHadIsDroppedAfterADelete', () => {
+  const before = rows(snapshot([p(0, 'a'), p(1, 'b')]))
+  const removed = { from: 0, to: 1 }
+  const after = G.rows(snapshot([p(0, 'b')], { rev: 2, removed }), before)
+  const unknown = max(before) + 100
+  assert.equal(G.selectionAfterRemoval(unknown, before, after, removed), null)
+})
+
+test('deletingEveryBlockSelectsTheEmptyParagraphLeftInTheirPlace', () => {
+  const before = rows(snapshot([p(0, 'a'), p(1, 'b')]))
+  const removed = { from: 0, to: 2 }
+  const after = G.rows(snapshot([p(0, '')], { rev: 2, removed }), before)
+  assert.ok(!ids(before).includes(after[0].id), 'the new paragraph takes no deleted row\'s ID')
+  assert.equal(G.selectionAfterRemoval(before[1].id, before, after, removed), after[0].id)
+})
+
 // Pane
 
 test('glyphShapesMatchTheEditorGrip', () => {
