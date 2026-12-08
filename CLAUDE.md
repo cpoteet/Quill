@@ -92,6 +92,7 @@ Cross-cutting gotchas, full text in `docs/gotchas.md`. Titles that belong to one
 - `docs/wordpress-release-audit.md` — once per WordPress major release, through the `wp-release` skill; each release's claims and results in `docs/wp-releases/<version>.md`
 - `docs/superpowers/specs/` and `docs/superpowers/plans/` — one spec + plan pair per feature, named by date
 - `video/README.md` — the intro video and the site's five product images, which are stills of the same stage (rendered, not screenshots); seeding the showcase Studio site and comparing the stills with the real app
+- `video/README.md`, "The live demo" — the homepage's live editor: sources in `video/demo/`, generated into `site/demo/` by `node Scripts/build-live-demo.js` (never edit `site/demo/`; `./test.sh` fails when it is stale). Preview it with the `site` launch entry, `http://localhost:8771/`
 - `site/docs.html` — end-user guide, published on the site; edit it directly (no Markdown source). What belongs in it, and what doesn't, is in `site/CLAUDE.md`; read it before any guide edit
 
 **After major changes:** run `claude-md-management:revise-claude-md`. Keep this file an index — detail belongs in `docs/` or the per-directory `CLAUDE.md` files.

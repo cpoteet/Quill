@@ -20,6 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="images/quill-icon.svg" type="image/svg+xml">
+  <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 
@@ -46,22 +47,27 @@
         </div>
         <p class="hero__facts"><span class="hero__facts-pair"><span class="hero__fact">Free</span><span class="hero__fact">macOS 27</span></span><wbr><span class="hero__facts-pair"><span class="hero__fact">Self-hosted WordPress 7+</span><span class="hero__fact">Notarized by Apple</span></span></p>
       </div>
-      <div class="hero__window">
-        <picture>
-          <source srcset="images/hero-editor-dark.webp" media="(prefers-color-scheme: dark)">
-          <img
-            src="images/hero-editor.webp"
-            alt="Quill's editor with a trip post, Above the Tree Line, open at its day-by-day tabs and two columns of packing lists, and the site's posts in the sidebar"
-            class="hero__window-img"
-            width="2272"
-            height="1552"
-          >
-        </picture>
+      <div class="hero__demo">
+        <p class="hero__demo-label"><span class="hero__demo-dot" aria-hidden="true"></span>Try it: this is Quill’s real editor, running in your browser.</p>
+        <a class="hero__demo-skip" href="#after-demo">Skip the live demo</a>
+        <div class="hero__window">
+          <picture>
+            <source srcset="images/hero-editor-dark.webp" media="(prefers-color-scheme: dark)">
+            <img
+              src="images/hero-editor.webp"
+              alt="Quill's editor with a trip post, Above the Tree Line, open at its day-by-day tabs and two columns of packing lists, and the site's posts in the sidebar"
+              class="hero__window-img"
+              width="2272"
+              height="1552"
+            >
+          </picture>
+        </div>
+        <p class="hero__demo-note">Type in the post, switch posts in the sidebar, drag blocks in the Outline, run Evaluate, publish. Nothing leaves this page. <button type="button" id="demo-reset" class="hero__demo-reset">Reset</button></p>
       </div>
     </div>
   </section>
 
-  <div class="features">
+  <div class="features" id="after-demo">
     <section class="lead">
       <div class="lead__inner">
         <div class="lead__intro">
@@ -266,5 +272,6 @@
   <script src="tour.js"></script>
   <script src="disclosure.js"></script>
   <script src="download.js"></script>
+  <script src="live-demo.js" defer></script>
 </body>
 </html>

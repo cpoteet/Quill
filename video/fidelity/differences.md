@@ -39,3 +39,18 @@ Geometry now matches to within about 2 pt nearly everywhere: window chrome, side
 - Uploaded date and URL are the story's (Oct 9, 2026 at 6:12 PM; `slowmiles.example/…/2026/10/`), not the capture's (the day the showcase site was seeded; `localhost:8883/…/2026/12/`). File size is the real PNG's (3.6 MB).
 - The two-line Alt Text and Caption boxes are about 1 pt taller each than Quill's text fields, so the rows from Filename down sit up to 4 pt lower.
 - Tile captions in Dark are a shade darker than the reference's secondary label.
+
+## Live demo: Outline
+
+The demo's Outline pane (`video/demo/outline-panel.js`, `demo.css`) against Quill's on the trip post, 1040×680, Light and Dark (`video/out/demo/outline[-dark].png`, captured with `video/fidelity/demo-capture.swift`, over `video/out/references/outline[-dark].png`; compare with `compare.html?image=../out/demo/outline.png&reference=../out/references/outline.png`). After the 2026-12-07 pass the header, both dividers, the pane colour, the row pitch (24 pt), the marker, label and current-row bar positions and every ink match to within a pixel at 2x.
+
+- **The list's own reorder drag.** Quill drags with the List's native drag image; the demo dims the row and draws a 2-pt amber line at the gap. Neither shows in a still.
+- **The ⌘ section tint, VoiceOver's custom actions and undo from the pane** are not in the demo (out of scope).
+- **Hover.** The real List shows no hover; neither does the demo. The editor in the reference shows a block grip where the pointer was; the demo's capture has no pointer.
+
+## Live demo: masthead
+
+The demo's masthead against Quill's (`masthead[-dark].png` is the Pages tab, `masthead-drafts[-dark].png` the Drafts tab). After the pass the top padding (52-pt toolbar plus 72), the 48-pt rows, the row fill (`.fill.quaternary`, measured 2.7%), the 20-pt status symbol, the text indent and the label inks (85% and 50% Light, 85% and 55% Dark) match.
+
+- **What it lists differs by design.** Quill's captures show the showcase site with no icon, `localhost`, and one Continue Writing row (the story post, the only local draft `connect-showcase.sh` installs); on Pages, none, so Quill says "Select a page to edit". The demo shows the story's site icon and `slowmiles.example`, and the story's three local drafts and its page draft. With an icon the title sits 1 pt lower than Quill's iconless one.
+- **The Pages list rows.** Quill lists the seeded pages with their status alone (`Draft`, `Published`) and in its own order; the demo shows the story's meta with dates (`Oct 7, 2026 · Draft`), as the video's Posts list does. Not changed: the story's pages carry dates for the seed, and the live demo shows the story as written.

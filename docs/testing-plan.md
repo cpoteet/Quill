@@ -40,8 +40,11 @@ This document is the authoritative reference for Quill's automated test suite an
 22. **JS fixture validity sweep** — `node --test Scripts/test-fixture-validity.js` (78 tests — same validator, over every fixture)
 23. **JS click seat tests** — `node --test Scripts/test-click-seat.js` (25 tests — `click-seat.js` in pure Node, `_seatForPress` in jsdom against a stubbed view)
 24. **JS showcase story tests** — `node --test Scripts/test-showcase-story.js` (10 tests — `video/story.js`, the intro video's and the site's showcase content, loaded in the editor and checked by WordPress's validator)
+25. **JS live demo build tests** — `node --test Scripts/test-live-demo-build.js` (4 tests — `site/demo/` equals a fresh `node Scripts/build-live-demo.js`, the editor copy is the source plus one Content-Security-Policy line, every generated page carries its policy and no `eval(`, and the window has none of the stage's video-only parts)
+26. **JS live demo model tests** — `node --test Scripts/test-live-demo-model.js` (20 tests — `video/demo/demo-model.js`: the demo's lists, Continue Writing by `Masthead.leads`, opening from the masthead, the publish button, saves and toasts, the inspector, AI availability)
+27. **JS live demo outline tests** — `node --test Scripts/test-live-demo-outline.js` (38 tests — `video/demo/outline-model.js`, ported test for test from `OutlineModelTests.swift`, and `outline-panel.js`'s glyphs against the editor grip's)
 
-`test.sh` runs them in that order and stops nothing early — every suite runs, and the summary line reports how many of the twenty-four passed.
+`test.sh` runs them in that order and stops nothing early — every suite runs, and the summary line reports how many of the twenty-seven passed.
 
 If either layer fails, `test.sh` exits non-zero and reports which suite failed.
 
@@ -80,6 +83,28 @@ widget-decoration keystroke drop and the empty-caret `<br>` — have the same sh
 ### Paste in real WebKit (after changing paste handling)
 
 `Scripts/paste-harness/harness.swift` pastes real clipboards into the bundled `editor.html` with a native `paste:`, so WebKit's own sanitizer runs first, which no jsdom suite can reproduce. Its modes, and how to check its output with WordPress's validator, are in `Scripts/fixtures/paste/README.md`. Run it after any change to `cleanPastedHTML`, the paste hooks or the carrier. It uses the system pasteboard. Its `quill` mode copies and pastes every corpus fixture inside the editor: 28 of 29 come back byte-for-byte. `accordion-block` does not, because its copy never reaches the pasteboard in the harness; the result is identical at the commit before the copy-provenance change, so it is a harness quirk, not an editor bug. It is also where WebKit was seen running ProseMirror's own paste handler on the editor element before a listener on that element, which jsdom does not show, so the copy, cut and paste listeners are on `document` in the capture phase (`docs/paste.md`).
+
+### The live demo in real browsers (before a release, and after changing `video/demo/`)
+
+The homepage's live demo (`site/demo/`, `video/README.md`, "The live demo") has no automated browser test: the suites above check the build, the model and the Outline's geometry in Node. Serve the site with the `site` launch entry (`http://localhost:8771/`) and go through this list in **Safari** (required; it is the engine Quill's own editor runs in), then **Chrome** and **Firefox**, each at 1120 px or wider, in Light and then in Dark:
+
+- [ ] The still shows first, then the live window replaces it without the page moving; at under 1120 px, and with JavaScript off, only the still shows (no label, note or skip link).
+- [ ] Crossing 1120 px with an edit in place swaps to the still and back, and the edit is still there.
+- [ ] Flipping the system appearance with the window showing switches the chrome and the editor together; a Make Shorter result waiting for Accept is discarded.
+- [ ] Type in the post, including ⌘B and ⌘I.
+- [ ] Switch to another post and back: the edit is there with its change bar; ⌘Z right after a switch leaves the post as it loaded.
+- [ ] Pages and Drafts show the masthead; a Continue Writing row opens its item and switches tabs.
+- [ ] Insert Image opens the picker and inserts the photo with its caption; paste a screenshot: it appears with no placeholder left behind.
+- [ ] Paste a YouTube link on its own line (an embed card) and HTML with a remote image: the Network tab shows no request off the site from the demo frames.
+- [ ] Outline: drag a block, ⌘-drag (Ctrl in Chrome and Firefox off a Mac) a heading with its section, and Delete Block from the right-click menu.
+- [ ] Evaluate shows the recorded review with its note; Make Shorter on the opening paragraph, then Accept; Make Shorter is disabled on any other paragraph.
+- [ ] Post Settings → Status → Published, then Publish: the toast, the row's meta and the status icon change.
+- [ ] Save a local draft to WordPress: it moves to the top of Posts.
+- [ ] Reset brings back the untouched post.
+- [ ] Tab from "Watch the one-minute tour" reaches "Skip the live demo"; Esc in the editor moves focus to Reset.
+- [ ] Scroll to the end of the post with the wheel over the editor: the page scrolls on.
+
+Chromium was checked in Claude's browser pane on 2026-12-07; Safari and Firefox are still to do.
 
 ### A whole site against WordPress's parsers (once per WordPress release)
 
@@ -4462,6 +4487,35 @@ The story feeds the intro video, the site's stills, the seeded showcase Studio s
 - `the lists match the demo` — 6 posts, 4 pages, 3 local drafts (one a page), one draft page.
 - `no filler copy`, `every media reference resolves`.
 
+## JS live demo build tests (4 tests)
+
+File: `Scripts/test-live-demo-build.js` · builds with `Scripts/build-live-demo.js`
+
+`site/demo/` is committed and generated; these fail when it is stale or loses its Content-Security-Policy.
+
+- `site/demo matches a fresh build` — a build into a temporary folder has the same files, byte for byte.
+- `editor copy is the source plus one CSP line` — removing the policy line leaves `Sources/QuillKit/Resources/editor.html` exactly.
+- `every generated html page carries its CSP` — the window and editor pages carry theirs, and no generated page or script contains `eval(`.
+- `the window has no stage-only parts` — none of the video's preview, back button, upload pill, drag ghost, pointer, captions, opening or closing; the editor frame points at `editor/editor.html`.
+
+## JS live demo model tests (20 tests)
+
+File: `Scripts/test-live-demo-model.js` · module: `video/demo/demo-model.js`
+
+The demo's state without a DOM, each rule as the app has it.
+
+- Lists and opening: `createState …`, `open from a masthead row switches tab`, `showTab opens the tab's last opened item, or nothing`, `stashing unchanged content clears the stash`.
+- Continue Writing (`Masthead.leads`): `leads for drafts`, `leads for pages`, `leads for posts`, `leads for media are none`, `a stashed published page leads pages`.
+- Publishing (`PostEditorView`): `publishButton covers the five states`, `saving a local post moves it to posts`, `saving a local page moves it to pages`, `publishing the trip post`, `switching a published post to draft`, `a save makes the stashed content the saved content`, `saving locally keeps the draft where it is`.
+- Inspector: `inspector holds one pane`, `leaving the Media tab closes the media inspector`.
+- AI replays: `aiEnabled is the trip post only`, `shorter only on the untouched paragraph`.
+
+## JS live demo outline tests (38 tests)
+
+File: `Scripts/test-live-demo-outline.js` · modules: `video/demo/outline-model.js`, `outline-panel.js`
+
+`OutlineModel` is a function-for-function port of `OutlineGeometry` (`OutlineModel.swift`), and these are `OutlineModelTests.swift`'s tests of it, with the same names, inputs and expected values: row identity (10), the ⌘ section tint (3), drags (5), keyboard section and block moves (6), row labels (3) and deleting (10, with removal and insertion mapping). Tests of Swift-only API (decoding, VoiceOver text, announcements, focus requests, AppKit drawing) are not ported. `glyphShapesMatchTheEditorGrip` checks `outline-panel.js`'s glyph shapes against `blockGlyphSVG` in `block-grip.js`, as the Swift suite checks `OutlinePanel`'s. A change to `OutlineModel.swift` needs the same change in `outline-model.js` and its test here.
+
 ## JS passthrough tests (65 tests)
 
 File: `Scripts/test-editor-passthrough.js`
@@ -6134,6 +6188,7 @@ The automatable Swift and JS layers are covered. The remaining gaps require a li
 - **Flushes, Preview and upload placement in `PostEditorView` (§7.4, §7.8, §7.9, §7.20):** the quit wait, the `flushPendingContent` call sites, Preview's `writeBlockedReason` check and its `updateFootnotes` call, and the upload placement closures' post and window checks are private view state. `window.flushContent`, `EditorCoordinator.flushPendingContent`, `updateFootnotes`'s request and the not-inserted message are tested; the wiring is manual.
 - **The Outline's ⌃⌘O focus hand-off (§7.3):** `toggleOutline`, `resetOutline()` and `outlineFocusRequested` are private view state, and whether the list takes focus depends on the `List` being mounted when `OutlinePanel` reads the request. `OutlinePanel.focusRequestOutcome` is unit-tested; the open → close → reopen sequence (regression row 359) is manual.
 - **A pasted image's real upload (§7.28):** the editor's `uploadPastedImages` message is checked in jsdom and in real WebKit (the harness answers each token itself), `PastedImage.decode`, `PastedImage.forgetScript` and the extension sniffing are unit-tested, the undo and redo of the source swap are checked in jsdom, and the upload loop is the one drops use. The round trip to a live media library, the pill and the source swap after it are manual, and need a test site: pasting an image uploads it.
+- **The homepage's live demo in a browser:** its build, model and Outline geometry are tested in Node; everything a visitor does with it (typing, switching, the picker, pasting, publishing, the Outline, Esc and the skip link, the threshold and the appearance flip) is the manual list under "The live demo in real browsers".
 - **UI flows, SwiftUI/AppKit rendering, WKWebView bridge interactions, conflict detection, autosave restoration, AI result panel visual correctness:** Documented in §7, run before each release.
 
 ## Test suite gotchas

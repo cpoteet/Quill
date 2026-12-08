@@ -164,6 +164,8 @@ onto it" — its children are still replayed.
 - Tiptap 3's StarterKit adds Link, Underline, TrailingNode and ListKeymap, and all four must stay off
 - In Tiptap 3 an inherited `this.parent()` runs once per `.extend()` layer, so a wrapped extension repeats its own override
 - The Outline acts on the editor while keyboard focus is in the native pane, so it never focuses the editor and scrolls by hand
+- `pushContentToSwift()` returns `footnotes: '[]'` once the post has been edited
+- ProseMirror prevents the default of every Enter and Esc, so `defaultPrevented` can't say whether the editor used the key
 
 ## Cross-cutting gotchas that apply here
 

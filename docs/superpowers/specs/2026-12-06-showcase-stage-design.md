@@ -158,6 +158,16 @@ Chris wants the homepage's main image to be a **live, clickable demo**, like the
 
 1. **This project: stage and story.** The richer post, dark-mode chrome, fidelity against the real app, the stills. Projects 2 and 3 depend on it.
 2. **Live demo.** Approved by Chris on 2026-12-06 after the spike. The real `editor.html`, live and editable, inside the rebuilt window, with a few panels around it. Nothing is ever sent anywhere.
+   - **Status (2026-12-07): built, uncommitted, awaiting Chris's review and his manual Safari pass.** Plan: `docs/superpowers/plans/2026-12-07-live-demo.md`. Sources in `video/demo/`, generated into `site/demo/` by `node Scripts/build-live-demo.js` (`video/README.md`, "The live demo").
+   - **Decisions taken 2026-12-07, which replace the matching lines below:**
+     - **Wording:** above the window, "Try it: this is Quill’s real editor, running in your browser."; under it, "Type in the post, switch posts in the sidebar, drag blocks in the Outline, run Evaluate, publish. Nothing leaves this page." and a Reset button.
+     - **Evaluate and Shorter are in the first version**, as replays of the recorded output on the trip post only: Evaluate always (labelled as recorded), Make Shorter only on the untouched opening paragraph.
+     - **The media inspector shows**, display only, when a photo is selected.
+     - **Publishing uses the Status popup** (Draft and Published); the rest of Post Settings is display only.
+     - **Light/Dark follows the visitor**, including a switch while the page is open.
+     - **"Nothing leaves" is enforced** by a Content-Security-Policy on every generated page.
+     - **The live window needs 1120 px** (the window plus the hero's padding); narrower windows and phones get the still.
+     - **Browsers:** no automated browser test (Chris declined Playwright); each change is checked in Chromium in Claude's browser pane, and a manual checklist in `docs/testing-plan.md` covers Safari, Chrome and Firefox.
    - **Placement: below the headline.** The whole window sits under the hero text, centred, not in today's side-by-side slot. The window is 1040×680 and an editor you can type in must not be cropped, which the side slot does.
    - **In the first version:**
      - **Clickable sidebar tabs, as the app behaves.** Posts opens the story post by default. Every row in Posts, Pages and Drafts opens its item. Pages and Drafts show the masthead page (`MastheadView`: site name, address, Continue Writing by `Masthead.leads`'s rules) until a row is opened, and a Continue Writing entry opens its item, switching tabs as `openFromMasthead` does. Media shows the photo grid; a photo can be selected, with no inspector. Each item keeps the visitor's edits while they switch between items (`pushContentToSwift` returns the HTML and footnotes to stash); a reload resets everything.
@@ -174,7 +184,7 @@ Chris wants the homepage's main image to be a **live, clickable demo**, like the
      - **It doesn't trap the page.** The window is shorter than the screen, and the page scrolls on once the post reaches its end.
      - **Keyboard users can tab past it** rather than being caught in the editor.
    - **Unchanged from before:** follows the visitor's Light/Dark setting once project 1's dark chrome exists (until then the editor is pinned light, as the spike does); must work in Safari, Chrome and Firefox, and any editor fix for other engines must not change the app's behaviour.
-   - **The spike (2026-12-06, throwaway, uncommitted, in `video/spike-live-demo/`).** It loads the stage's `#window` markup and `stage.css` from `video/` rather than copying them, and loads the story post through `setContent(html, footnotesJSON)`. Every block in it (lead image, pull quote, Tabs, Columns, table, footnote, gallery, Accordion) came through as a modeled block, with no passthrough cards. What it showed:
+   - **The spike (2026-12-06, throwaway, never committed; deleted 2026-12-07 once `video/demo/` replaced it).** It loads the stage's `#window` markup and `stage.css` from `video/` rather than copying them, and loads the story post through `setContent(html, footnotesJSON)`. Every block in it (lead image, pull quote, Tabs, Columns, table, footnote, gallery, Accordion) came through as a modeled block, with no passthrough cards. What it showed:
      - **No bridge stub was needed** beyond three handlers the editor calls unguarded (`checkSpelling`, `triggerGenerate`, `triggerEvaluate`); everything else is guarded with `?.`, so the editor's own fallbacks run.
      - **Toolbar buttons that call the app do nothing in a browser:** Image, Gallery, the gallery's "Edit…", Spell, Custom HTML. The first version must catch or hide each one; Insert Image is the one that gets a real picker.
      - **The editor follows the page into dark mode** while the rebuilt chrome stays light; `color-scheme: light` on the iframe did not stop it in Chrome. The spike drops the editor's dark `@media` rules from outside; the real demo gets dark chrome instead.

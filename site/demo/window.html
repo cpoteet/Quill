@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src blob: data:; media-src 'self' data: blob:; frame-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Quill’s editor, live</title>
+  <!-- The homepage's live demo. Generated into site/demo/ by Scripts/build-live-demo.js, which puts the
+       stage's #window (video/index.html) at the marker below and a Content-Security-Policy after the charset. -->
+  <link rel="stylesheet" href="stage.css">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<div id="window">
+
+          <aside id="sidebar">
+            <div class="traffic"><i></i><i></i><i></i></div>
+            <div class="glass-btn" id="btn-sidebar">
+              <i class="sf sf-sidebar-left"></i>
+            </div>
+            <div class="glass-btn" id="btn-refresh">
+              <i class="sf sf-refresh"></i>
+            </div>
+            <div class="glass-btn wide" id="btn-new">
+              <i class="sf sf-new"></i>
+              <i class="sf sf-menu-chevron chev"></i>
+            </div>
+
+            <nav class="tabs">
+              <div class="tab" data-tab="posts">
+                <i class="sf sf-tab-posts"></i>
+                <span>Posts</span>
+              </div>
+              <div class="tab" data-tab="pages">
+                <i class="sf sf-tab-pages"></i>
+                <span>Pages</span>
+              </div>
+              <div class="tab" data-tab="drafts">
+                <i class="sf sf-tab-drafts"></i>
+                <span>Drafts</span>
+              </div>
+              <div class="tab" data-tab="media">
+                <i class="sf sf-tab-media"></i>
+                <span>Media</span>
+              </div>
+            </nav>
+
+            <div class="filter-btn"><i class="sf sf-filter"></i></div>
+            <div class="search-field"><i class="sf sf-search"></i><span id="search-label">Search Drafts</span></div>
+
+            <div class="side-list" data-list="drafts">
+              <div class="row selected" id="draft-row">
+                <div class="row-title" id="draft-row-title">Untitled</div>
+                <div class="row-meta"><i class="dot" id="draft-row-dot"></i><span id="draft-row-meta">Post Draft</span></div>
+              </div>
+            </div>
+
+            <div class="side-list" data-list="posts">
+              <div class="row selected" id="post-row">
+                <div class="row-title">Above the Tree Line</div>
+                <div class="row-meta"><i class="dot" id="post-row-dot"></i><span id="post-row-meta">Oct 9, 2026 · Draft</span></div>
+              </div>
+              <div class="row"><div class="row-title">Packing Light for Two Nights</div><div class="row-meta"><i class="dot published"></i>Sep 28, 2026 · Published</div></div>
+              <div class="row"><div class="row-title">What a Wet Spring Taught Me</div><div class="row-meta"><i class="dot published"></i>Sep 12, 2026 · Published</div></div>
+              <div class="row"><div class="row-title">The Case for Slow Miles</div><div class="row-meta"><i class="dot published"></i>Aug 30, 2026 · Published</div></div>
+              <div class="row"><div class="row-title">Notes from the Lakeshore Loop</div><div class="row-meta"><i class="dot published"></i>Aug 14, 2026 · Published</div></div>
+              <div class="row"><div class="row-title">Paper Maps Still Win</div><div class="row-meta"><i class="dot published"></i>Jul 29, 2026 · Published</div></div>
+            </div><div class="side-list" data-list="pages"></div>
+
+            <div class="side-list" data-list="media">
+              <div class="filter selected" data-filter="all"><i class="sf sf-media-all"></i>All Media</div>
+              <div class="filter" data-filter="images"><i class="sf sf-media-images"></i>Images</div>
+              <div class="filter"><i class="sf sf-media-documents"></i>Documents</div>
+              <div class="filter"><i class="sf sf-media-audio"></i>Audio</div>
+              <div class="filter"><i class="sf sf-media-video"></i>Video</div>
+            </div>
+          </aside>
+
+          <main id="content">
+            <section id="editor-view">
+              <div id="title-row">
+                <span id="status-icon">
+                  <i class="sf sf-status-local st st-local"></i>
+                  <i class="sf sf-status-draft st st-draft"></i>
+                  <i class="sf sf-status-publish st st-publish"></i>
+                </span>
+                <span id="post-title"><span id="post-title-text"></span><span id="title-caret" class="ui-caret"></span><span id="title-placeholder">Title</span></span>
+              </div>
+              <iframe id="editor-frame" src="editor/editor.html" title="Editor"></iframe>
+              
+              <div id="toast" class="hud"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"></circle><path d="m5 8.2 2 2 4-4.2"></path></svg><span id="toast-text"></span></div>
+              <div id="ai-bar" class="hud">
+                <span class="btn" id="ai-accept"><svg viewBox="0 0 12 12"><path d="m2.5 6.3 2.3 2.3 4.7-5"></path></svg>Accept</span>
+                <span class="btn" id="ai-discard"><svg viewBox="0 0 12 12"><path d="m3 3 6 6M9 3 3 9"></path></svg>Discard</span>
+              </div>
+            </section>
+
+            <section id="media-view">
+              <div id="media-grid"></div>
+              
+              
+            </section>
+          <section id="masthead-view"></section></main>
+
+          <aside id="inspector">
+            <div id="eval-panel" class="panel">
+              <div class="panel-head">Content Evaluation</div>
+              <div id="eval-loading"><span class="spinner"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Reviewing…</div>
+              <div id="eval-body">
+                <p>The opening is vivid and the pacing suits a trip report. The gear list in the accordion is a useful aside.</p>
+                <ol>
+                  <li>“The last mile” arrives before anything about the climb. One sentence on the route would set it up.</li>
+                  <li>Name the lake in the first paragraph so readers can find it on a map.</li>
+                  <li>Add alt text to the photo so screen readers can describe it.</li>
+                </ol>
+                <div class="eval-rows">
+                  <div>Fixes<span>3 ›</span></div>
+                  <div>Ideas<span>2 ›</span></div>
+                  <div>Facts to Check<span>1 ›</span></div>
+                </div>
+              </div>
+              <div id="eval-footer"><span class="btn"><i class="sf sf-refresh"></i>Re-evaluate</span></div>
+            </div>
+
+            <div id="media-panel" class="panel">
+              <div class="section-label">Title</div>
+              <div class="value-box" id="mi-title"></div>
+              <div class="section-label">Alt Text</div>
+              <div class="value-box" id="mi-alt"></div>
+              <div class="section-label">Caption</div>
+              <div class="value-box" id="mi-caption"></div>
+              <hr>
+              <div class="section-label">Filename</div>
+              <div class="value" id="mi-file"></div>
+              <div class="section-label">Type</div>
+              <div class="value">PNG</div>
+              <div class="section-label">Dimensions</div>
+              <div class="value">2400 × 1600 px</div>
+              <div class="section-label">File Size</div>
+              <div class="value" id="mi-size"></div>
+              <div class="section-label">Uploaded</div>
+              <div class="value" id="mi-date"></div>
+              <div class="section-label">URL</div>
+              <div class="url-row"><span id="mi-url"></span><i class="sf sf-copy"></i></div>
+            </div>
+
+            <div id="settings-panel" class="panel">
+              <div id="settings-scroll">
+                <div class="section-label">Status</div>
+                <div class="popup" id="status-popup"><span id="status-value">Draft</span><svg viewBox="0 0 10 14"><path d="m2.5 5 2.5-2.5L7.5 5M2.5 9l2.5 2.5L7.5 9"></path></svg></div>
+                <div class="section-label">Publish Date</div>
+                <div class="toggle-row">Schedule<span class="switch"><i></i></span></div>
+                <div class="section-label">Categories</div>
+                <div class="field">Filter or add categories…</div>
+                <div class="list-box" id="categories">
+                  <div class="check" data-cat="gear"><i></i>Gear</div>
+                  <div class="check" data-cat="hiking"><i></i>Hiking</div>
+                  <div class="check" data-cat="photography"><i></i>Photography</div>
+                  <div class="check" data-cat="trail-notes"><i></i>Trail Notes</div>
+                  <div class="check" data-cat="travel"><i></i>Travel</div>
+                </div>
+                <div class="section-label">Tags</div>
+                <div class="tokens" id="tags"></div>
+                <div class="field" id="tag-field"><span id="tag-text"></span><span id="tag-caret" class="ui-caret"></span><span id="tag-placeholder">Filter or add tags…</span></div>
+                <div class="list-box" id="tag-list"></div>
+                <div class="section-label">Featured Image</div>
+                <div id="featured-empty">
+                  <span class="btn" id="btn-choose">Choose…</span>
+                  <span class="hint">or drop an image here</span>
+                </div>
+                <div id="featured-set">
+                  <img id="featured-img" alt="">
+                  <div class="btn-row"><span class="btn">Replace…</span><span class="btn">Remove</span></div>
+                </div>
+              </div>
+            </div>
+          <div id="outline-panel" class="panel"></div></aside>
+
+          <div id="toolbar-right">
+            <div class="glass-group" id="actions-local">
+              <div class="glass-icon" id="btn-save-local"><i class="sf sf-save-locally"></i></div>
+              <div class="glass-icon" id="btn-save-wp"><i class="sf sf-publish-draft"></i></div>
+            </div>
+            <div class="glass-group" id="actions-remote">
+              <div class="glass-icon" id="btn-revert"><i class="sf sf-revert"></i></div>
+              <div class="glass-icon"><i class="sf sf-preview"></i></div>
+              <div class="glass-icon" id="btn-share"><i class="sf sf-share"></i></div>
+              <div class="glass-icon" id="btn-publish">
+                <i class="sf sf-publish-draft ico-draft"></i>
+                <i class="sf sf-publish ico-publish"></i>
+                <i class="sf sf-publish-update ico-update"></i>
+              </div>
+            </div>
+            <div class="glass-group" id="view-group">
+              <div class="glass-icon" id="btn-outline"><i class="sf sf-outline"></i></div>
+              <div class="glass-icon" id="btn-inspector"><i class="sf sf-sidebar-right"></i></div>
+            </div>
+            <div id="tooltip">Save to WordPress</div>
+          </div>
+
+          <div id="status-menu" class="menu">
+            <div class="item" data-status="draft"><span class="tick">✓</span>Draft</div>
+            <div class="item">Pending Review</div>
+            <div class="item" data-status="publish">Published</div>
+            <div class="item">Scheduled</div>
+            <div class="item">Private</div>
+          </div>
+
+          <div id="context-menu" class="menu">
+            <div class="item">Cut</div>
+            <div class="item">Copy</div>
+            <div class="item">Paste</div>
+            <hr>
+            <div class="item">Make Longer</div>
+            <div class="item" id="menu-shorter">Make Shorter</div>
+            <div class="item">Rephrase</div>
+            <div class="item">Fix Spelling &amp; Grammar</div>
+            <hr>
+            <div class="item">Convert to Table</div>
+            <div class="item">Convert to List</div>
+          </div>
+
+          
+
+          
+        </div>
+  <script src="photos.js"></script>
+  <script src="story.js"></script>
+  <script src="stills.js"></script>
+  <script src="demo-model.js"></script>
+  <script src="outline-model.js"></script>
+  <script src="outline-panel.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>

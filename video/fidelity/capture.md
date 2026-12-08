@@ -57,6 +57,18 @@ Sizes are each still's `points` in `stills.js`. Move the pointer out of the wind
 
 Capture each with `screencapture -o -l<id> -x video/out/references/<still>[-dark].png` and check the size is exactly 2 × the still's points.
 
+## The live demo
+
+The live demo's own panes have references too, at its 1040×680 window: `outline` (the trip post with the Outline open), `masthead` (Pages, nothing open) and `masthead-drafts` (Drafts, nothing open: Quill's Pages masthead lists nothing here, because the only local draft is the story post), each Light and Dark, captured as above. The demo side comes from a WKWebView, not a screenshot, served by the `site` launch entry:
+
+```bash
+swiftc -O video/fidelity/demo-capture.swift -o video/out/demo-capture
+video/out/demo-capture http://localhost:8771/demo/window.html video/out/demo/outline.png light "toggleInspector('outline'); await new Promise(r => setTimeout(r, 800))"
+video/out/demo-capture http://localhost:8771/demo/window.html video/out/demo/masthead-drafts-dark.png dark "showTab('drafts')"
+```
+
+The script is run in the page once the demo has drawn, so it can call the demo's own functions. Compare any pair with `compare.html?image=../out/demo/outline.png&reference=../out/references/outline.png`; both are the window alone, so they need no offset.
+
 ## What the references showed (for the fidelity pass)
 
 - The real sidebar is wider than the stage's 236 points, and the content column starts further right.

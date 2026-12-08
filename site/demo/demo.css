@@ -1,0 +1,178 @@
+/* The live demo's own styles, over the stage's (stage.css). The page is the window alone on a transparent
+   canvas with a 48-point margin for its shadow, as the hero still is; the homepage lays it over the still. */
+
+/* The site is `light dark`; an iframe whose scheme differs from its page's gets an opaque backdrop. */
+:root { color-scheme: light dark; }
+
+html, body { background: transparent; margin: 0; overflow: hidden; }
+
+#window {
+  left: 48px;
+  top: 48px;
+  width: 1040px;
+  height: 680px;
+  cursor: default;
+  /* body.still's window shadow in stage.css (the demo can't use body.still: it hides the menus and HUDs). */
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 16px 32px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  #window { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.6), 0 16px 32px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25); }
+}
+
+#sidebar, #title-row, #toolbar-right, .menu, .hud { -webkit-user-select: none; user-select: none; }
+
+/* stage.css hides these with opacity alone, which the video animates. Here a closed one must not take
+   clicks either, so closed means hidden; .open shows it. */
+#window .panel, #window .menu, #window .hud, #window #tooltip { visibility: hidden; }
+#window .panel.open, #window .menu.open, #window .hud.open, #window #tooltip.open { visibility: visible; opacity: 1; }
+#window .hud { transform: translateX(-50%); }
+
+/* One view at a time in the content column: the editor, the media grid or the masthead. */
+#editor-view, #media-view, #masthead-view { visibility: hidden; }
+#media-view { opacity: 1; overflow-y: auto; }
+#media-grid { padding-bottom: 16px; }
+#window[data-view="editor"] #editor-view,
+#window[data-view="media"] #media-view,
+#window[data-view="masthead"] #masthead-view { visibility: visible; }
+
+/* The status icon shows the open item's status. */
+#status-icon .st { opacity: 0; }
+#window[data-status="local"] #status-icon .st-local,
+#window[data-status="draft"] #status-icon .st-draft,
+#window[data-status="publish"] #status-icon .st-publish { opacity: 1; }
+
+#title-placeholder, #title-caret, #btn-revert, #btn-share, #tag-caret, #tag-list:empty { display: none; }
+
+/* The local pair (save locally, Save to WordPress) or the remote group (preview, share, publish). */
+#actions-local, #actions-remote { visibility: hidden; }
+#window[data-view="editor"][data-status="local"] #actions-local,
+#window[data-view="editor"][data-status="draft"] #actions-remote,
+#window[data-view="editor"][data-status="publish"] #actions-remote { visibility: visible; }
+#window[data-status="publish"] #btn-share { display: flex; }
+#window[data-view="masthead"] #view-group { visibility: hidden; }
+
+/* The publish button's symbol follows the status Post Settings holds (DemoModel.publishButton). */
+#window #btn-publish .sf { display: none; }
+#window[data-publish-icon="publish-draft"] #btn-publish .ico-draft,
+#window[data-publish-icon="publish"] #btn-publish .ico-publish,
+#window[data-publish-icon="publish-update"] #btn-publish .ico-update { display: block; }
+
+.row, .tab, .tile, .glass-icon, .glass-btn, .popup, .menu .item { cursor: default; }
+.glass-icon:active, .glass-btn:active { background: rgba(0, 0, 0, 0.08); }
+
+/* Menus: a disabled item is dimmed and never highlights; the tick marks the current choice. */
+#window .menu .item:not(.disabled):hover { background: var(--amber); color: #fff; }
+#window .menu .item.disabled { opacity: 0.35; }
+/* Keyboard focus on the window's own controls (the editor draws its own). */
+#window [tabindex="0"]:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+#window .row:focus-visible, #window .mh-row:focus-visible, #window .tile:focus-visible { outline-offset: -2px; }
+#status-menu .tick { display: none; }
+#status-menu .item.checked::before { content: "✓"; position: absolute; left: 7px; font-size: 11px; }
+
+/* Evaluate and Make Shorter replay recorded output: each says so. */
+#eval-body .eval-note { margin-bottom: 12px; font-size: 11.5px; line-height: 15px; color: var(--secondary); }
+#eval-footer.busy { opacity: 0.45; }
+#ai-bar .ai-caption { padding: 0 6px 0 8px; font-size: 12px; color: var(--secondary); }
+
+/* The stage draws its spinner frame by frame; here it turns on its own, in eight steps. */
+.spinner i { transform: rotate(calc(var(--i) * 45deg)); opacity: calc(0.25 + var(--i) * 0.1); }
+.spinner i:nth-child(1) { --i: 0; } .spinner i:nth-child(2) { --i: 1; } .spinner i:nth-child(3) { --i: 2; } .spinner i:nth-child(4) { --i: 3; }
+.spinner i:nth-child(5) { --i: 4; } .spinner i:nth-child(6) { --i: 5; } .spinner i:nth-child(7) { --i: 6; } .spinner i:nth-child(8) { --i: 7; }
+.spinner { animation: demo-spin 0.8s steps(8) infinite; }
+@keyframes demo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* The Outline pane (OutlinePanel.swift): header, an inset list of 13-pt rows with the grip's markers, and
+   a count. Quill draws the selection as a pale amber wash while the list has focus (ListSelectionBackground,
+   amberWash(.selection)), the system's unemphasized grey otherwise; the current block gets a 3-pt accent bar. */
+#outline-panel {
+  --ol-wash: rgba(199, 119, 0, 0.20);
+  --ol-bar: #c77700;
+  display: flex;
+  flex-direction: column;
+  padding: 52px 0 0;
+}
+#outline-panel .ol-head { padding: 10px 16px; font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--hairline); }
+#outline-panel .ol-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
+#outline-panel .ol-list { padding: 10px 0 6px; outline: none; }
+#outline-panel .ol-empty { padding: 40px 24px; text-align: center; color: var(--secondary); }
+#outline-panel .ol-empty:empty { display: none; }
+#outline-panel .ol-foot { padding: 6px 16px; font-size: 10px; line-height: 13px; color: var(--secondary); border-top: 1px solid var(--hairline); white-space: pre; }
+.ol-row { position: relative; display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 10px; padding: 0 10px 0 6px; border-radius: 6px; font-size: 13px; color: var(--label); white-space: nowrap; }
+.ol-row.selected { background: var(--row-unfocused); }
+#outline-panel.ol-focused .ol-row.selected { background: var(--ol-wash); }
+.ol-row.current::before { content: ""; position: absolute; left: -2px; top: 5px; bottom: 5px; width: 3px; border-radius: 1.5px; background: var(--ol-bar); }
+.ol-row.dragging { opacity: 0.45; }
+.ol-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ol-label.heading { font-weight: 600; }
+.ol-mark { flex: 0 0 22px; height: 14px; display: flex; align-items: center; justify-content: center; color: var(--secondary); font-weight: 600; line-height: 1; }
+.ol-glyph svg { width: 13px; height: 13px; }
+.ol-mark-plain { font-size: 11px; letter-spacing: 0.02em; }
+.ol-mark-pilcrow { font-size: 13px; transform: translateY(-0.8px); }
+.ol-mark-braces { font-size: 11px; letter-spacing: 0.02em; transform: translateY(-0.7px); }
+.ol-mark-bullet { font-size: 16px; }
+.ol-mark-pullquote { font-size: 19px; transform: translateY(3px); }
+.ol-mark-caps { font-size: 13px; font-variant-caps: all-small-caps; letter-spacing: 0.04em; }
+.ol-drop { position: absolute; left: 16px; right: 16px; height: 2px; border-radius: 1px; background: var(--ol-bar); display: none; pointer-events: none; }
+.ol-drop.shown { display: block; }
+.ol-menu { min-width: 200px; }
+
+/* Insert Image: the story's photos in a popover styled as the window's menus. */
+#image-picker { width: 360px; padding: 8px; }
+.picker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.picker-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px; border: 0; border-radius: 7px; background: none; font: inherit; color: var(--secondary); }
+.picker-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 5px; display: block; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
+.picker-tile span { font-size: 10px; line-height: 13px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-tile:hover, .picker-tile:focus-visible { background: var(--fill-quaternary); color: var(--label); outline: none; }
+.picker-tile:focus-visible img { box-shadow: 0 0 0 2px var(--amber); }
+
+@media (prefers-color-scheme: dark) {
+  #window .glass-icon:active, #window .glass-btn:active { background: rgba(255, 255, 255, 0.12); }
+  .picker-tile img { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12); }
+  /* Dark: the pane paints the window background, and Color.accentLine is the brighter outline amber. */
+  #outline-panel { --ol-wash: rgba(191, 128, 30, 0.28); --ol-bar: #f0b450; background: #1e1e1e; }
+  .ol-row { color: rgba(255, 255, 255, 0.85); }
+  .ol-mark, #outline-panel .ol-empty { color: rgba(255, 255, 255, 0.55); }
+  #outline-panel .ol-foot { color: rgba(255, 255, 255, 0.34); }
+}
+
+/* MastheadView: what Quill shows in a list with nothing open (site name and icon, Continue Writing). Its
+   scroll view starts under the 52-pt toolbar, then pads 72 pt; text is the system's label colours (85% and
+   50% ink, 55% in Dark), not the stage's pure black, and rows sit on .fill.quaternary (measured 2.7%). */
+#window {
+  --fill-quaternary: rgba(0, 0, 0, 0.027);
+  --tertiary: rgba(0, 0, 0, 0.26);
+  --separator: rgba(0, 0, 0, 0.12);
+  --mh-ink: rgba(0, 0, 0, 0.85);
+  --mh-secondary: rgba(0, 0, 0, 0.5);
+}
+#masthead-view { position: absolute; inset: 0; overflow: auto; background: #fff; }
+.mh { max-width: 544px; margin: 0 auto; padding: 124px 32px 48px; display: flex; flex-direction: column; gap: 22px; }
+.mh-head { display: flex; align-items: center; gap: 12px; }
+.mh-icon { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.15); }
+.mh-name { font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--mh-ink); }
+.mh-host { margin-top: 2px; color: var(--mh-secondary); }
+.mh-group { display: flex; flex-direction: column; gap: 6px; }
+.mh-label { font-size: 11px; font-weight: 600; color: var(--mh-secondary); }
+.mh-rows { border-radius: 10px; overflow: hidden; background: var(--fill-quaternary); }
+.mh-row { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.mh-row:hover { background: var(--fill-quaternary); }
+.mh-row + .mh-row::before { content: ""; position: absolute; left: 40px; right: 0; top: 0; height: 0.5px; background: var(--separator); }
+.mh-badge { --s: 1.25; } /* a 20-pt status symbol */
+.mh-text { flex: 1; min-width: 0; }
+.mh-title { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--mh-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mh-detail { margin-top: 2px; font-size: 11px; line-height: 14px; color: var(--mh-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mh-chev { width: 9px; height: 9px; flex: none; color: var(--tertiary); stroke-width: 2; }
+
+@media (prefers-color-scheme: dark) {
+  #window {
+    --fill-quaternary: rgba(255, 255, 255, 0.027);
+    --tertiary: rgba(255, 255, 255, 0.25);
+    --separator: rgba(255, 255, 255, 0.12);
+    --mh-ink: rgba(255, 255, 255, 0.85);
+    --mh-secondary: rgba(255, 255, 255, 0.55);
+  }
+  #masthead-view { background: #1e1e1e; }
+  .mh-icon { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.15); }
+}

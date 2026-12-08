@@ -534,6 +534,123 @@ kbd {
   margin: calc(-100% * 96 / 2080);
 }
 
+/* The live demo (live-demo.js, site/demo/): at 1120 px and wider, Quill's real editor in an iframe over
+   the still, which stays as the stand-in while it loads and below that width. The label, skip link and
+   note take their space before the swap (html.js is set in <head>) and show with .hero--live, so the swap
+   never moves the page. With JS off they never show. */
+.hero__demo {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.hero__window {
+  position: relative;
+}
+
+.hero__demo-label,
+.hero__demo-skip,
+.hero__demo-note,
+.hero__demo-frame {
+  display: none;
+}
+
+.hero__demo-label {
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-ink-60);
+}
+
+.hero__demo-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.hero__demo-note {
+  margin-top: 10px;
+  max-width: 760px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-ink-60);
+  text-align: center;
+}
+
+.hero__demo-reset {
+  font: inherit;
+  color: var(--color-accent-text);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hero__demo-reset:hover {
+  color: var(--color-accent-hover);
+}
+
+/* The window page is the 1040×680 window plus a 48 px shadow margin on every side, as the still is. */
+.hero__demo-frame {
+  position: absolute;
+  left: -48px;
+  top: -48px;
+  width: 1136px;
+  height: 776px;
+  border: 0;
+  background: transparent;
+  color-scheme: light dark;
+}
+
+@media (min-width: 1120px) {
+  html.js .hero__demo-label { display: flex; }
+  html.js .hero__demo-note { display: block; }
+  html.js .hero__demo-frame { display: block; }
+
+  /* Visually hidden until focused; then a small pill above the window's corner. */
+  html.js .hero__demo-skip {
+    display: block;
+    position: absolute;
+    left: calc(50% - 520px);
+    top: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  html.js .hero__demo-skip:focus-visible {
+    width: auto;
+    height: auto;
+    clip-path: none;
+    z-index: 2;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--color-card);
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  }
+
+  html.js .hero:not(.hero--live) :is(.hero__demo-label, .hero__demo-skip, .hero__demo-note, .hero__demo-frame) {
+    visibility: hidden;
+  }
+
+  .hero--live .hero__window picture {
+    visibility: hidden;
+  }
+}
+
 .hero__selected {
   background: linear-gradient(var(--color-selection), var(--color-selection)) no-repeat;
   background-size: 100% 100%;

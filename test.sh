@@ -42,6 +42,9 @@ run "JS evaluate tests"  node --test Scripts/test-editor-evaluate.js
 run "JS fixture validity sweep"  node --test Scripts/test-fixture-validity.js
 run "JS click seat tests"  node --test Scripts/test-click-seat.js
 run "JS showcase story tests"  node --test Scripts/test-showcase-story.js
+run "JS live demo build tests"  node --test Scripts/test-live-demo-build.js
+run "JS live demo model tests"  node --test Scripts/test-live-demo-model.js
+run "JS live demo outline tests"  node --test Scripts/test-live-demo-outline.js
 
 echo ""
 if [ "$FAIL" -eq 0 ]; then

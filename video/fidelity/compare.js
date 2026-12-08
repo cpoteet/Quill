@@ -3,6 +3,9 @@
 // reference (video/out/references/<still>[-dark].png) is the window alone, captured with
 // `screencapture -o -l<id>` at 2x. Both are 2 pixels per point, so the reference sits at the margin.
 // ?stills=<dir> reads the stage stills from another folder (for example ../../site/images).
+// ?image=<path>&reference=<path> compares any two images instead, both the window alone at the same scale
+// (the live demo's panes against Quill's: compare.html?image=../out/demo/outline.png&reference=../out/references/outline.png).
+// &offset=<px> places the reference that many pixels in from the image's corner (default 0).
 
 const params = new URLSearchParams(location.search)
 const state = {
@@ -13,6 +16,7 @@ const state = {
   region: params.get('region') || 'whole',
 }
 const stillsDir = params.get('stills') || '../out/stills'
+const pair = params.get('image') && params.get('reference') ? { image: params.get('image'), reference: params.get('reference'), offset: Number(params.get('offset') || 0) } : null
 
 const $ = sel => document.querySelector(sel)
 const frame = $('#frame')
@@ -34,7 +38,32 @@ function regions(still) {
   }
 }
 
+// Any two images: the region is the whole image, zoomed to fit the view's width.
+function syncPair() {
+  if (stage.getAttribute('src') !== pair.image) stage.src = pair.image
+  if (reference.getAttribute('src') !== pair.reference) reference.src = pair.reference
+  reference.style.left = `${pair.offset}px`
+  reference.style.top = `${pair.offset}px`
+  reference.style.opacity = String(state.opacity / 100)
+  frame.classList.toggle('difference', state.difference)
+  const w = stage.naturalWidth || 1
+  const h = stage.naturalHeight || 1
+  const view = $('#view')
+  const scale = Math.min(1, view.clientWidth / w)
+  frame.style.width = `${w}px`
+  frame.style.height = `${h}px`
+  frame.style.transform = `scale(${scale})`
+  frame.style.marginBottom = `${h * (scale - 1)}px`
+  frame.style.marginRight = `${w * (scale - 1)}px`
+  $('#opacity').value = String(state.opacity)
+  $('#opacity-value').textContent = `${state.opacity}%`
+  $('#difference').setAttribute('aria-pressed', String(state.difference))
+  for (const id of ['#still', '#appearance', '#region']) $(id).closest('label, .group').hidden = true
+  $('#note').textContent = `${pair.image} over ${pair.reference} · ${w}×${h} px · ${Math.round(scale * 100)}%`
+}
+
 function sync() {
+  if (pair) return syncPair()
   const still = STILLS[state.still]
   const suffix = state.appearance === 'dark' ? '-dark' : ''
   const stageSrc = `${stillsDir}/${still.file}${suffix}.webp`
@@ -92,6 +121,7 @@ $('#difference').addEventListener('click', () => { state.difference = !state.dif
 document.querySelectorAll('#appearance button').forEach(b => b.addEventListener('click', () => { state.appearance = b.dataset.value; sync() }))
 document.querySelectorAll('#region button').forEach(b => b.addEventListener('click', () => { state.region = b.dataset.value; sync() }))
 window.addEventListener('resize', sync)
-missing(stage, 'stage still')
+missing(stage, pair ? 'image' : 'stage still')
+stage.addEventListener('load', sync)
 missing(reference, 'reference')
 sync()

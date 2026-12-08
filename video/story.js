@@ -132,6 +132,8 @@ ${column('Left at home', ['The second stove', 'A camp chair, after a long argume
     meta: 'Oct 9, 2026 · Draft',
     status: 'draft',
     type: 'post',
+    editedAt: '2026-10-09T19:42:00',
+    edited: '30 minutes ago',
     opening: { html: opening, footnotes },
     closing,
     finished: () => ({ html: opening.replace(FOOTNOTES, closing.html + '\n\n' + FOOTNOTES), footnotes }),
@@ -178,7 +180,8 @@ ${column('Left at home', ['The second stove', 'A camp chair, after a long argume
     )),
   ]
 
-  // `edited` is the phrase the masthead's Continue Writing shows, as Masthead.editedPhrase words it.
+  // `edited` is the phrase the masthead's Continue Writing shows, as Masthead.editedPhrase words it, and
+  // `editedAt` the moment it stands for (the live demo orders Continue Writing by it, against Story.now).
   const drafts = [
     item('winter-gear', 'Winter Gear, Revisited', 'Post Draft', 'local', 'post', doc(
       B.p('Half a list, started on the train home. The plan is to go through every piece of winter gear and decide what earns its place.'),
@@ -186,14 +189,14 @@ ${column('Left at home', ['The second stove', 'A camp chair, after a long argume
       B.list(['The heavy mittens', 'Insulated bottle covers']),
       B.h2('Not sure yet'),
       B.p('The second pair of gaiters. The thermos that leaks a little.'),
-    ), { edited: '2 hours ago' }),
+    ), { edited: '2 hours ago', editedAt: '2026-10-09T18:12:00' }),
     item('workshop-dates', 'Workshop Dates', 'Page Draft', 'local', 'page', doc(
       B.p('Map-and-compass afternoons for 2027. Dates go here once the library confirms the room.'),
       B.list(['March: the basics, indoors', 'April: a short walk on the lakeshore trail', 'May: a full day off-trail'], true),
-    ), { edited: 'yesterday' }),
+    ), { edited: 'yesterday', editedAt: '2026-10-08T17:00:00' }),
     item('ridge-dusk', 'Ridge Walk at Dusk', 'Post Draft', 'local', 'post', doc(
       B.p('Notes for a short piece about the evening walk along the east ridge: the light, the wind dropping, the town coming on below.'),
-    ), { edited: 'Sep 30' }),
+    ), { edited: 'Sep 30', editedAt: '2026-09-30T19:00:00' }),
   ]
 
   const pages = [
@@ -206,7 +209,7 @@ ${column('Left at home', ['The second stove', 'A camp chair, after a long argume
       B.list(['One-person tent, 1.1 kg', 'Quilt, rated to −5 °C', 'Closed-cell foam pad']),
       B.h2('Kitchen'),
       B.list(['Titanium pot and a spoon', 'Canister stove (the small one)']),
-    ), { edited: '3 days ago' }),
+    ), { edited: '3 days ago', editedAt: '2026-10-06T10:00:00' }),
     item('trip-reports', 'Trip Reports', 'Mar 18, 2026 · Published', 'publish', 'page', doc(
       B.p('Every trip, newest first. Most are weekend loops within three hours of home.'),
     )),
@@ -239,6 +242,10 @@ ${column('Left at home', ['The second stove', 'A camp chair, after a long argume
 
   return {
     site: { name: 'Slow Miles', host: 'slowmiles.example' },
+    // The story's own day: the live demo dates saves with it, and its Continue Writing phrases are
+    // relative to `now`, so every list agrees with "edited 30 minutes ago".
+    today: 'Oct 9, 2026',
+    now: '2026-10-09T20:12:00',
     media,
     // Upload order: the photo the media beat drops in goes last, so it is the newest item, first in
     // Quill's newest-first grid (the stage's and the seeded site's alike).

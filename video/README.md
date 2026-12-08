@@ -71,6 +71,17 @@ for f in out/a/*.webp; do n=$(basename "$f"); dwebp -quiet "$f" -o out/a.png; dw
 
 The offline still's change bar is the editor's own: the stage sets the change baseline to the post as saved before Shorter rewrote its paragraph (the same bar shows in the video's offline beat).
 
+## The live demo
+
+The homepage's hero is Quill's real editor, live, in this stage's window: `site/demo/`, which `site/live-demo.js` loads at 1120 px and wider (`site/CLAUDE.md`, "Live demo"). Design: `docs/superpowers/plans/2026-12-07-live-demo.md`.
+
+- **Sources** are in `demo/`: `window.html` (the page; the build puts the stage's `#window` at its marker), `demo.css`, `demo.js` (the controller and the stub for the app's side of the editor's bridge), `demo-model.js` (lists, Continue Writing, publishing, AI availability), `outline-model.js` (a port of `OutlineGeometry`) and `outline-panel.js` (the Outline pane).
+- **Preview** the homepage with it through the `site` launch entry, at `http://localhost:8771/` (the page alone: `/demo/window.html`).
+- **Build** with `node Scripts/build-live-demo.js` (from the repo root). It writes all of `site/demo/` from `demo/`, the stage (`index.html`'s `#window`, `stage.css`, `symbols/`, `story.js`, `photos.js`, `stills.js`) and `editor.html` with the scripts it loads. Never edit `site/demo/`; rebuild after changing any of those, including `story.js`. `./test.sh` fails when it is stale.
+- **Nothing leaves the page.** Every generated page carries a Content-Security-Policy that allows only the site itself and `data:`/`blob:`, so a pasted link or remote image is blocked, not fetched. The policy also rules out `eval`, so the demo reaches the editor only through its `window.*` functions and the DOM.
+- **Tests:** `Scripts/test-live-demo-build.js` (the copy is fresh, the policies are in place), `test-live-demo-model.js` and `test-live-demo-outline.js` (ported from `OutlineModelTests.swift`), all in `./test.sh`. There is no automated browser test; the release checklist in `docs/testing-plan.md` ("The live demo in real browsers") covers Safari, Chrome and Firefox by hand.
+- **Fidelity:** `fidelity/demo-capture.swift` captures the demo's window at 2x in WebKit after a staging script, to compare with Quill (`fidelity/capture.md`, "The live demo").
+
 ## Check the stills against the real app
 
 Three steps, needed only when the window chrome changes (in Quill or on the stage): seed the showcase site, capture Quill on it, compare.
