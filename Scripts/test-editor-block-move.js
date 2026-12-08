@@ -80,6 +80,7 @@ function move(from, to, gap) {
 const block = (name, inner, attrs) =>
   `<!-- wp:${name}${attrs ? ' ' + attrs : ''} -->\n${inner}\n<!-- /wp:${name} -->`
 const P = text => block('paragraph', `<p>${text}</p>`)
+const KEEP = block('paragraph', '<p id="keep"></p>', '{"anchor":"keep"}')
 const H = (level, text) => block('heading', `<h${level} class="wp-block-heading">${text}</h${level}>`, level === 2 ? '' : `{"level":${level}}`)
 const SEP = block('separator', '<hr class="wp-block-separator has-alpha-channel-opacity"/>')
 
@@ -278,6 +279,16 @@ describe('footnotes and undo', () => {
     load([P('A'), P('')].join('\n\n'))
     assert.deepEqual(types(), ['paragraph', 'paragraph'])
     assert.equal(win.generatedTrailingIndex(doc(), TRAILING()), -1)
+  })
+
+  test('an anchored empty paragraph after a final table is not treated as generated (#35)', () => {
+    load([P('A'), SAMPLES.find(s => s.type === 'table').html, P('text'), KEEP].join('\n\n'))
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph', 'paragraph'])
+    const at = win.topLevelPos(doc(), 2)
+    editor.view.dispatch(editor.state.tr.delete(at, at + doc().child(2).nodeSize))
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'])
+    assert.equal(win.generatedTrailingIndex(doc(), TRAILING()), -1)
+    assert.match(saved(), /<!-- wp:paragraph \{"anchor":"keep"\} -->\s*<p id="keep"><\/p>/)
   })
 
   test('the footnotes list stays the last child after any move', () => {

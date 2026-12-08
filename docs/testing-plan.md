@@ -20,13 +20,13 @@ This document is the authoritative reference for Quill's automated test suite an
 2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (76 tests — pure Node, compared against WordPress's own parser)
 3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (154 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
-5. **JS editor tests** — `node --test Scripts/test-editor.js` (299 tests via Node's built-in runner + jsdom)
+5. **JS editor tests** — `node --test Scripts/test-editor.js` (300 tests via Node's built-in runner + jsdom)
 6. **JS editor bridge tests** — `node --test Scripts/test-editor-bridge.js` (46 tests — live Tiptap editor in jsdom; `window.flushContent`, `window.insertImage`'s caption, `window.setContent`'s undo history and `closeLeakingTags`)
 7. **JS editor keyboard tests** — `node --test Scripts/test-editor-keyboard.js` (186 tests — live Tiptap editor in jsdom)
 8. **JS gallery tests** — `node --test Scripts/test-editor-gallery.js` (73 tests — live Tiptap editor in jsdom)
 9. **JS container tests** — `node --test Scripts/test-editor-containers.js` (758 tests — live Tiptap editor in jsdom)
-10. **JS block move tests** — `node --test Scripts/test-editor-block-move.js` (124 tests — live Tiptap editor in jsdom; `block-move.js`, `block-grip.js` and the moves, grip and drop wiring in `editor.html`)
-11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (78 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
+10. **JS block move tests** — `node --test Scripts/test-editor-block-move.js` (125 tests — live Tiptap editor in jsdom; `block-move.js`, `block-grip.js` and the moves, grip and drop wiring in `editor.html`)
+11. **JS outline tests** — `node --test Scripts/test-editor-outline.js` (79 tests — live Tiptap editor in jsdom; `outline.js` and the Outline pane's bridge in `editor.html`)
 12. **JS change bar tests** — `node --test Scripts/test-editor-change-bars.js` (103 tests — live Tiptap editor in jsdom; `change-bars.js` and the baseline, bridge and overlay wiring in `editor.html`)
 13. **JS passthrough tests** — `node --test Scripts/test-editor-passthrough.js` (65 tests — live Tiptap editor in jsdom)
 14. **JS footnote tests** — `node --test Scripts/test-editor-footnotes.js` (60 tests — live Tiptap editor in jsdom)
@@ -2823,7 +2823,7 @@ Core's `anchor` and `customClassName` supports. A block that came from outside G
 | `the move is idempotent` | |
 | `a preformatted block is left out of it` | `core/preformatted` is a different block and keeps its own markup |
 
-### `trailing paragraph` (5 tests)
+### `trailing paragraph` (6 tests)
 
 The editor keeps an empty paragraph after a block the caret cannot get past, and the save removes it again. The condition is scoped to exactly the shapes that paragraph follows — "drop the last child if it is an empty paragraph" also deletes an empty `core/paragraph` an author wrote at the end of a post, and the block tripwire cannot see the difference.
 
@@ -2834,6 +2834,7 @@ The editor keeps an empty paragraph after a block the caret cannot get past, and
 | `keeps an empty paragraph that is not last` | |
 | `keeps a trailing paragraph that has text` | |
 | `never empties a document that is only an empty paragraph` | |
+| `keeps an empty paragraph with an anchor after a table (#35)` | Only a bare `<p></p>` is generated; one with any attribute was authored |
 
 ### `unsupported block unwrapping` (7 tests)
 
@@ -3998,7 +3999,7 @@ Loads the real `editor.html` in jsdom. jsdom has no layout (every rect is zero) 
 
 One test per block: `paragraph`, `H2`, `bulleted list`, `numbered list (start=3)`, `quote`, `pullquote`, `code`, `preformatted`, `separator`, `image with caption and alignment`, `gallery`, `embed`, `table`, `columns`, `group`, `buttons`, `details`, `accordion`, `tabs`, `synced pattern card`, `Custom HTML card`, `unsupported block`. Each loads `A`, the block, `B`, moves the block below `B`, and compares the save with the save of a post loaded as `A`, `B`, block. The three cards also check that their source appears in the save byte for byte.
 
-### footnotes and undo (11 tests)
+### footnotes and undo (12 tests)
 
 | Test | What it checks |
 |---|---|
@@ -4011,6 +4012,7 @@ One test per block: `paragraph`, `H2`, `bulleted list`, `numbered list (start=3)
 | `moving a final table down past only its generated paragraph is a no-op` | Returns `null` |
 | `generatedTrailingIndex finds the generated paragraph before a footnotes list` | |
 | `an author's empty paragraph after a plain paragraph is not treated as generated` | |
+| `an anchored empty paragraph after a final table is not treated as generated (#35)` | Deleting the paragraph between them leaves it after the table; it is not generated and saves with its anchor |
 | `the footnotes list stays the last child after any move` | Four moves, one list, always last |
 | `a no-op move returns null and adds no undo step` | |
 
@@ -4180,12 +4182,13 @@ Editor files: `Sources/QuillKit/Resources/outline.js`, `editor.html` (the Outlin
 
 Loads the real `editor.html` in jsdom and captures `outlineChanged` and `outlineCurrent` posts. Snapshots are built in the jsdom window's realm, so every compared array is rebuilt in Node with `Array.from` (`node:assert/strict` compares prototypes). The throttle is waited out with real timers. jsdom has no layout, so the check that a scroll leaves the current row alone uses stubbed rects; real dragging, focus and scrolling are §7.3 manual steps. Spec: `docs/superpowers/specs/2026-12-05-document-outline-design.md`, revised by `2026-12-05-outline-single-view-design.md` (one Blocks list; ⌘ moves a heading's section).
 
-### blocksSnapshot (7 tests)
+### blocksSnapshot (8 tests)
 
 | Test | What it checks |
 |---|---|
 | `blocksSnapshot labels each top-level block with blockMarker and its first line` | Marker, first line and heading level per block |
 | `blocksSnapshot skips the generated trailing paragraph` | The empty paragraph after a final table is not a row |
+| `blocksSnapshot lists an anchored empty paragraph left after a final table by Delete Block (#35)` | It is a row, and the save keeps its anchor |
 | `blocksSnapshot leaves out the footnotes list` | The footnotes list is not a row |
 | `blocksSnapshot changes when typing inside a paragraph` | Body text shows in the list |
 | `blocksSnapshot gives a heading its sectionEnd, and no other block one` | Each heading's section end, stopping before the generated paragraph as the grip's ⌘-drag does (`sectionEndFor`); paragraphs have none |
@@ -6203,6 +6206,7 @@ Each row is a documented gotcha from `CLAUDE.md`. ✅ = automated test, 👁 = m
 | 363 | Undoing a move of a section past a same-shaped one (H2 and a paragraph each) moved the Outline's selection to the other heading: an undo sends no `moved`, and `OutlineGeometry.rows` kept IDs by position whenever the (kind, level) sequence matched. Position is now used only when at most one title changed (typing); otherwise rows match by title | ✅ `OutlineModelTests.undoingASwapOfSameShapedSectionsKeepsEachRowOnItsBlock` (and `rowIDsSurviveATextEdit` for typing) |
 | 364 | A selected Outline row is cleared once the caret is in another block with the list unfocused (2026-12-06). `outlineCurrent` was posted at once but the rows only after the 250 ms throttle, so Return at a paragraph's start paired the paragraph's new index with its old row and cleared a selection the caret had never left. An index into a document Swift has no rows for now waits for that post | ✅ `test-editor-outline.js` `'an index into an edited document waits for the post with its rows'` + `OutlineModelTests.aCaretMoveInTheEditorClearsAStaleSelection` (found by Codex review) |
 | 365 | Undoing a swap of two same-looking blocks (two captionless images) posted no snapshot, since the rows read the same, so a delete or move computed before the undo kept its rev and landed on the other image; and undoing a pane delete gave the restored image the surviving one's row ID, and its selection, by title (Codex review, 2026-12-06). The editor now records each move and pane delete by the documents on either side, and an undo or redo that lands on one posts a new rev with the reverse `moved` or `inserted` (`_outlineReplayed`) | ✅ `test-editor-outline.js` `'undoing a swap of two same-looking blocks posts the reverse move and refuses the pre-undo rev'`, `'undoing a pane delete posts the rows it brings back, and redoing it posts the delete'` + `OutlineModelTests.undoingADeleteKeepsTheSelectionOnTheSurvivingRow` |
+| 366 | An empty paragraph with attributes (an anchor) straight after a final table, gallery, embed, passthrough or separator was taken for the generated trailing paragraph: left out of the Outline, and stripped on save with its anchor (cpoteet/Quill#35). `generatedTrailingIndex` and the save strip both require a bare paragraph now | ✅ `test-editor.js` `'keeps an empty paragraph with an anchor after a table (#35)'`, `test-editor-block-move.js` `'an anchored empty paragraph after a final table is not treated as generated (#35)'`, `test-editor-outline.js` `'blocksSnapshot lists an anchored empty paragraph left after a final table by Delete Block (#35)'` |
 
 ---
 

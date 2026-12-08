@@ -1783,6 +1783,11 @@ describe('trailing paragraph', () => {
   test('never empties a document that is only an empty paragraph', () => {
     assert.ok(wp('<p></p>').includes('<p></p>'))
   })
+
+  test('keeps an empty paragraph with an anchor after a table (#35)', () => {
+    const out = wp('<table><tbody><tr><td><p>a</p></td></tr></tbody></table><p id="keep" data-quill-block-attrs=\'{"anchor":"keep"}\'></p>')
+    assert.match(out, /<!-- wp:paragraph \{"anchor":"keep"\} -->\s*<p id="keep"><\/p>/)
+  })
 })
 
 describe('block delimiters', () => {

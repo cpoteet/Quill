@@ -128,6 +128,14 @@ describe('blocksSnapshot', () => {
     assert.equal(s.movableCount, 3)
   })
 
+  test('blocksSnapshot lists an anchored empty paragraph left after a final table by Delete Block (#35)', () => {
+    load([P('A'), TABLE, P('text'), block('paragraph', '<p id="keep"></p>', '{"anchor":"keep"}')].join('\n\n'))
+    editor.view.dispatch(win.deleteTopLevelBlocks(editor.state, 2, 3, TRAILING()).tr)
+    assert.deepEqual(types(), ['paragraph', 'table', 'paragraph'])
+    assert.deepEqual(Array.from(win.blocksSnapshot(doc(), TRAILING()).blocks, b => b.index), [0, 1, 2])
+    assert.match(saved(), /<!-- wp:paragraph \{"anchor":"keep"\} -->\s*<p id="keep"><\/p>/)
+  })
+
   test('blocksSnapshot leaves out the footnotes list', () => {
     load([P('Body' + marker(ID)), FOOTNOTES].join('\n\n'), META(ID))
     const s = win.blocksSnapshot(doc(), TRAILING())

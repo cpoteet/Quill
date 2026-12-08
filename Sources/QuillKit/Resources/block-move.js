@@ -41,7 +41,8 @@ function generatedTrailingIndex(doc, trailingAfter) {
   const count = movableCount(doc)
   if (count < 2) return -1
   const last = doc.child(count - 1)
-  if (last.type.name !== 'paragraph' || last.content.size !== 0) return -1
+  // Only a bare paragraph is generated: one carrying attributes (an anchor, a class) was authored.
+  if (last.type.name !== 'paragraph' || last.content.size !== 0 || !last.sameMarkup(last.type.create())) return -1
   return trailingAfter.has(doc.child(count - 2).type.name) ? count - 1 : -1
 }
 

@@ -807,11 +807,13 @@ function toWordPressHTML(html, doc) {
   // The editor keeps an empty paragraph after a block with nowhere to click
   // past it so the caret has somewhere to land; it is chrome, not content.
   // Scoped to exactly TRAILING_PARAGRAPH_AFTER's shapes (editor.html), or an
-  // empty paragraph the author wrote at the end of a post is deleted too.
+  // empty paragraph the author wrote at the end of a post is deleted too. The
+  // generated one is bare: an empty paragraph with any attribute (an anchor, a
+  // class, delimiter attrs) was authored and is kept.
   const last = div.lastElementChild
   const tail = last && last.matches('ol.wp-block-footnotes') ? last.previousElementSibling : last
   const beforeTail = tail && tail.previousElementSibling
-  if (tail && tail.tagName === 'P' && beforeTail &&
+  if (tail && tail.tagName === 'P' && beforeTail && !tail.attributes.length &&
       !tail.children.length && !tail.textContent.trim() &&
       beforeTail.matches('table, figure, hr, [data-quill-unsupported-source], [data-quill-passthrough]')) {
     tail.remove()
