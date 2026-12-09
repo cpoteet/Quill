@@ -949,6 +949,12 @@
     .ProseMirror .has-text-align-left { text-align: left; }
     .ProseMirror .has-text-align-center { text-align: center; }
     .ProseMirror .has-text-align-right { text-align: right; }
+    /* A whole-table alignment (7.2's style.typography.textAlign) rides tableAttrs, not the
+       table's class, and the cells set their own text-align, so it is drawn on the cells.
+       A cell with its own alignment keeps it, as in core. */
+    .ProseMirror table[data-quill-table-attrs*="has-text-align-left"] :is(th, td):not([class*="has-text-align-"]) { text-align: left; }
+    .ProseMirror table[data-quill-table-attrs*="has-text-align-center"] :is(th, td):not([class*="has-text-align-"]) { text-align: center; }
+    .ProseMirror table[data-quill-table-attrs*="has-text-align-right"] :is(th, td):not([class*="has-text-align-"]) { text-align: right; }
     body.dark .ProseMirror th,
     body.dark .ProseMirror td { border-color: #555; }
     .ProseMirror th { background: #f5f5f5; font-weight: 600; }

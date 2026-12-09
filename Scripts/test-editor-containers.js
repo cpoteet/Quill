@@ -4084,6 +4084,16 @@ describe('WordPress 7.2 supports on elements Quill draws itself', () => {
     assert.match(save(), /<table class="has-vivid-cyan-blue-to-vivid-purple-gradient-background has-background has-fixed-layout has-text-align-center">/)
   })
 
+  test('a table aligned as a whole shows its cells aligned, and a cell with its own alignment keeps it', () => {
+    win.setContent(fixture('settings-table-text-align.html')
+      .replace('<td>Cell two</td>', '<td class="has-text-align-right" data-align="right">Cell two</td>'))
+    const cells = win.document.querySelectorAll('.ProseMirror table td')
+    assert.equal(win.getComputedStyle(cells[0]).textAlign, 'center')
+    assert.equal(win.getComputedStyle(cells[1]).textAlign, 'right')
+    win.setContent(fixture('settings-table-text-align.html').replace(' has-text-align-center', ''))
+    assert.equal(win.getComputedStyle(win.document.querySelector('.ProseMirror table td')).textAlign, 'left')
+  })
+
   test('a classic table with a class of its own does not carry it onto the inner table', () => {
     win.setContent('<table class="has-fixed-layout"><tbody><tr><td>a</td></tr></tbody></table>')
     assert.match(save(), /<figure class="wp-block-table"><table class="has-fixed-layout">/)
