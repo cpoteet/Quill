@@ -17,10 +17,10 @@ This document is the authoritative reference for Quill's automated test suite an
 `test.sh` runs both test layers in sequence and prints a pass/fail summary:
 
 1. **Swift tests** — `swift test` (1,026 tests)
-2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (81 tests — pure Node, compared against WordPress's own parser)
-3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (159 tests — pure Node; `serializeAttributes` compared with WordPress)
+2. **JS block parser tests** — `node --test Scripts/test-block-parser.js` (87 tests — pure Node, compared against WordPress's own parser)
+3. **JS block serializer tests** — `node --test Scripts/test-block-serializer.js` (165 tests — pure Node; `serializeAttributes` compared with WordPress)
 4. **JS preservation tests** — `node --test Scripts/test-editor-preservation.js` (98 tests — live Tiptap editor in jsdom)
-5. **JS editor tests** — `node --test Scripts/test-editor.js` (302 tests via Node's built-in runner + jsdom)
+5. **JS editor tests** — `node --test Scripts/test-editor.js` (304 tests via Node's built-in runner + jsdom)
 6. **JS editor bridge tests** — `node --test Scripts/test-editor-bridge.js` (55 tests — live Tiptap editor in jsdom; `window.flushContent`, `window.insertImage`'s caption, `window.setContent`'s undo history, `closeLeakingTags`, and the Edit and View menus' Find Next/Previous, code view toggle and `historyChanged` on load)
 7. **JS editor keyboard tests** — `node --test Scripts/test-editor-keyboard.js` (186 tests — live Tiptap editor in jsdom)
 8. **JS gallery tests** — `node --test Scripts/test-editor-gallery.js` (77 tests — live Tiptap editor in jsdom)
@@ -30,14 +30,14 @@ This document is the authoritative reference for Quill's automated test suite an
 12. **JS change bar tests** — `node --test Scripts/test-editor-change-bars.js` (103 tests — live Tiptap editor in jsdom; `change-bars.js` and the baseline, bridge and overlay wiring in `editor.html`)
 13. **JS passthrough tests** — `node --test Scripts/test-editor-passthrough.js` (65 tests — live Tiptap editor in jsdom)
 14. **JS footnote tests** — `node --test Scripts/test-editor-footnotes.js` (65 tests — live Tiptap editor in jsdom)
-15. **JS paste tests** — `node --test Scripts/test-editor-paste.js` (161 tests — live Tiptap editor in jsdom)
+15. **JS paste tests** — `node --test Scripts/test-editor-paste.js` (167 tests — live Tiptap editor in jsdom)
 16. **JS paste source tests** — `node --test Scripts/test-editor-paste-sources.js` (61 tests — real clipboards pasted into the live editor, checked by WordPress's own block validator)
 17. **JS inline format tests** — `node --test Scripts/test-editor-inline-formats.js` (24 tests — live Tiptap editor in jsdom)
 18. **JS settings registry tests** — `node --test Scripts/test-block-settings-registry.js` (13 tests — pure Node)
-19. **JS block settings tests** — `node --test Scripts/test-editor-block-settings.js` (286 tests — live Tiptap editor in jsdom)
+19. **JS block settings tests** — `node --test Scripts/test-editor-block-settings.js` (317 tests — live Tiptap editor in jsdom)
 20. **JS AI output validity tests** — `node --test Scripts/test-ai-output-validity.js` (73 tests — checked by WordPress's own block validator)
 21. **JS evaluate tests** — `node --test Scripts/test-editor-evaluate.js` (24 tests — Evaluate's Apply in the live editor; also keeps `Scripts/fixtures/evaluate/post.editor-text.txt` equal to the editor's search text)
-22. **JS fixture validity sweep** — `node --test Scripts/test-fixture-validity.js` (88 tests — same validator, over every fixture)
+22. **JS fixture validity sweep** — `node --test Scripts/test-fixture-validity.js` (100 tests — same validator, over every fixture)
 23. **JS click seat tests** — `node --test Scripts/test-click-seat.js` (30 tests — `click-seat.js` in pure Node, `_seatForPress` and real dispatched mouse events in jsdom against a stubbed view)
 24. **JS showcase story tests** — `node --test Scripts/test-showcase-story.js` (10 tests — `video/story.js`, the intro video's and the site's showcase content, loaded in the editor and checked by WordPress's validator)
 25. **JS live demo build tests** — `node --test Scripts/test-live-demo-build.js` (4 tests — `site/demo/` equals a fresh `node Scripts/build-live-demo.js`, the editor copy is the source plus one Content-Security-Policy line, every generated page carries its policy and no `eval(`, and the window has none of the stage's video-only parts)
@@ -1872,7 +1872,7 @@ File: `Tests/QuillTests/ListSelectionTests.swift`. The amber washes and line tha
 
 ---
 
-## JS block parser tests (76 tests)
+## JS block parser tests (87 tests)
 
 File: `Scripts/test-block-parser.js`
 Under test: `Sources/QuillKit/Resources/block-parser.js`
@@ -1880,11 +1880,11 @@ Reference: `@wordpress/block-serialization-default-parser`, pinned in `Scripts/p
 
 Pure Node. Holds Quill's `parseBlocks` to WordPress's own parser: for every input, Quill's tree with `start`, `end` and `closed` removed must deep-equal WordPress's. When a comparison fails, WordPress's output is the correct one; change `block-parser.js`, not the test. The one exception is two or more blocks left open at the end of a post, where Quill nests them instead of repeating the inner block's text (see the design spec, `docs/superpowers/specs/2026-09-25-block-parser-rewrite-design.md`).
 
-### `matches WordPress` (66 tests)
+### `matches WordPress` (82 tests)
 
 | Test | What it checks |
 |---|---|
-| `fixture <name>` (33 tests) | One per `*.html` in `Scripts/fixtures/` and `Scripts/fixtures/ai/`, globbed at load time |
+| `fixture <name>` (54 tests) | One per `*.html` in `Scripts/fixtures/` and `Scripts/fixtures/ai/`, globbed at load time |
 | 27 named edge cases | The delimiter grammar and tree-building rules measured against WordPress: whitespace and text between blocks, invalid and array attributes, unclosed blocks, stray and misnamed closers, nested text, near-miss comments (no space, uppercase), namespaced names, `}  -->` inside an attribute string, multi-line attributes, attributes on a closer, tab/CRLF/no-break-space delimiter whitespace, delimiters inside a `<script>` or an attribute value, empty nested blocks (`innerContent: [""]`), a closer with a self-closing slash, and non-JSON whitespace after the attributes (which WordPress parses as `attrs: null`) |
 | `matches WordPress on 2,000 generated inputs` | A seeded generator mixes openers, closers (some ending `/-->`), self-closing comments, near-misses and text, with names such as `9a`, `x/y/z` and `a/`, and every kind of delimiter whitespace — tab, CRLF, form feed, no-break space, U+2028. Inputs with two or more unclosed blocks are skipped (the deliberate difference), and the test fails if more than a quarter are skipped (about 9% are) |
 
@@ -1900,7 +1900,7 @@ Pure Node. Holds Quill's `parseBlocks` to WordPress's own parser: for every inpu
 
 ---
 
-## JS block serializer tests (154 tests)
+## JS block serializer tests (165 tests)
 
 File: `Scripts/test-block-serializer.js`
 Under test: `Sources/QuillKit/Resources/block-parser.js`, `block-descriptors.js`, and `serializeAttributes` and the preservation helpers in `editor-transforms.js`. The file keeps its name from `block-serializer.js`, which was removed on 2026-09-26 along with its GPL-derived code.
@@ -1956,7 +1956,7 @@ Each top-level block paired with its literal slice of the original `post_content
 | `nested unclosed blocks gain closers innermost first` | `<!-- wp:group --><!-- wp:acme/x -->t` gains `<!-- /wp:acme/x --><!-- /wp:group -->`, keeping the third-party namespace |
 | `a stray close comment is left as freeform, the way the parser reads it` | Matches WordPress: the stray comment and everything after it is one freeform slice |
 
-### `blockSourceSlices over the real fixtures` (35 tests)
+### `blockSourceSlices over the real fixtures` (48 tests)
 
 One test per `Scripts/fixtures/*.html`: the slices concatenate to the file byte for byte.
 
@@ -2107,14 +2107,14 @@ The rule that decides whether a Group opens for editing or stays one locked card
 | `findingStatus` (1 test) | Reports `ok`, `missing` and `ambiguous` for a list of originals without editing |
 | `the editor search text` (1 test) | `_editorSearchText()` for `Scripts/fixtures/evaluate/post.html` equals `post.editor-text.txt`, the fixture `EvaluationPromptsTests.postTextMatchesEditorText` checks against |
 
-## JS fixture validity sweep (78 tests)
+## JS fixture validity sweep (100 tests)
 
 `Scripts/test-fixture-validity.js` loads each `Scripts/fixtures/*.html`, forces a save through Tiptap, and compares WordPress's validator findings on the save against those on the fixture, then the block-comment attributes WordPress parses from each.
 
 | Test | What it checks |
 |------|----------------|
-| one test per fixture (34 tests) | Quill's save has no validator finding the fixture lacked; if the fixture re-saves byte-identically in WordPress, so does Quill's save |
-| `<fixture> keeps every block's comment attributes` (34 tests) | Every block core parses as valid in the fixture is still present and valid in the save, with the same comment attributes (those with no `source` in the markup), matched by its path of block names. A block missing from the save fails; it used to be skipped. The one allowed change: in `accordion-block.html` and `post-17780.html` a paragraph comment around a `<ul>` is saved as a list at the same position. Catches a setting rewritten or dropped even when the result still validates — how galleries lost their link destination and size unnoticed |
+| one test per fixture (40 tests) | Quill's save has no validator finding the fixture lacked; if the fixture re-saves byte-identically in WordPress, so does Quill's save |
+| `<fixture> keeps every block's comment attributes` (40 tests) | Every block core parses as valid in the fixture is still present and valid in the save, with the same comment attributes (those with no `source` in the markup), matched by its path of block names. A block missing from the save fails; it used to be skipped. The one allowed change: in `accordion-block.html` and `post-17780.html` a paragraph comment around a `<ul>` is saved as a list at the same position. Catches a setting rewritten or dropped even when the result still validates — how galleries lost their link destination and size unnoticed |
 | `the sweep can fail` (3 tests) | A heading level mismatch and invented classic HTML are reported as new; classic prose Quill converts to blocks is not |
 | `older block editors` › `a resized image comment carries the height:auto its style shows` | WordPress's parser reads `height: 'auto'` back out of Quill's comment. The current validator cannot catch its absence (block-library 9.47+ adds `height:auto` itself), but editors on an older block-library — the Jetpack iOS app's GutenbergKit 0.19.0 ships 9.41.0 — rebuild the style from the comment alone and flag the image as invalid |
 
@@ -2323,14 +2323,14 @@ Characterization tests for the Tiptap 2 → 3 migration (`docs/superpowers/plans
 | `a later parse that changes nothing visible is not cleared by an earlier clean record` | After an undone lossy parse recorded the shown document as clean, a parse that drops a block without changing that document records its own alarm for it, so typing and undoing the typing keeps the banner up (regression row 343) |
 | `a post loaded afterwards is judged on its own` | Loading a post clears `_riskSides`, so the new post, though it equals the parse's document, posts no alarm, and an edit and undo there raise none |
 
-## JS editor tests (302 tests)
+## JS editor tests (304 tests)
 
 File: `Scripts/test-editor.js`
 Transforms file: `Sources/QuillKit/Resources/editor-transforms.js`
 
 Tests run under Node's built-in test runner with jsdom for DOM support. They test `toWordPressHTML`, `extractAlignment`, `formatHTML`, `countStats`, `findMatches`, `findMatchesLoose`, `fuzzyAnchorRegex`, `detectEmbedProvider`, `embedClassFor`, `passthroughLabelFromClass`, `passthroughLabelFromBlockName`, `parsePassthroughBlock`, and `isModeledFigure`/`QUILL_MODELED_FIGURE_CLASSES` from `editor-transforms.js`.
 
-### `extractAlignment` (6 tests)
+### `extractAlignment` (8 tests)
 
 | Test | What it checks |
 |---|---|
@@ -2340,6 +2340,8 @@ Tests run under Node's built-in test runner with jsdom for DOM support. They tes
 | `empty string returns null` | `""` → `null` |
 | `unrelated class returns null` | `"wp-block-image"` → `null` |
 | `alignment class mixed with others is still detected` | `"wp-block-image alignright size-large"` → `"right"` |
+| `alignwide and alignfull return wide and full` | `"wp-block-image alignwide size-large"` → `"wide"`, `"alignfull"` → `"full"` (cpoteet/Quill#39) |
+| `a class that only contains alignwide is not wide` | `"my-alignwide-thing"` → `null`: wide and full match whole class tokens only |
 
 ### `toWordPressHTML` — headings (4 tests)
 
@@ -4764,7 +4766,7 @@ A Cover card, top-level or nested in a Column, shows no text from inside it and 
 
 ---
 
-## JS paste tests (156 tests)
+## JS paste tests (167 tests)
 
 File: `Scripts/test-editor-paste.js`
 Editor file: `Sources/QuillKit/Resources/editor.html`
@@ -5037,7 +5039,7 @@ Pure Node, no DOM. Guards the registry's own shape before any consumer touches i
 
 ---
 
-## JS block settings tests (271 tests)
+## JS block settings tests (317 tests)
 
 File: `Scripts/test-editor-block-settings.js`
 Editor file: `Sources/QuillKit/Resources/editor.html`
@@ -5056,7 +5058,9 @@ Loads the real `editor.html` in jsdom. The registry generates Tiptap attributes,
 | `a button / a prose link opening in a new tab` | `target` and `rel` as markup only, with core's own `noopener` append-and-trim |
 | `the New tab control is gated on the link existing` | The one `showWhen` that names the node's own `href` rather than a sibling setting: hidden on an unlinked button, shown the moment a link is set, hidden again when it is cleared, and left standalone rather than paired with the style toggle |
 | `accordion icons propagate to every heading` | Core stores `showIcon`/`iconPosition` twice, so the control writes the block and every heading in one transaction — one undo reverses the lot, and an item added afterwards inherits them. The side control is Left | Right segments with exactly one highlighted, the side the icon is on; pressing the highlighted one changes nothing (`the side the icon is on is the highlighted segment`) |
-| `the whole settings fixture corpus` | All twenty-four `settings-*.html` come back untouched with no edit, save idempotently once edited, and (except `settings-separator.html`) save byte-identically once edited. `settings-gallery.html` covers a gallery linked to attachment pages at Medium, a gallery caption, an image class, and a gallery of mixed sizes with a custom link and a formatted caption |
+| `the whole settings fixture corpus` | All forty `settings-*.html` come back untouched with no edit, save idempotently once edited, and (except `settings-separator.html`) save byte-identically once edited. `settings-gallery.html` covers a gallery linked to attachment pages at Medium, a gallery caption, an image class, and a gallery of mixed sizes with a custom link and a formatted caption |
+| `a table keeps the style on its figure` | A line height and padding core draws on the table's `<figure>` survive an edit, beside an inner-table style without mixing, and a table with no figure style writes none (cpoteet/Quill#37) |
+| `an image keeps wide and full alignment` | `align` wide and full stay in the comment; Align Left on a wide image replaces wide, and turning it off leaves no alignment rather than wide again; the `<img>`'s `style` comes before `title`, and `role` after it, as core writes them (cpoteet/Quill#39) |
 | `an unlinked image keeps the "none" core wrote` | An unlinked image whose comment says `"linkDestination":"none"` keeps it; one that says `"custom"` still loses it (`an unlinked image writes no linkDestination`) |
 | `sibling blocks are separated by a blank line` | Quill now writes core's blank line between sibling blocks inside a container, and a block that already carries its own delimiters is not given a second one |
 | `every class-writing setting claims its class` | A drift guard with no runtime symptom: a setting that writes a class on its node's own root needs that node to claim `class` in `RAW_ATTRS_MODELED`, or the raw-attribute replay puts the source's class list back and resurrects the token the user just turned off |
@@ -6336,6 +6340,9 @@ Each row is a documented gotcha from `CLAUDE.md`. ✅ = automated test, 👁 = m
 | 377 | The amber washes are one value in two files: `Color.AmberWash`'s three opacities must equal `--amber-wash-*` in `editor.html` for light and dark, stay ordered, and resolve to those opacities in each appearance; `Color.accentLine` in dark must be the editor's dark `--accent` | ✅ `ListSelectionTests` `amberWashOpacitiesMatchTheEditorsCSS`, `amberWashStrengthsAreOrderedInBothAppearances`, `amberWashResolvesToEachAppearancesOpacity`, `accentLineInDarkIsTheEditorsDarkAccent` + 👁 §7.2 |
 | 378 | A post clicked while typing in the editor, with the Outline open, left the new sidebar row grey: `focusSidebarList` searched the window for a table and found the Outline's first. It now asks `NearestTableAnchor`, which sits in the sidebar's own hosting view and finds the nearest table above it (found 2026-12-06) | ✅ `ListSelectionTests` `nearestTableIsTheSidebarsOwnNotAnEarlierTableInTheWindow`, `nearestTableIsNilWithoutAViewOrATable`, `theNearestTableWinsOverAFartherOne` + 👁 §7.2 (Sidebar focus: Outline open) |
 | 379 | Each toolbar pane button switches to its own pane: Post Settings from the Outline or Evaluate showed nothing new and closed the inspector instead | ✅ `PostEditorHelpersTests` `paneButtonOpensAClosedInspectorOnItsPane`, `paneButtonSwitchesFromAnotherPane`, `paneButtonClosesItsOwnPane` + 👁 §7.3 (Toolbar pane buttons) |
+| 380 | A table's line height and padding, which core draws as a `style` on its `<figure>`, were dropped on the first save after an edit, and WordPress then marked the block invalid: the table is exempt from the carrier and the figure was rebuilt from classes alone. The `figureStyle` attr carries it as `data-quill-figure-style` and the save writes it back on the figure (cpoteet/Quill#37) | ✅ `test-editor-block-settings.js` `'a table keeps the style on its figure'` + `settings-table-line-height.html`, `settings-table-padding.html` + 👁 `--check-fixtures` |
+| 381 | An accordion heading's padding, which core draws on its toggle `<button>`, was dropped the same way, because the carrier took a snapshot of the heading only. The button is now a `RAW_CHILD_ATTRS` child; `isCarryableAttr` still drops a handler or a script URL on it (cpoteet/Quill#38) | ✅ `test-editor-block-settings.js` `"attributes on a node's child elements survive"` (3 accordion tests) + `settings-accordion-heading-padding.html` + 👁 `--check-fixtures` |
+| 382 | An image aligned wide or full lost `align` from its comment while keeping the class, so core read it as unaligned with a stray class, and Align Left in Quill then wrote `alignwide alignleft`. Wide and full are now `alignment` values like the other three. An `<img>` with a `style` and a `title` also wrote them in the wrong order (cpoteet/Quill#39) | ✅ `test-editor-block-settings.js` `'an image keeps wide and full alignment'` + `test-editor.js` `extractAlignment` + `settings-image-wide.html`, `settings-image-full.html`, `settings-image-shadow.html` + 👁 `--check-fixtures` |
 
 ---
 

@@ -198,6 +198,9 @@ function extractAlignment(cls) {
   if (cls.includes('alignleft'))   return 'left'
   if (cls.includes('alignright'))  return 'right'
   if (cls.includes('aligncenter')) return 'center'
+  // Whole tokens: alignwide must not match a class that merely contains it.
+  if (/(?:^|\s)alignwide(?:\s|$)/.test(cls)) return 'wide'
+  if (/(?:^|\s)alignfull(?:\s|$)/.test(cls)) return 'full'
   return null
 }
 
@@ -750,6 +753,11 @@ function applyImageDimensions(figure, img) {
   if (width != null) parts.push(`width:${width}px`)
   if (width != null || height != null) parts.push(height != null ? `height:${height}px` : 'height:auto')
   if (parts.length) img.setAttribute('style', parts.join(';'))
+  // Core writes class, style, title, role; setting style above appended it after title.
+  for (const name of ['title', 'role']) {
+    const value = img.getAttribute(name)
+    if (value !== null) { img.removeAttribute(name); img.setAttribute(name, value) }
+  }
   if (width != null || height != null) figure.classList.add('is-resized')
 }
 
@@ -789,7 +797,7 @@ function imageBlockAttrs(figure, img) {
     attrs.linkDestination = 'none'
   }
   // After linkDestination: core serializes its keys in block.json order.
-  const align = ['left', 'right', 'center'].find(a => figure.classList.contains('align' + a))
+  const align = ['left', 'right', 'center', 'wide', 'full'].find(a => figure.classList.contains('align' + a))
   if (align) attrs.align = align
   const role = img.getAttribute('role')
   if (role === 'none' || role === 'presentation') attrs.isDecorative = true
@@ -882,7 +890,7 @@ function toWordPressHTML(html, doc) {
   div.querySelectorAll('figure:not(.wp-block-table):not(.wp-block-embed):not(.wp-block-gallery)').forEach(figure => {
     const img = figure.querySelector('img:not([data-quill-inline-image])')
     if (!img) return
-    const align = ['alignleft', 'alignright', 'aligncenter']
+    const align = ['alignleft', 'alignright', 'aligncenter', 'alignwide', 'alignfull']
       .find(c => img.classList.contains(c))
     // Core writes wp-block-image first; classList.add would append it instead.
     if (!figure.classList.contains('wp-block-image')) {
@@ -1034,6 +1042,10 @@ function toWordPressHTML(html, doc) {
     const figure = doc.createElement('figure')
     const blockClasses = String(table.getAttribute('class') || '').replace(/(^|\s)has-fixed-layout(?=\s|$)/g, ' ')
     figure.className = mergeClassNames('wp-block-table', blockClasses)
+    // Straight after the class, so the rename below leaves class then style, as core writes them.
+    const figureStyle = table.getAttribute('data-quill-figure-style')
+    table.removeAttribute('data-quill-figure-style')
+    if (figureStyle) figure.setAttribute('data-quill-style', figureStyle)
     const fixedLayout = table.getAttribute('data-quill-fixed-layout') !== 'false'
     table.removeAttribute('data-quill-fixed-layout')
     const carried = table.getAttribute('data-quill-block-attrs')

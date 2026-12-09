@@ -86,7 +86,7 @@ onto it" — its children are still replayed.
 - A widget decoration next to the caret makes WebKit drop every keystroke, and jsdom/Chromium never show it
 - An empty title inside `.wp-block-accordion-heading__toggle` is zero-width, so a click can never seat a caret in it
 - Gutenberg invalidates a block when the stored HTML carries anything its `save()` would not regenerate
-- Known unfixed edge case: non-dimension `style` properties on an image are dropped
+- An image's non-dimension `style` is carried, not modeled, so `applyImageDimensions` must splice the dimensions into it and keep core's attribute order
 - Check Gutenberg's own `save.jsx` before treating a block attribute as editor-only
 - Comment-only block attributes ride through Tiptap on `data-quill-block-attrs`, and `descriptor.ownedAttrs` is what lets a node turn one off
 - `gutenbergPassthrough` must opt out of modeled figures by class, not by excluding `<figure>` wholesale

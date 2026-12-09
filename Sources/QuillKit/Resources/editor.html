@@ -1842,6 +1842,15 @@
             },
             renderHTML: attrs => attrs.tableAttrs ? { 'data-quill-table-attrs': attrs.tableAttrs } : {},
           },
+          // The figure's own style: core draws the table's line height and padding there.
+          // Not data-quill-style, which on the rendered <table> is the inner table's.
+          figureStyle: {
+            default: null,
+            keepOnSplit: false,
+            parseHTML: el => el.hasAttribute('data-quill-figure-style') ? el.getAttribute('data-quill-figure-style')
+              : (el.tagName === 'FIGURE' ? el.getAttribute('style') || null : null),
+            renderHTML: attrs => attrs.figureStyle ? { 'data-quill-figure-style': attrs.figureStyle } : {},
+          },
           // Core omits the key when true and writes the class, so markup wins.
           hasFixedLayout: {
             default: true,
@@ -2008,7 +2017,7 @@
           this.img.removeAttribute('height')
         }
         // Alignment
-        this.wrapper.classList.remove('align-left', 'align-right', 'align-center')
+        this.wrapper.classList.remove('align-left', 'align-right', 'align-center', 'align-wide', 'align-full')
         if (attrs.alignment) this.wrapper.classList.add(`align-${attrs.alignment}`)
         // The node view replaces renderHTML, so the figure's style token only
         // reaches the canvas if it is copied onto the wrapper here.
@@ -2282,7 +2291,7 @@
             parseHTML: el => {
               const img = el.tagName === 'FIGURE' ? el.querySelector('img') : el
               const cls = img?.getAttribute('class') || ''
-              const known = /^(alignleft|alignright|aligncenter|wp-image-\d+)$/
+              const known = /^(alignleft|alignright|aligncenter|alignwide|alignfull|wp-image-\d+)$/
               const custom = cls.split(/\s+/).filter(c => c && !known.test(c)).join(' ')
               return custom || null
             },
@@ -2353,12 +2362,12 @@
           const dataId = img.getAttribute('data-media-id')
           const imgCls = img.getAttribute('class') || ''
           const clsMatch = imgCls.match(/wp-image-(\d+)/)
-          const _knownImgCls = /^(alignleft|alignright|aligncenter|wp-image-\d+)$/
+          const _knownImgCls = /^(alignleft|alignright|aligncenter|alignwide|alignfull|wp-image-\d+)$/
           const customImgCls = imgCls.split(/\s+/).filter(c => c && !_knownImgCls.test(c)).join(' ')
           const figCls = el.getAttribute('class') || ''
           // is-resized is rebuilt from the dimensions on save, so carrying
           // it here would leave it on an image the user later un-resized.
-          const _knownFigCls = /^(wp-block-image|alignleft|alignright|aligncenter|is-resized)$/
+          const _knownFigCls = /^(wp-block-image|alignleft|alignright|aligncenter|alignwide|alignfull|is-resized)$/
           const customFigCls = figCls.split(/\s+/).filter(c => c && !_knownFigCls.test(c)).join(' ')
           const linkEl = img.parentElement
           const linkedToMedia = linkEl && linkEl.tagName === 'A' && !!linkEl.getAttribute('href')
@@ -3327,6 +3336,8 @@
 
     // Children a node renders from a template, and the attributes it owns on each.
     const RAW_CHILD_ATTRS = {
+      // Core draws the heading's padding on the toggle button, not on the heading.
+      accordionHeading: { button: ['type', 'class'] },
       buttonBlock: { a: ['href'] },
       image: { a: ['href'], img: ['src', 'alt', 'title', 'width', 'height', 'class', 'role', 'data-media-id'] },
     }

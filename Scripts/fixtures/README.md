@@ -42,6 +42,12 @@ an unedited capture.
 | `settings-embed-dimensions.html` | Serialized by WordPress 7.2: `settings-embed.html` with a minimum height and padding, which 7.2's new supports draw as a style on the embed's figure |
 | `settings-gallery-grid.html` | Serialized by WordPress 7.2: `settings-gallery.html` turned into Gallery Grids (`layout.type` `grid`), which draw no `columns-*` or `is-cropped` class; `columns` lives only in the comment |
 | `settings-table-text-align.html` | Serialized by WordPress 7.2: a fixed-layout table with a gradient and `style.typography.textAlign`, all drawn on the inner `<table>` around `has-fixed-layout` |
+| `settings-table-line-height.html` | Serialized by WordPress 7.2: `settings-table.html` with `style.typography.lineHeight`, drawn as a style on the table's `<figure>` (cpoteet/Quill#37) |
+| `settings-table-padding.html` | Serialized by WordPress 7.2: `settings-table.html` with top and bottom padding, drawn on the `<figure>` the same way |
+| `settings-accordion-heading-padding.html` | Serialized by WordPress 7.2: `settings-accordion.html` with top and bottom padding on the first heading, which core draws on its toggle `<button>` (cpoteet/Quill#38) |
+| `settings-image-wide.html` | Serialized by WordPress 7.2: `settings-image.html` aligned wide (cpoteet/Quill#39) |
+| `settings-image-full.html` | Serialized by WordPress 7.2: `settings-image.html` aligned full |
+| `settings-image-shadow.html` | Serialized by WordPress 7.2: `settings-image.html` with the Natural shadow preset and a 300px width, so the `<img>` has a style beside its `title` |
 | `settings-tabs-styled.html` | Serialized by WordPress 7.2: `settings-tabs.html` with a background gradient and shadow on the Tab List, which 7.2 draws on every tab button |
 | `settings-gallery.html` | Hand-written, not a site capture, then passed through core's own `serialize(parse())` so the bytes are what WordPress writes: a `core/gallery` linked to attachment pages at Medium with a gallery caption and an image class, and one with mixed sizes, a custom link and a formatted caption |
 | `settings-inline-formats.html` | Hand-written, not a site capture: a paragraph holding core's text-colour format with a custom colour and with a palette colour, and core's underline format, each as `@wordpress/rich-text`'s `toHTMLString` writes them with the two formats registered as `@wordpress/format-library` declares them |

@@ -1512,6 +1512,111 @@ describe('attributes on a node\'s child elements survive', () => {
     assert.doesNotMatch(out, /has-icon/)
     assert.match(out, /has-vivid-red-color has-text-color/)
   })
+
+  // cpoteet/Quill#38: core draws the heading's padding on its toggle button.
+  const PADDED_TOGGLE = /<button type="button" class="wp-block-accordion-heading__toggle" style="padding-top:10px;padding-bottom:10px">/
+
+  test('an accordion heading keeps the padding core draws on its toggle button', () => {
+    const out = save(fixture('settings-accordion-heading-padding.html'))
+    assert.match(out, PADDED_TOGGLE)
+    assert.doesNotMatch(out, /data-quill-/)
+  })
+
+  test('the toggle button keeps its padding when the icon moves or goes', () => {
+    win.setContent(fixture('settings-accordion-heading-padding.html'))
+    assert.ok(setNodeAttr('accordionHeading', 'iconPosition', 'right'))
+    const out = win.toWordPressHTML(editor.getHTML())
+    assert.match(out, PADDED_TOGGLE)
+    assert.match(out, /toggle-title">Accordion title<\/span><span class="wp-block-accordion-heading__toggle-icon"/)
+    assert.ok(setNodeAttr('accordionHeading', 'showIcon', false))
+    const padded = win.toWordPressHTML(editor.getHTML()).split('\n').find(line => PADDED_TOGGLE.test(line))
+    assert.ok(padded, 'the padded toggle button is gone')
+    assert.doesNotMatch(padded, /toggle-icon/)
+  })
+
+  test('a script handler or script URL on the toggle button is not carried', () => {
+    const src = fixture('settings-accordion-heading-padding.html').replace(
+      '<button type="button" class="wp-block-accordion-heading__toggle" style=',
+      '<button type="button" class="wp-block-accordion-heading__toggle" onclick="window.__ran=1" onfocus="window.__ran=1" formaction="javascript:alert(1)" style=')
+    win.setContent(src)
+    const button = win.document.querySelector('.ProseMirror .wp-block-accordion-heading__toggle')
+    for (const name of ['onclick', 'onfocus', 'formaction']) assert.equal(button.hasAttribute(name), false, name)
+    const out = win.toWordPressHTML(editor.getHTML())
+    assert.doesNotMatch(out, /onclick|onfocus|formaction/)
+    assert.match(out, PADDED_TOGGLE)
+  })
+})
+
+// cpoteet/Quill#37: core draws a table's line height and padding on its <figure>.
+describe('a table keeps the style on its figure', () => {
+  test('a line height survives an edit', () => {
+    const out = save(fixture('settings-table-line-height.html'))
+    assert.match(out, /<figure class="wp-block-table is-style-stripes" style="line-height:1.8"><table>/)
+    assert.doesNotMatch(out, /data-quill-/)
+  })
+
+  test('padding survives an edit', () => {
+    assert.match(save(fixture('settings-table-padding.html')),
+      /<figure class="wp-block-table is-style-stripes" style="padding-top:10px;padding-bottom:10px"><table>/)
+  })
+
+  test('the figure\'s style and the inner table\'s style stay apart', () => {
+    const src = fixture('settings-table-line-height.html')
+      .replace('<table>', '<table class="has-background" style="background-color:#eeeeee">')
+      .replace('"style":{"typography":{"lineHeight":"1.8"}}', '"style":{"typography":{"lineHeight":"1.8"},"color":{"background":"#eeeeee"}}')
+    assert.equal(save(src), src)
+  })
+
+  test('a table with no figure style writes none', () => {
+    assert.match(save(fixture('settings-table.html')), /<figure class="wp-block-table is-style-stripes"><table>/)
+  })
+})
+
+// cpoteet/Quill#39: wide and full are alignments Quill models, like left, right and center.
+describe('an image keeps wide and full alignment', () => {
+  function imageAlign(cmd) {
+    let pos = null
+    editor.state.doc.descendants((node, p) => { if (pos === null && node.type.name === 'image') pos = p })
+    editor.commands.setNodeSelection(pos)
+    win.document.querySelector(`[data-cmd="${cmd}"]`).dispatchEvent(new win.MouseEvent('mousedown', { bubbles: true }))
+  }
+
+  test('a wide image keeps align in its comment', () => {
+    assert.match(save(fixture('settings-image-wide.html')), /"linkDestination":"media","align":"wide","className":"is-style-rounded"/)
+  })
+
+  test('a full image keeps align in its comment', () => {
+    assert.match(save(fixture('settings-image-full.html')), /"align":"full"/)
+  })
+
+  test('aligning a wide image left replaces wide rather than adding to it', () => {
+    win.setContent(fixture('settings-image-wide.html'))
+    imageAlign('alignLeft')
+    const out = win.toWordPressHTML(editor.getHTML())
+    assert.match(out, /"align":"left"/)
+    assert.match(out, /<figure class="wp-block-image alignleft size-large is-style-rounded">/)
+    assert.doesNotMatch(out, /alignwide/)
+  })
+
+  test('turning that alignment off leaves the image unaligned, not wide again', () => {
+    win.setContent(fixture('settings-image-wide.html'))
+    imageAlign('alignLeft')
+    imageAlign('alignLeft')
+    const out = win.toWordPressHTML(editor.getHTML())
+    assert.doesNotMatch(out, /"align"|align(?:wide|left)/)
+  })
+
+  test('an image style comes before its title, as core writes them', () => {
+    assert.match(save(fixture('settings-image-shadow.html')),
+      /class="wp-image-18130" style="box-shadow:var\(--wp--preset--shadow--natural\);width:300px;height:auto" title="A title"\/>/)
+  })
+
+  test('a decorative image writes role after title', () => {
+    const src = '<!-- wp:image {"id":1,"width":"300px","height":"auto","sizeSlug":"large","linkDestination":"none","isDecorative":true} -->\n' +
+      '<figure class="wp-block-image size-large is-resized"><img src="https://x.test/a.jpg" alt="" class="wp-image-1" style="width:300px;height:auto" title="T" role="none"/></figure>\n' +
+      '<!-- /wp:image -->'
+    assert.equal(save(src), src)
+  })
 })
 
 describe('a heading omits the level core treats as the default', () => {
@@ -1541,8 +1646,8 @@ describe('the whole settings fixture corpus', () => {
   const dir = path.resolve(__dirname, 'fixtures')
   const names = fs.readdirSync(dir).filter(n => n.startsWith('settings-') && n.endsWith('.html'))
 
-  test('the corpus is the thirty-four settings fixtures', () => {
-    assert.equal(names.length, 34)
+  test('the corpus is the forty settings fixtures', () => {
+    assert.equal(names.length, 40)
   })
 
   // A fixture whose own markup is broken saves repaired; its .saved sibling is what Quill writes.

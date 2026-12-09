@@ -42,6 +42,15 @@ describe('extractAlignment', () => {
   test('alignment class mixed with others is still detected', () => {
     assert.equal(extractAlignment('wp-block-image alignright size-large'), 'right')
   })
+
+  test('alignwide and alignfull return wide and full', () => {
+    assert.equal(extractAlignment('wp-block-image alignwide size-large'), 'wide')
+    assert.equal(extractAlignment('alignfull'), 'full')
+  })
+
+  test('a class that only contains alignwide is not wide', () => {
+    assert.equal(extractAlignment('my-alignwide-thing'), null)
+  })
 })
 
 // ---------------------------------------------------------------------------
