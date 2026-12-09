@@ -4318,6 +4318,25 @@
       return seat && seat.pos >= chosen.start && seat.pos <= chosen.end ? { pos: seat.pos, doc } : null
     }
 
+    // ProseMirror 1.43+ reselects on every move while the button is down, so a hand's jitter of a pixel
+    // or two undid the seat. Those moves are kept from it until the pointer has gone further than
+    // 1.42.9's drag threshold; past it, the drag selects from ProseMirror's own anchor, as WebKit's did.
+    const SEAT_JITTER_PX = 4
+    function _holdSeatThroughJitter(view, press) {
+      const win = view.dom.ownerDocument.defaultView
+      const move = e => {
+        if (e.buttons === 0 || Math.abs(e.clientX - press.clientX) > SEAT_JITTER_PX ||
+            Math.abs(e.clientY - press.clientY) > SEAT_JITTER_PX) return release()
+        e.stopPropagation()
+      }
+      const release = () => {
+        win.removeEventListener('mousemove', move, true)
+        win.removeEventListener('mouseup', release, true)
+      }
+      win.addEventListener('mousemove', move, true)
+      win.addEventListener('mouseup', release, true)
+    }
+
     function _tabDecorations(node, pos, head, decos) {
       if (node.childCount < 2) return
       const list = node.child(0)
@@ -5066,10 +5085,31 @@
       content: '',
       editorProps: {
         // Read on the press: selecting the block can add a toolbar row and move everything before the click lands.
+        // prosemirror-view 1.43+ places the caret itself on mousedown, after this handler, and runs handleClick
+        // only for a press that might start a drag. So the seat is applied in a microtask, once ProseMirror's
+        // handler has run; when that handler set no selection (a press inside one), the click applies it.
         handleDOMEvents: {
           mousedown(view, event) {
-            _pendingSeat = _seatForPress(view, event)
+            const seat = _pendingSeat = _seatForPress(view, event)
+            if (!seat) return false
+            const before = view.state.selection
+            queueMicrotask(() => {
+              if (_pendingSeat !== seat || view.state.selection === before) return
+              _pendingSeat = null
+              if (seat.doc !== view.state.doc) return
+              editor.chain().focus().setTextSelection(seat.pos).run()
+              _holdSeatThroughJitter(view, event)
+            })
             return false
+          },
+          // On the DOM click, not handleClick, which ProseMirror no longer runs for an ordinary click.
+          click(view, event) {
+            if (!event.metaKey || event.button !== 0) return false
+            const link = event.target.closest?.('a[href]')
+            if (!link || !view.dom.contains(link) || link.getAttribute('href').startsWith('#')) return false
+            event.preventDefault()
+            window.webkit?.messageHandlers?.openLink?.postMessage(link.href)
+            return true
           },
         },
         handleKeyDown(view, event) {
@@ -5102,16 +5142,6 @@
           if (seat && seat.doc === view.state.doc) {
             editor.chain().focus().setTextSelection(seat.pos).run()
             return true
-          }
-          if (!event.metaKey) return false
-          let el = event.target
-          while (el && el !== view.dom) {
-            if (el.tagName === 'A' && el.href && !el.getAttribute('href').startsWith('#')) {
-              event.preventDefault()
-              window.webkit?.messageHandlers?.openLink?.postMessage(el.href)
-              return true
-            }
-            el = el.parentElement
           }
           return false
         },
@@ -5155,17 +5185,22 @@
           return false
         },
         // Blocks pasted into an empty paragraph replace it, as in the block editor, rather than the first taking its attributes.
+        // `plain` is true only for an explicit plain-text paste (prosemirror-view 1.43+); a paste that took
+        // the text path because the clipboard had no HTML is marked by transformPastedText instead.
         transformPasted(slice, view, plain) {
           _parsingPaste = false
+          const asText = plain || _pasteTookTextPath
+          _pasteTookTextPath = false
           const edges = _inlinePasteEdges
           _inlinePasteEdges = null
-          if (edges && !plain) slice = _withEdgeSpaces(slice, edges)
-          if (plain || slice.openStart === 0 || !slice.content.firstChild?.isTextblock) return slice
+          if (edges && !asText) slice = _withEdgeSpaces(slice, edges)
+          if (asText || slice.openStart === 0 || !slice.content.firstChild?.isTextblock) return slice
           const $at = _dropContext
           if ($at ? !_isEmptyTopLevelParagraph($at) : !_inEmptyTopLevelParagraph(view.state)) return slice
           return new slice.constructor(slice.content, 0, slice.openEnd)
         },
         transformPastedText(text) {
+          _pasteTookTextPath = true
           // ProseMirror only routes through transformPastedHTML when the clipboard
           // carries a text/html flavor; a text/plain paste takes a separate branch
           // that splits on newlines into paragraphs. Without this, multi-line text
@@ -5181,6 +5216,7 @@
         },
         transformPastedHTML(html) {
           _parsingPaste = true
+          _pasteTookTextPath = false
           _inlinePasteEdges = null
           const plainText = _pastePlainText
           _pastePlainText = null
@@ -5378,6 +5414,8 @@
     // The spaces at the two ends of a paste being flattened into a title, caption or footnote, from
     // transformPastedHTML to transformPasted, which puts back the ones ProseMirror's parser drops.
     let _inlinePasteEdges = null
+    // Set by transformPastedText, read and cleared by transformPasted: the paste took the text-only branch.
+    let _pasteTookTextPath = false
 
     // An end of the paste keeps its space when that space is in the copied text: inline content at
     // that end, or a block the copy left open there (data-pm-slice "openStart openEnd", which every

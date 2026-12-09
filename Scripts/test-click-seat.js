@@ -195,7 +195,92 @@ describe('seating a press that lands outside every line', () => {
   })
 })
 
-describe('the seat taken on mousedown is used by the click that follows', () => {
+// prosemirror-view 1.43+ sets the selection itself on mousedown and runs handleClick only for a press
+// that might start a drag, so the seat is applied on the press, after ProseMirror's own selection.
+describe('the seat is applied on the press, after ProseMirror places the caret', () => {
+  const view = () => editor.view
+  const PRESS_Y = 128
+  function stubGeometry({ onLine = false } = {}) {
+    // ProseMirror's own pick for the press is the start of the block below (5), as WebKit's was.
+    // A hand's jitter of a pixel or two lands inside the block below (6) by ProseMirror's reckoning.
+    view().posAtCoords = ({ top }) => onLine ? { pos: 2, inside: 0 }
+      : top === PRESS_Y ? { pos: 5, inside: -1 } : Math.abs(top - PRESS_Y) <= 4 ? { pos: 6, inside: -1 }
+      : { pos: top < 140 ? 3 : 7, inside: -1 }
+    view().coordsAtPos = pos => (pos <= 3 ? LINES.p1 : LINES.p2)
+    view().nodeDOM = () => ({ getBoundingClientRect: () => ({ left: 0, right: 800 }) })
+  }
+  function restoreGeometry() {
+    for (const name of ['posAtCoords', 'coordsAtPos', 'nodeDOM']) delete view()[name]
+  }
+  async function pressAndRelease(init = {}, moves = []) {
+    const target = view().dom.firstChild
+    const opts = { button: 0, detail: 1, clientX: 400, clientY: PRESS_Y, bubbles: true, cancelable: true, ...init }
+    // Each test's press is a first click, not a double-click on the previous test's press.
+    view().input.lastClick = { time: 0, x: 0, y: 0, type: '' }
+    target.dispatchEvent(new win.MouseEvent('mousedown', opts))
+    await Promise.resolve()
+    const afterPress = editor.state.selection.from
+    for (const [dx, dy] of moves) {
+      target.dispatchEvent(new win.MouseEvent('mousemove', { ...opts, buttons: 1, clientX: 400 + dx, clientY: PRESS_Y + dy }))
+    }
+    target.dispatchEvent(new win.MouseEvent('mouseup', opts))
+    return afterPress
+  }
+
+  test('a press outside every line seats the caret on the nearer line as the button goes down', async () => {
+    win.setContent('<p>aa</p><p>bb</p>')
+    editor.commands.setTextSelection(1)
+    stubGeometry()
+    try {
+      assert.equal(await pressAndRelease(), 3)
+      assert.equal(editor.state.selection.from, 3)
+    } finally { restoreGeometry() }
+  })
+
+  // prosemirror-view 1.43+ reselects on every move with the button down; 1.42.9 ignored moves under 4px.
+  test('a jitter of a few pixels before the release keeps the seat', async () => {
+    win.setContent('<p>aa</p><p>bb</p>')
+    editor.commands.setTextSelection(1)
+    stubGeometry()
+    try {
+      await pressAndRelease({}, [[1, 1], [2, 2], [3, 2]])
+      assert.equal(editor.state.selection.from, 3)
+      assert.equal(editor.state.selection.empty, true)
+    } finally { restoreGeometry() }
+  })
+
+  test('a drag from a seated press still selects', async () => {
+    win.setContent('<p>aa</p><p>bb</p>')
+    editor.commands.setTextSelection(1)
+    stubGeometry()
+    try {
+      await pressAndRelease({}, [[2, 2], [0, 42]])
+      assert.equal(editor.state.selection.to, 7)
+      assert.equal(editor.state.selection.empty, false)
+    } finally { restoreGeometry() }
+  })
+
+  test('a press on a line keeps ProseMirror\'s caret', async () => {
+    win.setContent('<p>aa</p><p>bb</p>')
+    editor.commands.setTextSelection(6)
+    stubGeometry({ onLine: true })
+    try {
+      assert.equal(await pressAndRelease({ clientY: 110 }), 2)
+    } finally { restoreGeometry() }
+  })
+
+  test('a double press is left to ProseMirror', async () => {
+    win.setContent('<p>aa</p><p>bb</p>')
+    editor.commands.setTextSelection(1)
+    stubGeometry()
+    try {
+      await pressAndRelease({ detail: 2 })
+      assert.notEqual(editor.state.selection.from, 3)
+    } finally { restoreGeometry() }
+  })
+})
+
+describe('a seat ProseMirror leaves to the click that follows (a press inside a selection)', () => {
   const view = () => editor.view
   function stubGeometry() {
     view().posAtCoords = ({ top }) => (view().posAtCoords.asked++ === 0 ? { pos: 4, inside: -1 } : { pos: top < 140 ? 3 : 7, inside: -1 })

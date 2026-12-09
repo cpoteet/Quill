@@ -148,10 +148,10 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 ### A click outside every line seats the caret at the block's start or end
 
 - **Bug:** WebKit resolves a click in a block's padding or in the margin between two blocks to the start of the block below, or the end of the block above, whatever the click's x. TextEdit (AppKit's text view) does not do this: with 24pt before and after each paragraph, a click in the gap to the right of the text put the caret at the end of the nearest line (checked 2026-10-31), so this is WebKit's contenteditable behaviour, not the Mac convention. TextEdit puts paragraph spacing inside the line's own rectangle, so it is not a perfect analogue of a margin, and TextEdit has no inset above the first line to test.
-- **Code:** `_seatForPress` and the `handleClick` that applies it, in `editor.html`; `clickSeatTarget` in `click-seat.js`. Buttons, image captions and tab, accordion and Details titles are deliberately not covered.
-- **Test:** on a new local draft with a Pullquote, click the blank band above its text to the right of the text → the caret goes to the end of the line. Click the margin between two paragraphs near the right edge → the caret goes to the end of the nearer one, not the start of the next.
+- **Code:** `_seatForPress`, the `handleDOMEvents.mousedown` that applies it once ProseMirror has placed its caret (with `handleClick` for a press inside a selection), and `_holdSeatThroughJitter`, in `editor.html`; `clickSeatTarget` in `click-seat.js`. Buttons, image captions and tab, accordion and Details titles are deliberately not covered.
+- **Test:** on a new local draft with a Pullquote, click the blank band above its text to the right of the text → the caret goes to the end of the line. Press in the same band, move the pointer a pixel or two and let go → the same. Click the margin between two paragraphs near the right edge → the caret goes to the end of the nearer one, not the start of the next. Since prosemirror-view 1.44.1 the margin case comes out right without the workaround (2026-12-08); the Pullquote band does not.
 - **Detail:** `docs/editor-gotchas.md`, "A click outside every line of a block seats the caret at the block's start or end".
-- **Last checked:** macOS 27.0, 2026-10-31.
+- **Last checked:** macOS 27.2, 2026-12-08, on prosemirror-view 1.44.2.
 
 ### Cut and Copy greyed out over a cell selection
 

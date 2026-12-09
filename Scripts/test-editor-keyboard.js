@@ -1657,8 +1657,9 @@ describe('Tiptap 3 migration: keys and clicks', () => {
     assert.equal(doc(), 'paragraph("body",MARKER) | footnotesList(footnoteItem("x"))')
   })
 
+  // On the DOM click: prosemirror-view 1.43+ runs handleClick only for a press that might start a drag.
   test('⌘-click on a link posts openLink once and a plain click posts nothing', () => {
-    editor.commands.setContent('<p><a href="https://example.com/">l</a></p>', { emitUpdate: false })
+    editor.commands.setContent('<p><a href="https://example.com/">l</a> <a href="#fn-1">n</a></p>', { emitUpdate: false })
     editor.commands.setTextSelection(1)
     const calls = []
     const opened = []
@@ -1667,11 +1668,18 @@ describe('Tiptap 3 migration: keys and clicks', () => {
     win.webkit = { messageHandlers: { ...(savedWebkit?.messageHandlers || {}), openLink: { postMessage: href => calls.push(href) } } }
     win.open = (...args) => { opened.push(args) }
     try {
-      const anchor = editor.view.dom.querySelector('a')
-      const click = metaKey => editor.view.someProp('handleClick', f => f(editor.view, 2, { button: 0, metaKey, target: anchor, preventDefault() {} }))
-      click(true)
+      const [anchor, sameP] = editor.view.dom.querySelectorAll('a')
+      const click = (metaKey, target = anchor) => {
+        const event = new win.MouseEvent('click', { button: 0, detail: 1, metaKey, bubbles: true, cancelable: true })
+        target.dispatchEvent(event)
+        return event
+      }
+      assert.equal(click(true).defaultPrevented, true)
       const before = editor.state.selection.toJSON()
       click(false)
+      click(true, sameP)
+      // A press inside a selection still reaches handleClick; it must not open the link a second time.
+      editor.view.someProp('handleClick', f => f(editor.view, 2, { button: 0, metaKey: true, target: anchor, preventDefault() {} }))
       assert.deepEqual(calls, ['https://example.com/'])
       assert.deepEqual(opened, [])
       assert.deepEqual(editor.state.selection.toJSON(), before)

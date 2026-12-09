@@ -38,7 +38,7 @@ This document is the authoritative reference for Quill's automated test suite an
 20. **JS AI output validity tests** — `node --test Scripts/test-ai-output-validity.js` (73 tests — checked by WordPress's own block validator)
 21. **JS evaluate tests** — `node --test Scripts/test-editor-evaluate.js` (24 tests — Evaluate's Apply in the live editor; also keeps `Scripts/fixtures/evaluate/post.editor-text.txt` equal to the editor's search text)
 22. **JS fixture validity sweep** — `node --test Scripts/test-fixture-validity.js` (78 tests — same validator, over every fixture)
-23. **JS click seat tests** — `node --test Scripts/test-click-seat.js` (25 tests — `click-seat.js` in pure Node, `_seatForPress` in jsdom against a stubbed view)
+23. **JS click seat tests** — `node --test Scripts/test-click-seat.js` (30 tests — `click-seat.js` in pure Node, `_seatForPress` and real dispatched mouse events in jsdom against a stubbed view)
 24. **JS showcase story tests** — `node --test Scripts/test-showcase-story.js` (10 tests — `video/story.js`, the intro video's and the site's showcase content, loaded in the editor and checked by WordPress's validator)
 25. **JS live demo build tests** — `node --test Scripts/test-live-demo-build.js` (4 tests — `site/demo/` equals a fresh `node Scripts/build-live-demo.js`, the editor copy is the source plus one Content-Security-Policy line, every generated page carries its policy and no `eval(`, and the window has none of the stage's video-only parts)
 26. **JS live demo model tests** — `node --test Scripts/test-live-demo-model.js` (21 tests — `video/demo/demo-model.js`: the demo's lists, Continue Writing by `Masthead.leads`, opening from the masthead, the publish button, saves and toasts, the inspector, AI availability)
@@ -3272,7 +3272,7 @@ Characterization tests for the Tiptap 2 → 3 migration. The `doc()` values were
 | `Delete at the end of a list item that has a nested list` | Same document as v2 (Tiptap 3's `ListKeymap` would change it; it stays off) |
 | `Backspace at the start of a list item that follows a nested list` | Same document as v2 |
 | `Delete at the end of a footnote entry leaves the list intact` | Same document as v2 |
-| `⌘-click on a link posts openLink once and a plain click posts nothing` | Runs the `handleClick` prop chain with `button: 0`: one `openLink` message, no `window.open`, selection unchanged by the plain click |
+| `⌘-click on a link posts openLink once and a plain click posts nothing` | Dispatches DOM `click` events: one `openLink` message with the click's default prevented, nothing for a plain click or a ⌘-click on a `#` link, no `window.open`, selection unchanged; `handleClick` with ⌘ (a press inside a selection) does not post a second time |
 | `a typed URL followed by a space becomes a link` | Autolink fires as on v2 |
 | `a URL pasted over selected text links that text` | Link-on-paste as on v2 |
 | `Enter then Backspace in a footnote entry` | The footnote keyboard guard, nested once per `.extend()` layer on Tiptap 3, gives v2's two documents |
@@ -4540,7 +4540,7 @@ Through `window.moveBlock`, a grip drop on `#editor-wrap`, typing, deletion, und
 
 One test each for `insert-menu`, `embed-menu`, `find-bar`, `table-size-menu` and `inline-image-popover`: while it is visible the layer is empty, `_changeMarks().changed` is empty and `moveBlock('up')` returns false; once it closes the marks return.
 
-## JS click seat tests (25 tests)
+## JS click seat tests (30 tests)
 
 File: `Scripts/test-click-seat.js`
 Editor files: `Sources/QuillKit/Resources/click-seat.js`, `editor.html` (`_seatForPress`)
@@ -4574,11 +4574,23 @@ Editor files: `Sources/QuillKit/Resources/click-seat.js`, `editor.html` (`_seatF
 | `a block that does not span the click horizontally is not a candidate` | A click in one column never seats in another |
 | `a position that lands outside the chosen block seats nothing` | |
 | `beside a block that keeps WebKit's default` (3 tests) | A click on a Buttons block's line, or nearer to it than to the paragraph above, is not seated in that paragraph; one nearer to the paragraph still is |
-| `the seat records the document it was measured against` | `handleClick` applies it only to the same document |
+| `the seat records the document it was measured against` | The press and `handleClick` apply it only to the same document |
 
-### `the seat taken on mousedown is used by the click that follows` (4 tests)
+### `the seat is applied on the press, after ProseMirror places the caret` (5 tests)
 
-Drives the `mousedown` handler and `handleClick` together with stubbed geometry, because the click's own coordinates can land on a different line than the press.
+Dispatches real `mousedown`, `mousemove` and `mouseup` events at the editor, so ProseMirror's own mouse handling runs (prosemirror-view 1.43+ places the caret on mousedown and calls `handleClick` only for a press that might start a drag). The stub's `posAtCoords` answers the press with the start of the block below, as WebKit does, and a move of a pixel or two with a position inside that block. Each press resets ProseMirror's last-click record, or presses in consecutive tests count as a double-click.
+
+| Test | What it checks |
+|---|---|
+| `a press outside every line seats the caret on the nearer line as the button goes down` | The caret is on the nearer line before the release, not at ProseMirror's pick |
+| `a jitter of a few pixels before the release keeps the seat` | Moves within 4px of the press do not reselect; fails without `_holdSeatThroughJitter` |
+| `a drag from a seated press still selects` | A move past 4px reaches ProseMirror, which selects from its own anchor |
+| `a press on a line keeps ProseMirror's caret` | No seat, nothing overridden |
+| `a double press is left to ProseMirror` | `detail` 2 takes no seat |
+
+### `a seat ProseMirror leaves to the click that follows (a press inside a selection)` (4 tests)
+
+Drives the `mousedown` handler and `handleClick` together with stubbed geometry: the path for a press inside a selection, where ProseMirror sets nothing until the release and still calls `handleClick`.
 
 | Test | What it checks |
 |---|---|
@@ -5235,7 +5247,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] Confirm the four blocks Quill *does* model still behave normally in the same post: an image is still selectable/resizable, a gallery still shows its thumbnail grid, an embed still renders, and a table is still editable.
 
 - [ ] **Second toolbar row during a click.** On a new local draft with a heading directly above a table, and a heading directly above a quote: put the caret in the table, then click the heading's text, about twenty times, slowly and quickly → row 2 keeps its buttons while the button is down and hides once on release each time, never flickers, and the caret sits in the heading with nothing selected. Click a body cell from the heading → row 2 shows once and the caret is in that cell, not a two-cell selection. Repeat with the quote.
-- [ ] **Clicking outside a line.** On a new local draft holding a heading, two paragraphs, a list, a Columns block, a table, a quote, a Preformatted block, a Group, a Pullquote and a last paragraph, with the caret in a plain paragraph first (selecting a quote, Preformatted block, Group, Pullquote or table adds a toolbar row that moves the layout, so look before each click): click the blank band above and below each block's text, inside a table cell's padding, in the margin between two blocks and between two list items, each once to the right of the text and once to the left → the caret lands on the nearest line at the click's x, right of the text at the line's end, left of it at the line's start; never at the start of the block whatever the x. In Columns, a click in one column never lands in the other. A click on a text line puts the caret under the pointer; double-click selects a word; shift-click extends the selection; a click well below the last block goes to the end of the post; a click on a separator selects it; clicking the row to the right of an untitled Details or accordion title still puts the caret in the title, not the body. A footnote entry follows the same rule as a paragraph. Buttons, image captions and tab, accordion and Details titles keep WebKit's default: a click to the right of a Button on its row, or of an image caption on its row, must not land in the paragraph above or below it, and a click on an image still selects it with its handles.
+- [ ] **Clicking outside a line.** On a new local draft holding a heading, two paragraphs, a list, a Columns block, a table, a quote, a Preformatted block, a Group, a Pullquote and a last paragraph, with the caret in a plain paragraph first (selecting a quote, Preformatted block, Group, Pullquote or table adds a toolbar row that moves the layout, so look before each click): click the blank band above and below each block's text, inside a table cell's padding, in the margin between two blocks and between two list items, each once to the right of the text and once to the left, and once more pressing, moving a pixel or two and letting go → the caret lands on the nearest line at the click's x, right of the text at the line's end, left of it at the line's start; never at the start of the block whatever the x. In Columns, a click in one column never lands in the other. A click on a text line puts the caret under the pointer; double-click selects a word; shift-click extends the selection; a click well below the last block goes to the end of the post; a click on a separator selects it; clicking the row to the right of an untitled Details or accordion title still puts the caret in the title, not the body. A footnote entry follows the same rule as a paragraph. Buttons, image captions and tab, accordion and Details titles keep WebKit's default: a click to the right of a Button on its row, or of an image caption on its row, must not land in the paragraph above or below it, and a click on an image still selects it with its handles.
 - [ ] **Moving blocks.** On a new local draft with paragraphs, an H2 section with an H3 inside it, a list, a table, a Group or Columns block and an embed: point at each block → a grey type marker shows left of the column, level with the first line of text blocks and the top edge of media and cards; after a moment the tooltip reads "<Block> · Drag to move" ("Heading 2 · Drag to move, ⌘ for the section" on the H2). Drag a paragraph, a table, the Group and the embed by their markers, letting go over a column, a quote, a list and a table → each lands in the nearest gap between top-level blocks, never inside a container; an amber line shows the gap during the drag, the source is dimmed, and a small card follows the pointer. Let go with the pointer in the left margin → it still drops. ⌘Z undoes each move in one step. Repeat in dark mode.
 - [ ] **Section drag.** Hold ⌘ with the pointer on the H2's marker → the marker turns amber and the section (down to the next H2 or H1) is tinted; let go of ⌘ → both go. Do it once with the editor focused and once after clicking a post in the sidebar (⌘ then reaches the page through `DroppableWebView`'s `flagsChanged` monitor). Hold ⌘ and drag → the whole section moves and the card reads "+ N more". ⇧ on the marker does nothing: WebKit never starts a drag from a ⇧-press.
 - [ ] **Move Block Up / Down from the keyboard.** With the caret mid-paragraph, press ⌃⌘↑ and ⌃⌘↓ (not Edit menu clicks) → the paragraph moves and the caret keeps its place.
