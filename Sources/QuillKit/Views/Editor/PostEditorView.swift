@@ -268,18 +268,18 @@ public struct PostEditorView: View {
                 .frame(minWidth: 600, minHeight: 400)
             }
             .sheet(item: $gallerySheet) { request in
-                GallerySheet(editing: request.editing, onInsert: { selections, columns, cropped, linkTo, sizeSlug in
+                GallerySheet(editing: request.editing, onInsert: { selections, columns, cropped, linkTo, sizeSlug, grid, columnCount in
                     bannerError = bannerError?.clearing(.gallery)
                     let info = Self.galleryPayload(
                         selections: selections, columns: columns, cropped: cropped,
-                        linkTo: linkTo, sizeSlug: sizeSlug, editing: request.editing)
+                        linkTo: linkTo, sizeSlug: sizeSlug, grid: grid, columnCount: columnCount, editing: request.editing)
                     NotificationCenter.default.post(name: .insertGalleryData, object: nil, userInfo: info)
                     gallerySheet = nil
                 }, onCancel: {
                     gallerySheet = nil
                 })
                 .environmentObject(appState)
-                .frame(minWidth: 720, minHeight: 480)
+                .frame(minWidth: 720, minHeight: 560)  // room for the Selected list above the settings, Layout included
             }
             .sheet(item: $customHTMLSheet) { request in
                 CustomHTMLSheet(request: request, canPostUnfilteredHTML: appState.canPostUnfilteredHTML, onCommit: { html in
@@ -1707,8 +1707,9 @@ public struct PostEditorView: View {
     /// The `window.insertGallery` payload; see Views/Media/CLAUDE.md (edit mode) for `"keep"` and `"mixed"`.
     nonisolated static func galleryPayload(
         selections: [GallerySelection], columns: Int?, cropped: Bool,
-        linkTo: String, sizeSlug: String, editing: GalleryEdit?
+        linkTo: String, sizeSlug: String, grid: Bool = false, columnCount: Int? = nil, editing: GalleryEdit?
     ) -> [String: Any] {
+        let layout: [String: Any] = ["grid": grid, "columnCount": columnCount ?? NSNull()]
         guard let editing else {
             let images: [[String: Any]] = selections.compactMap { sel in
                 guard let media = sel.media else { return nil }
@@ -1720,7 +1721,13 @@ public struct PostEditorView: View {
                     "caption": sel.caption,
                 ]
             }
-            return ["images": images, "columns": columns ?? 3, "cropped": cropped, "linkTo": linkTo, "sizeSlug": sizeSlug]
+            // A new grid leaves the sheet's default 3 columns unset, as core's inserter does before the Grid
+            // transform, but keeps Rows settings the user changed, which core carries through the transform.
+            let rowsColumns: Any = grid ? (columns == nil || columns == 3 ? NSNull() : columns as Any) : (columns ?? 3)
+            let base: [String: Any] = [
+                "images": images, "columns": rowsColumns, "cropped": cropped, "linkTo": linkTo, "sizeSlug": sizeSlug,
+            ]
+            return base.merging(layout) { current, _ in current }
         }
         let keepLinks = linkTo == "keep"
         let images: [[String: Any]] = selections.map { sel in
@@ -1782,6 +1789,7 @@ public struct PostEditorView: View {
             "replace": true,
             "keepLinks": keepLinks,
         ]
+        payload.merge(layout) { current, _ in current }
         if sizeSlug != "mixed" { payload["sizeSlug"] = sizeSlug }
         return payload
     }

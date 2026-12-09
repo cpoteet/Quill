@@ -218,6 +218,49 @@ function galleryUsesFlexLayout(blockAttrs) {
   return typeof type !== 'string' || type === '' || type === 'flex'
 }
 
+// The layout a gallery gets when the gallery sheet chooses `type` ('flex' rows or 'grid') and, for a
+// grid, `columnCount` (a number, null for fit to width, undefined to leave it). Core's transforms
+// replace the layout object, and its gallery editor then carries a whole columnCount above 0 and a
+// string minimumColumnWidth into the new one (edit.jsx), so switching back restores them. A rows
+// gallery that never had a layout keeps none. Returns a new object; `previous` is not changed.
+function galleryLayoutFor(previous, type, columnCount) {
+  const prev = previous && typeof previous === 'object' ? previous : null
+  const prevType = prev && typeof prev.type === 'string' && prev.type !== '' ? prev.type : 'flex'
+  if (!prev && type === 'flex' && columnCount === undefined) return null
+  let next
+  if (prevType === type) {
+    next = prev ? { ...prev } : { type }
+  } else {
+    next = { type }
+    if (prev && Number.isInteger(prev.columnCount) && prev.columnCount > 0) next.columnCount = prev.columnCount
+    if (prev && typeof prev.minimumColumnWidth === 'string') next.minimumColumnWidth = prev.minimumColumnWidth
+  }
+  if (typeof columnCount === 'number') next.columnCount = columnCount
+  else if (columnCount === null) delete next.columnCount
+  return next
+}
+
+// The order core's serializer writes a core/gallery comment in: its block.json attributes, then the
+// attributes its supports register. test-editor-gallery.js checks it against the installed package.
+function galleryAttrOrder() {
+  return ['images', 'ids', 'dynamicContent', 'navigationButtonType', 'shortCodeTransforms', 'columns', 'caption',
+    'imageCrop', 'randomOrder', 'fixedHeight', 'linkTarget', 'linkTo', 'sizeSlug', 'allowResize', 'aspectRatio',
+    'backgroundColor', 'textColor', 'gradient', 'align', 'lock', 'anchor', 'className', 'borderColor', 'style',
+    'layout', 'metadata']
+}
+
+// A gallery's comment attributes in core's order; keys core does not register keep their order, last.
+function orderGalleryAttrs(attrs) {
+  const order = galleryAttrOrder()
+  const rank = key => { const i = order.indexOf(key); return i === -1 ? order.length : i }
+  const out = {}
+  Object.keys(attrs || {})
+    .map((key, i) => [key, i])
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+    .forEach(([key]) => { out[key] = attrs[key] })
+  return out
+}
+
 // WordPress's own name for each core block whose name is not just its slug title-cased: the
 // `title` in its block.json (@wordpress/block-library). test-editor.js checks this against the
 // installed package, so an update that renames a block fails there.
@@ -1118,6 +1161,13 @@ function toWordPressHTML(html, doc) {
   // Mirrors the embed-wrapping approach above — DOM-level insertion, not
   // string replace, so repeated saves and duplicate content don't double-wrap.
   div.querySelectorAll('figure.wp-block-gallery').forEach(figure => {
+    // The node's own columns, crop and layout, on every gallery Quill rendered rather than kept verbatim.
+    let own = null
+    if (figure.hasAttribute('data-quill-gallery')) {
+      try { own = JSON.parse(figure.getAttribute('data-quill-gallery')) } catch (e) {}
+      if (!own || typeof own !== 'object' || Array.isArray(own)) own = null
+      figure.removeAttribute('data-quill-gallery')
+    }
     const columnsMatch = figure.className.match(/columns-(\d+)/)
     const columns = columnsMatch ? parseInt(columnsMatch[1], 10) : null
     const cropped = figure.classList.contains('is-cropped')
@@ -1150,14 +1200,27 @@ function toWordPressHTML(html, doc) {
       if (i > 0) figure.insertBefore(doc.createTextNode('\n\n'), imgFigure)
       wrapElementWithComments(doc, imgFigure, ` wp:image${delimiterAttrs(imageAttrs)} `, ' /wp:image ')
     })
-    // A grid gallery draws no columns or crop class, so the comment is their only record: carry it.
-    const flex = galleryUsesFlexLayout(carried)
-    const galleryAttrs = !flex || columns === null ? { linkTo } : { columns, linkTo }
-    if (flex && !cropped) galleryAttrs.imageCrop = false
     // Core omits the default size, and core never writes ids for a gallery of nested images.
     const [size] = sizes
-    if (!('sizeSlug' in carried) && sizes.size === 1 && size && size !== 'large') galleryAttrs.sizeSlug = size
-    const mergedGallery = mergeCarried(figure, galleryAttrs, flex ? ['columns', 'imageCrop', 'linkTo'] : ['linkTo'])
+    const sizeSlug = !('sizeSlug' in carried) && sizes.size === 1 && size && size !== 'large' ? size : null
+    let mergedGallery
+    if (own) {
+      // The node owns columns, imageCrop and layout whatever the layout, so switching keeps the other one's.
+      const galleryAttrs = {}
+      if (Number.isInteger(own.columns)) galleryAttrs.columns = own.columns
+      if (own.cropped === false) galleryAttrs.imageCrop = false
+      galleryAttrs.linkTo = linkTo
+      if (sizeSlug) galleryAttrs.sizeSlug = sizeSlug
+      if (own.layout && typeof own.layout === 'object' && !Array.isArray(own.layout)) galleryAttrs.layout = own.layout
+      mergedGallery = orderGalleryAttrs(mergeCarried(figure, galleryAttrs, ['columns', 'imageCrop', 'linkTo', 'layout']))
+    } else {
+      // Kept verbatim: a grid draws no columns or crop class, so the comment is their only record: carry it.
+      const flex = galleryUsesFlexLayout(carried)
+      const galleryAttrs = !flex || columns === null ? { linkTo } : { columns, linkTo }
+      if (flex && !cropped) galleryAttrs.imageCrop = false
+      if (sizeSlug) galleryAttrs.sizeSlug = sizeSlug
+      mergedGallery = mergeCarried(figure, galleryAttrs, flex ? ['columns', 'imageCrop', 'linkTo'] : ['linkTo'])
+    }
     wrapElementWithComments(doc, figure, ` wp:gallery${delimiterAttrs(mergedGallery)} `, ' /wp:gallery ')
   })
 
@@ -2181,5 +2244,5 @@ function embedClassFor(url) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { galleryUsesFlexLayout, groupFullySupported, groupTags, groupLabel, cardLabel, extractAlignment, toWordPressHTML, serializeAttributes, mergeClassNames, mergeCarried, blockSourceSlices, blockNeedsWrapping, wrapUnsupportedBlocks, closeLeakingTags, leakingTagClosers, customHTMLBlock, customHTMLSource, unrepresentedBlockNames, countBlockNames, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, coreBlockTitles, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML, embedURLFromFrame, pastedBlocksAsListItems }
+  module.exports = { galleryUsesFlexLayout, galleryLayoutFor, galleryAttrOrder, orderGalleryAttrs, groupFullySupported, groupTags, groupLabel, cardLabel, extractAlignment, toWordPressHTML, serializeAttributes, mergeClassNames, mergeCarried, blockSourceSlices, blockNeedsWrapping, wrapUnsupportedBlocks, closeLeakingTags, leakingTagClosers, customHTMLBlock, customHTMLSource, unrepresentedBlockNames, countBlockNames, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, coreBlockTitles, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML, embedURLFromFrame, pastedBlocksAsListItems }
 }

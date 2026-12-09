@@ -34,7 +34,7 @@ public struct GallerySelection: Identifiable {
 
 public struct GallerySheet: View {
     var editing: GalleryEdit?
-    var onInsert: (_ images: [GallerySelection], _ columns: Int?, _ cropped: Bool, _ linkTo: String, _ sizeSlug: String) -> Void
+    var onInsert: (_ images: [GallerySelection], _ columns: Int?, _ cropped: Bool, _ linkTo: String, _ sizeSlug: String, _ grid: Bool, _ columnCount: Int?) -> Void
     var onCancel: (() -> Void)?
 
     @EnvironmentObject private var appState: AppState
@@ -49,6 +49,12 @@ public struct GallerySheet: View {
     @State private var expandedIDs: Set<Int> = []
     @State private var columns: Int?
     @State private var cropped: Bool
+    /// WordPress 7.2's Gallery Grid layout in place of the flexible rows.
+    @State private var grid: Bool
+    /// The grid's column count; nil fits as many columns as the width allows.
+    @State private var columnCount: Int?
+    /// The count Fit to width gives back when it is turned off again.
+    @State private var lastColumnCount: Int?
     @State private var linkTo: String
     @State private var sizeSlug: String
     @State private var isLoadingSelection: Bool
@@ -56,7 +62,7 @@ public struct GallerySheet: View {
 
     public init(
         editing: GalleryEdit? = nil,
-        onInsert: @escaping (_ images: [GallerySelection], _ columns: Int?, _ cropped: Bool, _ linkTo: String, _ sizeSlug: String) -> Void,
+        onInsert: @escaping (_ images: [GallerySelection], _ columns: Int?, _ cropped: Bool, _ linkTo: String, _ sizeSlug: String, _ grid: Bool, _ columnCount: Int?) -> Void,
         onCancel: (() -> Void)? = nil
     ) {
         self.editing = editing
@@ -64,6 +70,9 @@ public struct GallerySheet: View {
         self.onCancel = onCancel
         _columns = State(initialValue: editing == nil ? 3 : editing?.columns)
         _cropped = State(initialValue: editing?.cropped ?? true)
+        _grid = State(initialValue: editing?.grid ?? false)
+        _columnCount = State(initialValue: editing?.columnCount)
+        _lastColumnCount = State(initialValue: editing?.columnCount)
         _sizeSlug = State(initialValue: editing?.initialSizeSlug ?? "large")
         _isLoadingSelection = State(initialValue: editing != nil)
         let initialLink: String
@@ -117,7 +126,7 @@ public struct GallerySheet: View {
             Button("Cancel") { onCancel?() }
                 .keyboardShortcut(.cancelAction)
             Button(editing == nil ? "Insert Gallery" : "Update Gallery") {
-                onInsert(selected, columns, cropped, linkTo, sizeSlug)
+                onInsert(selected, columns, cropped, linkTo, sizeSlug, grid, columnCount)
             }
             .buttonStyle(.borderedProminent)
             .disabled(selected.isEmpty || isLoadingSelection || selectionError != nil)
@@ -319,15 +328,30 @@ public struct GallerySheet: View {
     private var gallerySettings: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                SectionLabel("Columns")
-                Stepper("\(shownColumns)", value: Binding(get: { shownColumns }, set: { columns = $0 }), in: 1...8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                SectionLabel("Layout")
+                Picker("", selection: $grid) {
+                    Text("Rows").tag(false)
+                    Text("Grid").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                SectionLabel("Crop")
-                Toggle("Square", isOn: $cropped)
-                    .toggleStyle(.switch)
+            if grid {
+                gridSettings
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionLabel("Columns")
+                    Stepper("\(shownColumns)", value: Binding(get: { shownColumns }, set: { columns = $0 }), in: 1...8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionLabel("Crop")
+                    Toggle("Square", isOn: $cropped)
+                        .toggleStyle(.switch)
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -360,6 +384,39 @@ public struct GallerySheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    /// A grid's columns: fit to width (no count), or a fixed count, which a minimum column width set in
+    /// WordPress turns into a maximum. Grids never crop, so the crop switch gives way to a note.
+    @ViewBuilder private var gridSettings: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionLabel(editing?.capsColumns == true ? "Max. Columns" : "Columns")
+            Toggle("Fit to width", isOn: Binding(
+                get: { columnCount == nil },
+                set: { columnCount = Self.gridColumnCount(fitToWidth: $0, last: lastColumnCount) }
+            ))
+            .toggleStyle(.switch)
+            if let count = columnCount {
+                Stepper(
+                    "\(count)",
+                    value: Binding(get: { count }, set: { columnCount = $0; lastColumnCount = $0 }),
+                    in: Self.gridColumnRange
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+
+        Text("Grids don't crop images.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+    }
+
+    /// Core's grid takes up to 16 columns (block-editor's grid layout control).
+    static let gridColumnRange = 1...16
+
+    /// The grid's count after Fit to width changes: none while it is on, else the last count chosen, else 3.
+    static func gridColumnCount(fitToWidth: Bool, last: Int?) -> Int? {
+        fitToWidth ? nil : (last ?? 3)
     }
 
     private func toggle(_ media: WPMedia) {

@@ -714,8 +714,80 @@ import Testing
         let existing = image(id: 1, url: "u")
         let payload = PostEditorView.galleryPayload(
             selections: [GallerySelection(existing: existing, media: try media(id: 1), id: 1)],
-            columns: nil, cropped: true, linkTo: "none", sizeSlug: "large", editing: edit([existing]))
+            columns: nil, cropped: true, linkTo: "none", sizeSlug: "large", grid: false, columnCount: nil,
+            editing: edit([existing]))
         #expect(payload["columns"] is NSNull)
+    }
+
+    @Test func galleryEditDecodesAGridLayout() {
+        let body: [String: Any] = ["edit": [
+            "images": [["id": 1, "url": "u", "sizeSlug": "large"]],
+            "columns": 2, "cropped": true, "linkTo": "none",
+            "grid": true, "columnCount": 3, "capsColumns": true,
+        ]]
+        let decoded = GalleryEdit(body: body)
+        #expect(decoded?.grid == true)
+        #expect(decoded?.columnCount == 3)
+        #expect(decoded?.capsColumns == true)
+    }
+
+    @Test func galleryEditWithoutALayoutIsRows() {
+        let body: [String: Any] = ["edit": [
+            "images": [["id": 1, "url": "u", "sizeSlug": "large"]],
+            "columns": 2, "cropped": true, "linkTo": "none",
+        ]]
+        let decoded = GalleryEdit(body: body)
+        #expect(decoded?.grid == false)
+        #expect(decoded?.columnCount == nil)
+        #expect(decoded?.capsColumns == false)
+    }
+
+    @Test func galleryPayloadForANewGridLeavesColumnsAndCropUnset() throws {
+        let payload = PostEditorView.galleryPayload(
+            selections: [GallerySelection(media: try media(id: 1), alt: "", caption: "")],
+            columns: 3, cropped: true, linkTo: "none", sizeSlug: "large", grid: true, columnCount: nil, editing: nil)
+        #expect(payload["grid"] as? Bool == true)
+        #expect(payload["columnCount"] is NSNull)
+        #expect(payload["columns"] is NSNull)
+        #expect(payload["cropped"] as? Bool == true)
+    }
+
+    @Test func galleryPayloadForANewGridKeepsRowsSettingsTheUserChose() throws {
+        let payload = PostEditorView.galleryPayload(
+            selections: [GallerySelection(media: try media(id: 1), alt: "", caption: "")],
+            columns: 5, cropped: false, linkTo: "none", sizeSlug: "large", grid: true, columnCount: nil, editing: nil)
+        #expect(payload["columns"] as? Int == 5)
+        #expect(payload["cropped"] as? Bool == false)
+    }
+
+    @Test func fitToWidthOffRestoresTheLastCount() {
+        #expect(GallerySheet.gridColumnCount(fitToWidth: true, last: 5) == nil)
+        #expect(GallerySheet.gridColumnCount(fitToWidth: false, last: 5) == 5)
+        #expect(GallerySheet.gridColumnCount(fitToWidth: false, last: nil) == 3)
+    }
+
+    @Test func gridColumnsGoAsHighAsCore() {
+        #expect(GallerySheet.gridColumnRange == 1...16)
+    }
+
+    @Test func galleryPayloadForANewRowsGalleryKeepsItsColumns() throws {
+        let payload = PostEditorView.galleryPayload(
+            selections: [GallerySelection(media: try media(id: 1), alt: "", caption: "")],
+            columns: nil, cropped: true, linkTo: "none", sizeSlug: "large", grid: false, columnCount: nil, editing: nil)
+        #expect(payload["grid"] as? Bool == false)
+        #expect(payload["columns"] as? Int == 3)
+    }
+
+    @Test func galleryPayloadForAnEditSendsTheLayoutChoice() throws {
+        let existing = image(id: 1, url: "u")
+        let payload = PostEditorView.galleryPayload(
+            selections: [GallerySelection(existing: existing, media: try media(id: 1), id: 1)],
+            columns: 2, cropped: false, linkTo: "none", sizeSlug: "large", grid: true, columnCount: 4,
+            editing: edit([existing]))
+        #expect(payload["grid"] as? Bool == true)
+        #expect(payload["columnCount"] as? Int == 4)
+        #expect(payload["columns"] as? Int == 2)
+        #expect(payload["cropped"] as? Bool == false)
     }
 
     @Test func galleryEditIsNilForAnInsertBody() {
@@ -963,7 +1035,7 @@ import Testing
         let first = try #require(images(payload).first)
         #expect(Set(first.keys) == ["id", "url", "fullUrl", "alt", "caption"])
         #expect(first["url"] as? String == "https://example.com/p2-150x150.jpg")
-        #expect(Set(payload.keys) == ["images", "columns", "cropped", "linkTo", "sizeSlug"])
+        #expect(Set(payload.keys) == ["images", "columns", "cropped", "linkTo", "sizeSlug", "grid", "columnCount"])
     }
 
     @Test func galleryEditShowsKeepLinksForAFullImageGalleryWithOtherLinks() {

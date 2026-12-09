@@ -2585,6 +2585,26 @@
       deselectNode() { this.dom.classList.remove('selected') }
     }
 
+    // A gallery's columns, crop and layout: what Quill itself rendered (data-quill-gallery), else the
+    // block comment, else, for a gallery with no comment (pasted, classic), its classes.
+    function gallerySettingsOf(el) {
+      const fromObject = o => ({
+        columns: Number.isInteger(o.columns) ? o.columns : null,
+        cropped: o.cropped !== false && o.imageCrop !== false,
+        layout: o.layout && typeof o.layout === 'object' && !Array.isArray(o.layout) ? o.layout : null,
+      })
+      const parsed = json => {
+        try { const o = JSON.parse(json); return o && typeof o === 'object' && !Array.isArray(o) ? o : null } catch (e) { return null }
+      }
+      const own = el.hasAttribute('data-quill-gallery') ? parsed(el.getAttribute('data-quill-gallery')) : null
+      if (own) return fromObject(own)
+      const json = el.getAttribute('data-quill-block-attrs') || blockCommentAttrsJSON(el)
+      const comment = json ? parsed(json) : null
+      if (comment) return fromObject(comment)
+      const columnsMatch = el.className.match(/columns-(\d+)/)
+      return { columns: columnsMatch ? parseInt(columnsMatch[1], 10) : null, cropped: el.classList.contains('is-cropped'), layout: null }
+    }
+
     function galleryAlign(blockAttrs) {
       try { return JSON.parse(blockAttrs || '{}')?.align || null } catch (e) { return null }
     }
@@ -2628,6 +2648,9 @@
           cropped:    { default: true },
           linkTo:     { default: 'none' },
           sizeSlug:   { default: 'large' },
+          // The comment's `layout` object as WordPress wrote it: null (rows, never switched), or
+          // {type: 'flex'|'grid', …} from 7.2's Gallery and Gallery Grid transforms.
+          layout:     { default: null },
           captionHTML: { default: null },
           extraClasses: { default: '' },
           extraAttrs: { default: [] },
@@ -2675,19 +2698,20 @@
               return image
             })
             const galleryCaption = Array.from(el.children).find(c => c.tagName === 'FIGCAPTION')
-            const columnsMatch = el.className.match(/columns-(\d+)/)
+            const settings = gallerySettingsOf(el)
             const carriedClasses = carriedClassName(el.getAttribute('data-quill-block-attrs') || blockCommentAttrsJSON(el)).split(/\s+/)
             const firstImg = imageFigures[0].querySelector('img')
             const sizeMatch = imageFigures[0].className.match(/size-(\S+)/)
             return {
               images,
-              columns: columnsMatch ? parseInt(columnsMatch[1], 10) : null,
-              cropped: el.classList.contains('is-cropped'),
+              columns: settings.columns,
+              cropped: settings.cropped,
+              layout: settings.layout,
               linkTo: firstImg?.parentElement.tagName === 'A' ? 'media' : 'none',
               sizeSlug: sizeMatch ? sizeMatch[1] : 'large',
               captionHTML: galleryCaption ? galleryCaption.innerHTML : null,
               extraClasses: Array.from(el.classList).filter(c => !GALLERY_MODELED_CLASS.test(c) && !carriedClasses.includes(c)).join(' '),
-              extraAttrs: unmodeledAttrs(el, ['class', 'data-quill-block-attrs', 'data-pm-slice']),
+              extraAttrs: unmodeledAttrs(el, ['class', 'data-quill-block-attrs', 'data-pm-slice', 'data-quill-gallery']),
               sourceHTML: sourceHTMLOf(el),
             }
           },
@@ -2706,15 +2730,16 @@
         }
         const figure = document.createElement('figure')
         const align = galleryAlign(node.attrs.blockAttrs)
-        let galleryAttrs = {}
-        try { galleryAttrs = JSON.parse(node.attrs.blockAttrs || '{}') || {} } catch (e) {}
-        const flexClasses = galleryUsesFlexLayout(galleryAttrs)
+        const flexClasses = galleryUsesFlexLayout({ layout: node.attrs.layout })
           ? ` columns-${node.attrs.columns ?? 'default'}` + (node.attrs.cropped ? ' is-cropped' : '')
           : ''
         figure.className = 'wp-block-gallery' + (align ? ` align${align}` : '') +
           ' has-nested-images' + flexClasses +
           (node.attrs.extraClasses ? ` ${node.attrs.extraClasses}` : '')
         setAttrPairs(figure, node.attrs.extraAttrs)
+        // Quill-internal, read and removed by toWordPressHTML's gallery pass, which writes them to the comment.
+        const { columns, cropped, layout } = node.attrs
+        figure.setAttribute('data-quill-gallery', JSON.stringify({ columns, cropped, layout }))
         node.attrs.images.forEach(image => {
           let carried = {}
           try { carried = JSON.parse(image.extraAttrs || '{}') || {} } catch (e) {}
@@ -7960,7 +7985,24 @@
         href: image.href !== undefined ? image.href : (node.attrs.linkTo === 'media' ? (image.fullUrl || image.url) : null),
         extraClasses: image.extraClasses || '',
       }))
-      window.webkit?.messageHandlers?.insertGallery?.postMessage({ edit: { images, columns, cropped, linkTo } })
+      // The sheet shows Rows or Grid, a grid's column count (kept on a rows layout, so a switch back shows
+      // it), and whether a minimum column width turns that count into a maximum.
+      const layout = node.attrs.layout || {}
+      const grid = layout.type === 'grid'
+      const columnCount = Number.isInteger(layout.columnCount) && layout.columnCount > 0 ? layout.columnCount : null
+      const capsColumns = typeof layout.minimumColumnWidth === 'string'
+      window.webkit?.messageHandlers?.insertGallery?.postMessage({ edit: { images, columns, cropped, linkTo, grid, columnCount, capsColumns } })
+    }
+    // The node's layout after the sheet's Rows | Grid choice; a payload without one leaves it alone.
+    function _sheetGalleryLayout(previous, payload) {
+      if (typeof payload.grid !== 'boolean') return previous
+      // Rows still takes what the sheet set while it showed Grid, which core then carries into the rows layout:
+      // a count, or Fit to width (null), which drops a count only when the layout had one to drop.
+      let count
+      if (payload.grid) count = payload.columnCount ?? null
+      else if (typeof payload.columnCount === 'number') count = payload.columnCount
+      else if (payload.columnCount === null && previous && 'columnCount' in previous) count = null
+      return galleryLayoutFor(previous, payload.grid ? 'grid' : 'flex', count)
     }
     function parsedBlockAttrs(json) {
       try {
@@ -8003,6 +8045,7 @@
         cropped: payload.cropped ?? edit.node.attrs.cropped,
         linkTo: payload.linkTo ?? edit.node.attrs.linkTo,
         sizeSlug: payload.sizeSlug ?? edit.node.attrs.sizeSlug,
+        layout: _sheetGalleryLayout(edit.node.attrs.layout, payload),
         sourceHTML: null,
         blockAttrs: withKeys(edit.node.attrs.blockAttrs, galleryChanges),
       }
@@ -8063,10 +8106,12 @@
         type: 'galleryBlock',
         attrs: {
           images: payload.images,
-          columns: payload.columns ?? 3,
+          // null is core's default columns: a gallery made as a grid leaves them unset, as core's inserter does.
+          columns: payload.columns === undefined ? 3 : payload.columns,
           cropped: payload.cropped ?? true,
           linkTo: payload.linkTo ?? 'none',
           sizeSlug: payload.sizeSlug ?? 'large',
+          layout: _sheetGalleryLayout(null, payload),
         },
       }
       // A selected block (often the gallery just edited or cancelled) stays; the new gallery goes after it.

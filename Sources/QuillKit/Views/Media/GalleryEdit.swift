@@ -52,17 +52,43 @@ public struct GalleryImage: Codable, Sendable, Equatable {
 }
 
 /// A gallery opened for editing; `linkTo` is WordPress's own value, `columns` nil for core's default.
+/// `grid` is WordPress 7.2's Gallery Grid layout; `columnCount` is its column count (nil fits to width),
+/// and `capsColumns` means a minimum column width makes that count a maximum.
 public struct GalleryEdit: Codable, Sendable {
     public var images: [GalleryImage]
     public var columns: Int?
     public var cropped: Bool
     public var linkTo: String
+    public var grid: Bool
+    public var columnCount: Int?
+    public var capsColumns: Bool
 
-    public init(images: [GalleryImage], columns: Int?, cropped: Bool, linkTo: String) {
+    public init(
+        images: [GalleryImage], columns: Int?, cropped: Bool, linkTo: String,
+        grid: Bool = false, columnCount: Int? = nil, capsColumns: Bool = false
+    ) {
         self.images = images
         self.columns = columns
         self.cropped = cropped
         self.linkTo = linkTo
+        self.grid = grid
+        self.columnCount = columnCount
+        self.capsColumns = capsColumns
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case images, columns, cropped, linkTo, grid, columnCount, capsColumns
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        images = try c.decode([GalleryImage].self, forKey: .images)
+        columns = try c.decodeIfPresent(Int.self, forKey: .columns)
+        cropped = try c.decode(Bool.self, forKey: .cropped)
+        linkTo = try c.decode(String.self, forKey: .linkTo)
+        grid = try c.decodeIfPresent(Bool.self, forKey: .grid) ?? false
+        columnCount = try c.decodeIfPresent(Int.self, forKey: .columnCount)
+        capsColumns = try c.decodeIfPresent(Bool.self, forKey: .capsColumns) ?? false
     }
 
     /// Reads the `insertGallery` message body; nil for the toolbar's insert body `{}`.

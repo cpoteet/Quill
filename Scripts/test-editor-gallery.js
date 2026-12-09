@@ -14,8 +14,10 @@ const nodeCrypto = require('crypto')
 
 const htmlPath = path.resolve(__dirname, '../Sources/QuillKit/Resources/editor.html')
 const fixture = name => fs.readFileSync(path.resolve(__dirname, 'fixtures', name), 'utf8')
+// Only the gallery block, so resaved() compares Quill's gallery with core's and not the blocks around it.
+const galleryBlockOf = out => out.match(/<!-- wp:gallery[\s\S]*?<!-- \/wp:gallery -->/)[0]
 
-const { problems, commentAttributes, close: closeValidator } = require('./wp-validator.js')
+const { problems, commentAttributes, resaved, close: closeValidator } = require('./wp-validator.js')
 
 let editor
 let win
@@ -68,7 +70,7 @@ describe('galleryBlock — insert and render', () => {
       },
     })
     const html = editor.getHTML()
-    assert.match(html, /<figure class="wp-block-gallery has-nested-images columns-3 is-cropped">/)
+    assert.match(html, /<figure class="wp-block-gallery has-nested-images columns-3 is-cropped"[ >]/)
     assert.match(html, /class="wp-block-image size-large"/)
     assert.match(html, /class="wp-image-1"/)
     assert.match(html, /class="wp-image-2"/)
@@ -146,7 +148,7 @@ describe('galleryBlock — insert and render', () => {
       attrs: { images: [{ id: 1, url: 'http://x.test/a.png', alt: '' }], columns: 2, cropped: false, linkTo: 'none' },
     })
     const html = editor.getHTML()
-    assert.match(html, /<figure class="wp-block-gallery has-nested-images columns-2">/)
+    assert.match(html, /<figure class="wp-block-gallery has-nested-images columns-2"[ >]/)
   })
 })
 
@@ -968,10 +970,226 @@ describe('galleryBlock — a Gallery Grid (WordPress 7.2)', () => {
     }
   })
 
+  const firstGallery = () => { let n = null; editor.state.doc.descendants(node => { if (!n && node.type.name === 'galleryBlock') n = node }); return n }
+  const rebuild = (patch = {}) => {
+    const tr = editor.state.tr
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'galleryBlock') tr.setNodeMarkup(pos, null, { ...node.attrs, ...patch, sourceHTML: null })
+    })
+    editor.view.dispatch(tr)
+  }
+
+  test('a grid gallery loads its columns, crop and layout from its comment', () => {
+    win.setContent(src)
+    const node = firstGallery()
+    assert.equal(node.attrs.columns, 2)
+    assert.equal(node.attrs.cropped, true)
+    assert.equal(JSON.stringify(node.attrs.layout), '{"type":"grid"}')
+  })
+
+  test('a gallery with no comment reads columns and crop from its classes', () => {
+    win.setContent('<figure class="wp-block-gallery has-nested-images columns-4 is-cropped"><figure class="wp-block-image size-large"><img src="https://x.test/a.jpg" alt=""/></figure></figure>')
+    const node = firstGallery()
+    assert.equal(node.attrs.columns, 4)
+    assert.equal(node.attrs.cropped, true)
+    assert.equal(node.attrs.layout, null)
+  })
+
+  test('a new uncropped gallery writes imageCrop before linkTo, as core does', () => {
+    win.setContent('<p></p>')
+    win.insertGallery(JSON.stringify({ images: [{ id: 5, url: 'https://x.test/a.jpg', alt: '' }], columns: 3, cropped: false, linkTo: 'none', sizeSlug: 'large' }))
+    const out = saveOf()
+    assert.match(out, /<!-- wp:gallery \{"columns":3,"imageCrop":false,"linkTo":"none"\} -->/)
+    assert.equal(resaved(galleryBlockOf(out)), galleryBlockOf(out))
+  })
+
+  test('layout lands before metadata, as core orders it', () => {
+    win.setContent(fixture('settings-gallery.html').replace('{"columns":2,"linkTo":"none"}', '{"columns":2,"linkTo":"none","metadata":{"name":"G"}}'))
+    rebuild({ layout: { type: 'grid' } })
+    const out = saveOf()
+    assert.match(out, /\{"columns":2,"linkTo":"none","layout":\{"type":"grid"\},"metadata":\{"name":"G"\}\}/)
+    assert.deepEqual([...problems(out)], [])
+  })
+
+  test("the node's settings never reach the saved HTML", () => {
+    win.setContent(src)
+    rebuild()
+    assert.doesNotMatch(saveOf(), /data-quill-gallery/)
+  })
+
   test('galleryUsesFlexLayout follows core: anything but a named non-flex layout is flex', () => {
     for (const attrs of [{}, null, { layout: null }, { layout: {} }, { layout: { type: '' } }, { layout: { type: 'flex' } }, { layout: { type: 7 } }]) {
       assert.equal(win.galleryUsesFlexLayout(attrs), true, JSON.stringify(attrs))
     }
     assert.equal(win.galleryUsesFlexLayout({ layout: { type: 'grid' } }), false)
+  })
+})
+
+// Switching a gallery between rows and grid, as core's gallery-flex and gallery-grid transforms do
+// (WordPress 7.2 edit.jsx carries columnCount and minimumColumnWidth across a type change), and
+// the order core writes a gallery's comment keys in. Values from the editor's realm are copied
+// into Node's before deepEqual, which compares prototypes.
+describe('gallery layout and key order', () => {
+  const lay = (...args) => JSON.stringify(win.galleryLayoutFor(...args))
+
+  test('a rows gallery never switched keeps no layout', () => {
+    assert.equal(win.galleryLayoutFor(null, 'flex', undefined), null)
+    assert.equal(lay({ type: 'flex' }, 'flex', undefined), '{"type":"flex"}')
+  })
+
+  test('switching to grid starts responsive, or with the chosen count', () => {
+    assert.equal(lay(null, 'grid', null), '{"type":"grid"}')
+    assert.equal(lay(null, 'grid', 3), '{"type":"grid","columnCount":3}')
+  })
+
+  test('a type switch carries columnCount and minimumColumnWidth, in core order, and drops the rest', () => {
+    assert.equal(lay({ type: 'grid', columnCount: 3 }, 'flex', undefined), '{"type":"flex","columnCount":3}')
+    assert.equal(lay({ type: 'grid', minimumColumnWidth: '10rem', columnCount: 4, autoFit: true }, 'flex', undefined),
+      '{"type":"flex","columnCount":4,"minimumColumnWidth":"10rem"}')
+    assert.equal(lay({ type: 'flex', columnCount: 3 }, 'grid', 3), '{"type":"grid","columnCount":3}')
+    assert.equal(lay({ type: 'grid', columnCount: 0, minimumColumnWidth: 7 }, 'flex', undefined), '{"type":"flex"}')
+  })
+
+  test('Fit to width after a switch removes the carried count', () => {
+    assert.equal(lay({ type: 'flex', columnCount: 3 }, 'grid', null), '{"type":"grid"}')
+  })
+
+  test('a count change on a grid keeps every other key in place', () => {
+    assert.equal(lay({ type: 'grid', columnCount: 3, autoFit: true, minimumColumnWidth: '12rem' }, 'grid', 5),
+      '{"type":"grid","columnCount":5,"autoFit":true,"minimumColumnWidth":"12rem"}')
+    assert.equal(lay({ type: 'grid', minimumColumnWidth: '12rem' }, 'grid', 2), '{"type":"grid","minimumColumnWidth":"12rem","columnCount":2}')
+    assert.equal(lay({ type: 'grid', columnCount: 3 }, 'grid', null), '{"type":"grid"}')
+  })
+
+  test('the previous layout is not mutated', () => {
+    const prev = { type: 'grid', columnCount: 3 }
+    win.galleryLayoutFor(prev, 'flex', undefined)
+    assert.deepEqual(prev, { type: 'grid', columnCount: 3 })
+  })
+
+  test('galleryAttrOrder matches the installed core/gallery registration', () => {
+    const { getBlockType } = require('@wordpress/blocks')
+    assert.deepEqual([...win.galleryAttrOrder()], Object.keys(getBlockType('core/gallery').attributes))
+  })
+
+  test('orderGalleryAttrs puts known keys in core order and unknown keys last', () => {
+    const out = win.orderGalleryAttrs({ metadata: { name: 'G' }, linkTo: 'none', plugin: 1, layout: { type: 'grid' }, imageCrop: false, columns: 2 })
+    assert.deepEqual([...Object.keys(out)], ['columns', 'imageCrop', 'linkTo', 'layout', 'metadata', 'plugin'])
+  })
+})
+
+// The gallery sheet's Rows | Grid choice, end to end through the editor bridge: editGallery reports the
+// layout, insertGallery applies the choice, and the save matches what 7.2's serializer writes.
+describe('gallery sheet — Rows and Grid', () => {
+  const posted = []
+  const saveOf = () => win.extractFootnotes(win.toWordPressHTML(editor.getHTML())).content
+  const galleryComment = out => out.match(/<!-- wp:gallery (\{.*?\}) -->/)[1]
+  const sameAsCore = out => assert.equal(resaved(galleryBlockOf(out)), galleryBlockOf(out))
+  const openFirst = () => {
+    let pos = -1
+    editor.state.doc.descendants((node, at) => { if (pos < 0 && node.type.name === 'galleryBlock') pos = at })
+    win.editGallery(pos)
+    return posted.at(-1).edit
+  }
+  // Opens the first gallery in the "sheet", sends back what it got plus `change`, and returns the saved post.
+  const editFirst = change => {
+    const edit = openFirst()
+    win.insertGallery(JSON.stringify({ replace: true, keepLinks: true, images: edit.images, columns: edit.columns, cropped: edit.cropped, linkTo: edit.linkTo, ...change }))
+    return saveOf()
+  }
+  const grid = () => fixture('settings-gallery-grid.html')
+  const newImage = { id: 5, url: 'https://x.test/a.jpg', alt: '' }
+
+  before(() => {
+    editor.commands.setContent('<p></p>', false)
+    win.webkit = { messageHandlers: { insertGallery: { postMessage: m => posted.push(m) } } }
+  })
+  after(() => { delete win.webkit })
+
+  test("editGallery reports a grid's layout", () => {
+    win.setContent(grid())
+    const edit = openFirst()
+    assert.equal(edit.grid, true)
+    assert.equal(edit.columnCount, null)
+    assert.equal(edit.capsColumns, false)
+    assert.equal(edit.columns, 2)
+    assert.equal(edit.cropped, true)
+  })
+
+  test('a replace without a layout choice keeps the layout', () => {
+    win.setContent(grid())
+    assert.match(galleryComment(editFirst({})), /"layout":\{"type":"grid"\}\}$/)
+  })
+
+  test('the grid fixture switched to rows keeps its columns and adds no imageCrop', () => {
+    win.setContent(grid())
+    const out = editFirst({ grid: false })
+    assert.equal(galleryComment(out), '{"columns":2,"linkTo":"attachment","sizeSlug":"medium","align":"wide","className":"is-style-framed","layout":{"type":"flex"}}')
+    sameAsCore(out)
+  })
+
+  test('a rows gallery switched to grid and back keeps its columns and crop', () => {
+    win.setContent(fixture('settings-gallery.html'))
+    let out = editFirst({ grid: true, columnCount: null })
+    assert.equal(galleryComment(out), '{"columns":2,"linkTo":"attachment","sizeSlug":"medium","align":"wide","className":"is-style-framed","layout":{"type":"grid"}}')
+    sameAsCore(out)
+    out = editFirst({ grid: false })
+    assert.equal(galleryComment(out), '{"columns":2,"linkTo":"attachment","sizeSlug":"medium","align":"wide","className":"is-style-framed","layout":{"type":"flex"}}')
+    sameAsCore(out)
+  })
+
+  test("a grid's column count carries to rows and back", () => {
+    win.setContent(grid())
+    assert.match(galleryComment(editFirst({ grid: true, columnCount: 3 })), /"layout":\{"type":"grid","columnCount":3\}\}$/)
+    assert.match(galleryComment(editFirst({ grid: false })), /"layout":\{"type":"flex","columnCount":3\}\}$/)
+    const out = editFirst({ grid: true, columnCount: 3 })
+    assert.match(galleryComment(out), /"layout":\{"type":"grid","columnCount":3\}\}$/)
+    sameAsCore(out)
+  })
+
+  test('a grid count changed in the sheet carries when Rows is then picked', () => {
+    win.setContent(grid())
+    assert.match(galleryComment(editFirst({ grid: true, columnCount: 3 })), /"layout":\{"type":"grid","columnCount":3\}\}$/)
+    assert.match(galleryComment(editFirst({ grid: false, columnCount: 5 })), /"layout":\{"type":"flex","columnCount":5\}\}$/)
+  })
+
+  test('Fit to width chosen before picking Rows drops the count, as core would', () => {
+    win.setContent(grid())
+    assert.match(galleryComment(editFirst({ grid: true, columnCount: 3 })), /"layout":\{"type":"grid","columnCount":3\}\}$/)
+    assert.match(galleryComment(editFirst({ grid: false, columnCount: null })), /"layout":\{"type":"flex"\}\}$/)
+  })
+
+  test('a rows gallery never switched gains no layout from the sheet', () => {
+    win.setContent(fixture('settings-gallery.html'))
+    assert.doesNotMatch(galleryComment(editFirst({ grid: false, columnCount: null })), /layout/)
+  })
+
+  test('a grid with a minimum width keeps it and autoFit when its count changes', () => {
+    win.setContent(grid().replace('"layout":{"type":"grid"}', '"layout":{"type":"grid","minimumColumnWidth":"10rem","autoFit":true}'))
+    assert.equal(openFirst().capsColumns, true)
+    const out = editFirst({ grid: true, columnCount: 4 })
+    assert.match(galleryComment(out), /"layout":\{"type":"grid","minimumColumnWidth":"10rem","autoFit":true,"columnCount":4\}\}$/)
+  })
+
+  test("a new gallery made as a grid saves what core's inserter and transform would", () => {
+    win.setContent('<p></p>')
+    win.insertGallery(JSON.stringify({ images: [newImage], columns: null, cropped: true, linkTo: 'none', sizeSlug: 'large', grid: true, columnCount: null }))
+    let out = saveOf()
+    assert.equal(galleryComment(out), '{"linkTo":"none","layout":{"type":"grid"}}')
+    sameAsCore(out)
+    assert.deepEqual([...problems(out)], [])
+    win.setContent('<p></p>')
+    win.insertGallery(JSON.stringify({ images: [newImage], columns: null, cropped: true, linkTo: 'none', sizeSlug: 'large', grid: true, columnCount: 4 }))
+    out = saveOf()
+    assert.equal(galleryComment(out), '{"linkTo":"none","layout":{"type":"grid","columnCount":4}}')
+    sameAsCore(out)
+  })
+
+  test('a new grid gallery reopens in the sheet as a grid', () => {
+    win.setContent('<p></p>')
+    win.insertGallery(JSON.stringify({ images: [newImage], columns: null, cropped: true, linkTo: 'none', sizeSlug: 'large', grid: true, columnCount: 4 }))
+    const edit = openFirst()
+    assert.equal(edit.grid, true)
+    assert.equal(edit.columnCount, 4)
   })
 })

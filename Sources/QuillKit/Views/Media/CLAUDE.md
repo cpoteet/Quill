@@ -10,6 +10,7 @@ Entries shown as a title only have their full text in `docs/swift-gotchas.md`, o
 - `GallerySheet.toggle(_:)` must clear `expandedIDs` when it deselects, not just when it collapses a row
 - **`GallerySheet.selected` is `[GallerySelection]`, not `[WPMedia]`** — each entry carries the media item plus the `alt`/`caption` destined for *this* gallery, seeded from `media.altText`/`media.captionText` and sent as the `alt`/`caption` keys in the insert payload. Edits are block-local and never write back to the media library. `GallerySelection` is `public` because `GallerySheet.init` is public.
 - Gallery editing: `PostEditorView.galleryPayload` is the only place the payload is built, and it sends back every key the sheet does not show
+- Rows | Grid (WordPress 7.2's Gallery Grid): the sheet sends only the choice, `grid` and `columnCount` (nil = fit to width), on every payload; the editor builds the `layout` object with `galleryLayoutFor`, because a Swift dictionary can't keep its keys in core's order. A new grid sends `columns: null, cropped: true`, as core's inserter leaves them unset. `GalleryEdit.capsColumns` (the layout has a `minimumColumnWidth`) relabels Columns "Max. Columns".
 - Gallery `image.url` is the display-size URL, not the full-resolution original — `image.fullUrl` carries the latter
 - Picker uploads from disk go through the shared `pickImageFromDisk()` / `uploadPickedImage(_:credentials:)`
 - `MediaThumbnail` is the one picker grid cell; extend its parameters rather than copy it (`MediaGalleryThumbnail` is a deliberate exception)
