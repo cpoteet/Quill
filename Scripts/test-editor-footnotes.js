@@ -674,3 +674,43 @@ describe('accent and caret are defined once per theme', () => {
     assert.doesNotMatch(source, /outline:\s*2px solid #[0-9a-f]{6}/i)
   })
 })
+
+// A footnotes block core gave a colour or typography setting (7.1), or a shadow, background or size
+// (7.2), carries them in its delimiter. Quill matched only the bare one, so such a block loaded as a
+// preserved card beside Quill's own list and saved as two footnotes blocks.
+describe('a footnotes delimiter with attributes', () => {
+  const styled = '<!-- wp:footnotes {"textColor":"vivid-red","style":{"shadow":"var:preset|shadow|natural"}} /-->'
+  const post = `<!-- wp:paragraph -->\n<p>Body${marker(ID)}</p>\n<!-- /wp:paragraph -->\n\n${styled}`
+
+  test('loads as the editable list, not a card', () => {
+    win.setContent(post, META(ID))
+    const types = []
+    editor.state.doc.forEach(n => types.push(n.type.name))
+    assert.deepEqual(types, ['paragraph', 'footnotesList'])
+  })
+
+  test('comes back byte for byte when nothing is edited', () => {
+    win.setContent(post, META(ID))
+    assert.equal(win.getContent(), post)
+  })
+
+  test('an edit saves one footnotes block that keeps its attributes', () => {
+    win.setContent(post, META(ID))
+    editor.commands.insertContentAt(1, 'x')
+    win.syncContentToSwift()
+    assert.equal(win.getContent(), post.replace('<p>Body', '<p>xBody'))
+    assert.equal((win.getContent().match(/wp:footnotes/g) || []).length, 1)
+  })
+
+  test('a note edited in the list still goes to meta', () => {
+    win.setContent(post, META(ID))
+    editor.commands.insertContentAt(editor.state.doc.content.size - 2, ' More.')
+    win.syncContentToSwift()
+    assert.match(JSON.parse(win.getFootnotes())[0].content, /More\.$/)
+  })
+
+  test('with no meta and no markers it stays a preserved card, as the bare delimiter does', () => {
+    win.setContent(`<!-- wp:paragraph -->\n<p>Body</p>\n<!-- /wp:paragraph -->\n\n${styled}`, '[]')
+    assert.match(editor.getHTML(), /wp-block-quill-unsupported/)
+  })
+})

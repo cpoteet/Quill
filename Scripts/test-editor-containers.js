@@ -4053,3 +4053,58 @@ describe('the Quote button transforms the way WordPress does', () => {
     assert.equal(editor.state.doc.child(0).type.name, 'bulletList')
   })
 })
+
+// From WordPress 7.2 core draws new supports onto elements Quill builds itself: the inner <table>
+// (style.typography.textAlign as has-text-align-*, next to its colour and background classes) and
+// every tab button (the Tab List's background and shadow). Quill carries them; the settings fixtures
+// prove the bytes, these the cases an edit creates.
+describe('WordPress 7.2 supports on elements Quill draws itself', () => {
+  const fixture = name => fs.readFileSync(path.resolve(__dirname, 'fixtures', name), 'utf8')
+  const press = cmd => win.document.querySelector(`[data-cmd="${cmd}"]`)
+    .dispatchEvent(new win.MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  const save = () => win.toWordPressHTML(editor.getHTML(), win.document)
+  const setFixedLayout = on => {
+    let pos = -1
+    editor.state.doc.descendants((node, p) => { if (pos < 0 && node.type.name === 'table') pos = p })
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, null, { ...editor.state.doc.nodeAt(pos).attrs, hasFixedLayout: on }))
+  }
+
+  test('a table turned to auto layout keeps its own background and alignment classes', () => {
+    win.setContent(fixture('settings-table-text-align.html'))
+    setFixedLayout(false)
+    assert.match(save(), /<table class="has-vivid-cyan-blue-to-vivid-purple-gradient-background has-background has-text-align-center">/)
+  })
+
+  test('a table turned to fixed layout gains the class where core writes it, before the alignment', () => {
+    const src = fixture('settings-table-text-align.html')
+      .replace('<!-- wp:table {', '<!-- wp:table {"hasFixedLayout":false,')
+      .replace(' has-fixed-layout', '')
+    win.setContent(src)
+    setFixedLayout(true)
+    assert.match(save(), /<table class="has-vivid-cyan-blue-to-vivid-purple-gradient-background has-background has-fixed-layout has-text-align-center">/)
+  })
+
+  test('a classic table with a class of its own does not carry it onto the inner table', () => {
+    win.setContent('<table class="has-fixed-layout"><tbody><tr><td>a</td></tr></tbody></table>')
+    assert.match(save(), /<figure class="wp-block-table"><table class="has-fixed-layout">/)
+  })
+
+  test('a tab added in Quill gets the Tab List background and shadow its siblings have', () => {
+    win.setContent(fixture('settings-tabs-styled.html'))
+    let at = null
+    editor.state.doc.descendants((node, pos) => {
+      if (at === null && node.isTextblock && node.textContent.includes('some text inside')) at = pos + 1
+    })
+    editor.commands.setTextSelection(at)
+    press('addTab')
+    const buttons = save().match(/<button [^>]*>/g)
+    assert.equal(buttons.length, 3)
+    assert.equal(new Set(buttons).size, 1)
+    assert.match(buttons[0], /^<button class="has-background" style="background-image:var\(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple\);box-shadow:var\(--wp--preset--shadow--natural\)" type="button" role="tab">$/)
+  })
+
+  test('tabs with an unstyled Tab List gain nothing on their buttons', () => {
+    win.setContent(fixture('settings-tabs.html'))
+    assert.doesNotMatch(save(), /<button (class|style)/)
+  })
+})

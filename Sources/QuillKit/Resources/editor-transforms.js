@@ -206,6 +206,15 @@ function titleCaseHyphenated(str) {
     .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
+// Core draws `columns-N`, `columns-default` and `is-cropped` only on a gallery laid out in flex rows,
+// its default. A Gallery Grid (WordPress 7.2) draws none of them, so its columns and crop setting
+// live only in the block comment. Takes the gallery's comment attributes.
+function galleryUsesFlexLayout(blockAttrs) {
+  const layout = blockAttrs && blockAttrs.layout
+  const type = layout && typeof layout === 'object' ? layout.type : undefined
+  return typeof type !== 'string' || type === '' || type === 'flex'
+}
+
 // WordPress's own name for each core block whose name is not just its slug title-cased: the
 // `title` in its block.json (@wordpress/block-library). test-editor.js checks this against the
 // installed package, so an update that renames a block fails there.
@@ -216,13 +225,11 @@ function coreBlockTitles() { return {
   'comments-pagination-next': 'Comments Next Page',
   'comments-pagination-numbers': 'Comments Page Numbers',
   'comments-pagination-previous': 'Comments Previous Page',
-  'form-input': 'Input Field',
   freeform: 'Classic',
   html: 'Custom HTML',
   loginout: 'Login/out',
   'media-text': 'Media & Text',
   missing: 'Unsupported',
-  'navigation-link': 'Custom Link',
   'navigation-submenu': 'Submenu',
   nextpage: 'Page Break',
   pattern: 'Pattern Placeholder',
@@ -1032,12 +1039,26 @@ function toWordPressHTML(html, doc) {
     const carried = table.getAttribute('data-quill-block-attrs')
     if (carried) figure.setAttribute('data-quill-block-attrs', carried)
     const caption = table.getAttribute('data-quill-caption')
+    let own = {}
+    try { own = JSON.parse(table.getAttribute('data-quill-table-attrs') || '{}') || {} } catch (e) {}
     table.removeAttribute('class')
     table.removeAttribute('data-quill-block-attrs')
     table.removeAttribute('data-quill-caption')
+    table.removeAttribute('data-quill-table-attrs')
     table.parentNode.insertBefore(figure, table)
     figure.appendChild(table)
-    if (fixedLayout) table.setAttribute('class', 'has-fixed-layout')
+    // The inner table's own classes keep their order; only has-fixed-layout is Quill's to add or drop.
+    // Core writes it before has-text-align-*, so a table that gains it puts it there.
+    const source = String(own.class || '').split(/\s+/).filter(Boolean)
+    const tokens = source.filter(t => t !== 'has-fixed-layout')
+    if (fixedLayout) {
+      const was = source.indexOf('has-fixed-layout')
+      const align = tokens.findIndex(t => t.startsWith('has-text-align-'))
+      const at = was !== -1 ? was : (align === -1 ? tokens.length : align)
+      tokens.splice(at, 0, 'has-fixed-layout')
+    }
+    if (tokens.length) table.setAttribute('class', tokens.join(' '))
+    if (own.style) table.setAttribute('data-quill-style', own.style)
     if (caption) {
       const el = doc.createElement('figcaption')
       el.className = 'wp-element-caption'
@@ -1117,13 +1138,32 @@ function toWordPressHTML(html, doc) {
       if (i > 0) figure.insertBefore(doc.createTextNode('\n\n'), imgFigure)
       wrapElementWithComments(doc, imgFigure, ` wp:image${delimiterAttrs(imageAttrs)} `, ' /wp:image ')
     })
-    const galleryAttrs = columns === null ? { linkTo } : { columns, linkTo }
-    if (!cropped) galleryAttrs.imageCrop = false
+    // A grid gallery draws no columns or crop class, so the comment is their only record: carry it.
+    const flex = galleryUsesFlexLayout(carried)
+    const galleryAttrs = !flex || columns === null ? { linkTo } : { columns, linkTo }
+    if (flex && !cropped) galleryAttrs.imageCrop = false
     // Core omits the default size, and core never writes ids for a gallery of nested images.
     const [size] = sizes
     if (!('sizeSlug' in carried) && sizes.size === 1 && size && size !== 'large') galleryAttrs.sizeSlug = size
-    const mergedGallery = mergeCarried(figure, galleryAttrs, ['columns', 'imageCrop', 'linkTo'])
+    const mergedGallery = mergeCarried(figure, galleryAttrs, flex ? ['columns', 'imageCrop', 'linkTo'] : ['linkTo'])
     wrapElementWithComments(doc, figure, ` wp:gallery${delimiterAttrs(mergedGallery)} `, ' /wp:gallery ')
+  })
+
+  // From WordPress 7.2 every tab button carries the Tab List's background and shadow, all alike:
+  // the list kept the first button's, and each button gets them ahead of its own type and role.
+  div.querySelectorAll('.wp-block-tab-list[data-quill-tab-button-attrs]').forEach(list => {
+    let own = {}
+    try { own = JSON.parse(list.getAttribute('data-quill-tab-button-attrs')) || {} } catch (e) {}
+    list.removeAttribute('data-quill-tab-button-attrs')
+    list.querySelectorAll(':scope > button[role="tab"]').forEach(button => {
+      const rest = Array.from(button.attributes)
+        .filter(a => a.name !== 'class' && a.name !== 'style' && a.name !== 'data-quill-style')
+        .map(a => [a.name, a.value])
+      Array.from(button.attributes).forEach(a => button.removeAttribute(a.name))
+      if (own.class) button.setAttribute('class', own.class)
+      if (own.style) button.setAttribute('data-quill-style', own.style)
+      rest.forEach(([name, value]) => button.setAttribute(name, value))
+    })
   })
 
   wrapInDelimiters(div, doc)
@@ -1349,10 +1389,20 @@ function countStats(text) {
 // only the self-closing delimiter. These two functions are that split and its
 // inverse -- the editor edits a real list, the wire format never sees one.
 
-function footnotesComment(root) {
-  return Array.from(root.childNodes).find(
-    n => n.nodeType === 8 && n.textContent.trim() === 'wp:footnotes /') || null
+// The delimiter's own attributes: a footnotes block core gave a colour, a typography setting or
+// (from 7.2) a shadow, background or size carries them in it, `<!-- wp:footnotes {...} /-->`.
+// Read from the DOM comment, whose text can never hold the `-->` that would end it.
+function footnotesDelimiterAttrs(comment) {
+  const m = /^wp:footnotes(?:\s+(\{[\s\S]*\}))?\s*\/$/.exec(comment.textContent.trim())
+  return m ? (m[1] || '') : null
 }
+
+function footnotesComment(root) {
+  return Array.from(root.childNodes).find(n => n.nodeType === 8 && footnotesDelimiterAttrs(n) !== null) || null
+}
+
+// Matches what footnotesDelimiterAttrs accepts, in the string the list is spliced into and out of.
+const FOOTNOTES_DELIMITER = /<!--\s*wp:footnotes(?:\s+\{[\s\S]*?\})?\s*\/-->/g
 
 // Returns { content, footnotes, found } -- the list swapped for the delimiter (or dropped
 // beside an existing one), the bodies to store in meta, and whether there was a list.
@@ -1363,6 +1413,8 @@ function extractFootnotes(html, doc) {
   const list = div.querySelector('ol.wp-block-footnotes')
   if (!list) return { content: html || '', footnotes: [], found: false }
   const hasDelimiter = footnotesComment(div) !== null
+  const carried = list.getAttribute('data-quill-footnotes-attrs')
+  const delimiter = carried ? `wp:footnotes ${carried} /` : 'wp:footnotes /'
 
   const footnotes = []
   Array.from(list.children).forEach(li => {
@@ -1376,7 +1428,7 @@ function extractFootnotes(html, doc) {
   const at = /\s*<ol\b[^>]*\bclass="[^"]*\bwp-block-footnotes\b[^"]*"[^>]*>[\s\S]*?<\/ol>/.exec(html)
   if (!at) {
     if (hasDelimiter) list.remove()
-    else list.replaceWith(doc.createComment(' wp:footnotes /'))
+    else list.replaceWith(doc.createComment(` ${delimiter}`))
     return { content: div.innerHTML, footnotes, found: true }
   }
   const before = html.slice(0, at.index)
@@ -1386,7 +1438,7 @@ function extractFootnotes(html, doc) {
   // to its opening comment. ASCII whitespace only: /\s/ would also eat a leading U+00A0.
   const rest = after.replace(/^[ \t\r\n]+/, '')
   return {
-    content: before + (before ? '\n\n' : '') + '<!-- wp:footnotes /-->' + (rest ? '\n\n' + rest : after),
+    content: before + (before ? '\n\n' : '') + `<!-- ${delimiter}-->` + (rest ? '\n\n' + rest : after),
     footnotes,
     found: true,
   }
@@ -1409,6 +1461,8 @@ function inlineFootnotes(html, footnotes, doc) {
 
   const ol = doc.createElement('ol')
   ol.className = 'wp-block-footnotes'
+  const carried = footnotesDelimiterAttrs(comment)
+  if (carried) ol.setAttribute('data-quill-footnotes-attrs', carried)
   footnotes.forEach(fn => {
     if (!fn || !fn.id) return
     const li = doc.createElement('li')
@@ -1418,11 +1472,11 @@ function inlineFootnotes(html, footnotes, doc) {
   })
   // Spliced into the string, as extractFootnotes splices it out: re-serializing the post would
   // rewrite the unsupported-block source that must be saved byte for byte.
-  const delimiters = Array.from(html.matchAll(/<!--\s*wp:footnotes \/\s*-->/g)).filter(m => liesOutsideTags(html, m.index))
+  const delimiters = Array.from(html.matchAll(FOOTNOTES_DELIMITER)).filter(m => liesOutsideTags(html, m.index))
   const comments = []
   const SHOW_COMMENT = 128
   const walker = doc.createTreeWalker(div, SHOW_COMMENT)
-  while (walker.nextNode()) if (walker.currentNode.textContent.trim() === 'wp:footnotes /') comments.push(walker.currentNode)
+  while (walker.nextNode()) if (footnotesDelimiterAttrs(walker.currentNode) !== null) comments.push(walker.currentNode)
   const at = delimiters.length === comments.length ? delimiters[comments.indexOf(comment)] : null
   if (!at) {
     comment.replaceWith(ol)
@@ -2115,5 +2169,5 @@ function embedClassFor(url) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { groupFullySupported, groupTags, groupLabel, cardLabel, extractAlignment, toWordPressHTML, serializeAttributes, mergeClassNames, mergeCarried, blockSourceSlices, blockNeedsWrapping, wrapUnsupportedBlocks, closeLeakingTags, leakingTagClosers, customHTMLBlock, customHTMLSource, unrepresentedBlockNames, countBlockNames, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, coreBlockTitles, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML, embedURLFromFrame, pastedBlocksAsListItems }
+  module.exports = { galleryUsesFlexLayout, groupFullySupported, groupTags, groupLabel, cardLabel, extractAlignment, toWordPressHTML, serializeAttributes, mergeClassNames, mergeCarried, blockSourceSlices, blockNeedsWrapping, wrapUnsupportedBlocks, closeLeakingTags, leakingTagClosers, customHTMLBlock, customHTMLSource, unrepresentedBlockNames, countBlockNames, formatHTML, countStats, findMatches, findMatchesLoose, fuzzyAnchorRegex, detectEmbedProvider, embedClassFor, passthroughLabelFromClass, passthroughLabelFromBlockName, coreBlockTitles, parsePassthroughBlock, isModeledFigure, QUILL_MODELED_FIGURE_CLASSES, extractFootnotes, inlineFootnotes, cleanPastedHTML, embedURLFromFrame, pastedBlocksAsListItems }
 }

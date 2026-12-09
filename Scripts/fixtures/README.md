@@ -26,6 +26,7 @@ an unedited capture.
 | `unsupported-blocks.html` | Hand-written, not a site capture: one of each block shape Quill cannot model, so Custom HTML, a shortcode, three self-closing dynamic blocks, a synced pattern, a page break, a read-more, and a third-party block with no `wp-block-` class |
 | `freeform-custom-html.html` | Hand-written: a classed `<div>` outside any block, which saves as a Custom HTML block, and a bare `<div>` around a paragraph, which saves as a paragraph block. Not byte-identical after an edit by design, so it is outside `--check-fixtures`, which runs only `settings-*` |
 | `settings-paragraph.html` | A `core/paragraph` with `dropCap` |
+| `settings-text-shadow.html` | Serialized by WordPress 7.2's own packages: the Strong text-shadow preset on a paragraph and a heading (a top-level `textShadow` slug, drawn as `has-strong-text-shadow`), and a custom shadow on a heading and on a coloured paragraph (`style.typography.textShadow`, drawn as an inline `text-shadow` style). These are the two shapes the editor writes: its typography hook turns a preset into the slug |
 | `settings-script-handlers.html` | Hand-written: a Custom HTML block whose `<img onerror>` counts itself in `window.__quillScriptRan`. Saved byte for byte like any fixture; `--check-fixtures` also fails if the handler ever ran |
 | `settings-list.html` | A `core/list`, ordered, with `start`, `reversed` and `type: upper-roman` |
 | `settings-quote.html` | A `core/quote` in the Plain style, with a `<cite>` |
@@ -38,6 +39,10 @@ an unedited capture.
 | `settings-details.html` | A `core/details` with a `name`, and a panel paragraph carrying a `placeholder` |
 | `settings-tabs.html` | A `core/tabs` with two tabs |
 | `settings-embed.html` | A responsive YouTube `core/embed`, whose URL holds the `\u0026` escape |
+| `settings-embed-dimensions.html` | Serialized by WordPress 7.2: `settings-embed.html` with a minimum height and padding, which 7.2's new supports draw as a style on the embed's figure |
+| `settings-gallery-grid.html` | Serialized by WordPress 7.2: `settings-gallery.html` turned into Gallery Grids (`layout.type` `grid`), which draw no `columns-*` or `is-cropped` class; `columns` lives only in the comment |
+| `settings-table-text-align.html` | Serialized by WordPress 7.2: a fixed-layout table with a gradient and `style.typography.textAlign`, all drawn on the inner `<table>` around `has-fixed-layout` |
+| `settings-tabs-styled.html` | Serialized by WordPress 7.2: `settings-tabs.html` with a background gradient and shadow on the Tab List, which 7.2 draws on every tab button |
 | `settings-gallery.html` | Hand-written, not a site capture, then passed through core's own `serialize(parse())` so the bytes are what WordPress writes: a `core/gallery` linked to attachment pages at Medium with a gallery caption and an image class, and one with mixed sizes, a custom link and a formatted caption |
 | `settings-inline-formats.html` | Hand-written, not a site capture: a paragraph holding core's text-colour format with a custom colour and with a palette colour, and core's underline format, each as `@wordpress/rich-text`'s `toHTMLString` writes them with the two formats registered as `@wordpress/format-library` declares them |
 | `settings-group-tags.html` | Hand-written, checked against core's `serialize(parse())`: one `core/group` each with `tagName` `section`, `header`, `footer`, `main`, `aside` and `article` |

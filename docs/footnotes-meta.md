@@ -57,6 +57,14 @@ the wire format never sees one.
   counts only when `liesOutsideTags` says it is not inside a tag (an attribute
   value), another comment, or a raw-text element such as `<script>`, so delimiter text in an attribute can never stand in
   for a real delimiter that the pattern does not match (`/--!>`).
+- **A delimiter with attributes** — a footnotes block core gave a colour or typography
+  setting, or from WordPress 7.2 a shadow, background or size, carries them in the
+  delimiter: `<!-- wp:footnotes {"textColor":"vivid-red"} /-->`. `footnotesDelimiterAttrs`
+  accepts it as well as the bare form, `inlineFootnotes` puts its JSON on the list as
+  `data-quill-footnotes-attrs` (the `delimiterAttrs` attr of `FootnotesList`), and
+  `extractFootnotes` writes that JSON back verbatim. Until the 7.2 audit only the bare form
+  matched: such a block loaded as a preserved card beside Quill's own list and saved as two
+  footnotes blocks.
 - **Position** — the list is an ordinary block, as `core/footnotes` is in
   Gutenberg: it sits wherever the delimiter is, and content can follow it (the
   gap cursor after the list reaches that spot). The delimiter gets core's blank

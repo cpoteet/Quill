@@ -1825,6 +1825,23 @@
             },
             renderHTML: attrs => attrs.caption ? { 'data-quill-caption': attrs.caption } : {},
           },
+          // The inner <table>'s own class and style: core draws its colour, border and background
+          // supports there, and from 7.2 a style.typography.textAlign as has-text-align-*.
+          // toWordPressHTML puts them back around has-fixed-layout, which hasFixedLayout owns.
+          tableAttrs: {
+            default: null,
+            keepOnSplit: false,
+            parseHTML: el => {
+              if (el.hasAttribute('data-quill-table-attrs')) return el.getAttribute('data-quill-table-attrs')
+              const inner = el.tagName === 'FIGURE' ? el.querySelector(':scope > table') : null
+              if (!inner) return null
+              const klass = inner.getAttribute('class') || ''
+              const style = inner.getAttribute('style') || ''
+              if (!klass.split(/\s+/).some(t => t && t !== 'has-fixed-layout') && !style) return null
+              return JSON.stringify({ class: klass, style })
+            },
+            renderHTML: attrs => attrs.tableAttrs ? { 'data-quill-table-attrs': attrs.tableAttrs } : {},
+          },
           // Core omits the key when true and writes the class, so markup wins.
           hasFixedLayout: {
             default: true,
@@ -2483,6 +2500,12 @@
         return {
           url:     { default: '' },
           caption: { default: null },
+          // The figure's own style: from 7.2 core's dimensions and padding supports draw there.
+          figureStyle: {
+            default: null,
+            parseHTML: el => el.getAttribute('data-quill-style') || el.getAttribute('style') || null,
+            renderHTML: () => ({}),
+          },
         }
       },
 
@@ -2502,6 +2525,8 @@
       renderHTML({ node }) {
         const figure = document.createElement('figure')
         figure.className = embedClassFor(node.attrs.url)
+        // Renamed back to style by toWordPressHTML; ProseMirror never re-serializes it.
+        if (node.attrs.figureStyle) figure.setAttribute('data-quill-style', node.attrs.figureStyle)
         const wrapper = document.createElement('div')
         wrapper.className = 'wp-block-embed__wrapper'
         wrapper.appendChild(document.createTextNode('\n' + node.attrs.url + '\n'))
@@ -2671,8 +2696,13 @@
         }
         const figure = document.createElement('figure')
         const align = galleryAlign(node.attrs.blockAttrs)
+        let galleryAttrs = {}
+        try { galleryAttrs = JSON.parse(node.attrs.blockAttrs || '{}') || {} } catch (e) {}
+        const flexClasses = galleryUsesFlexLayout(galleryAttrs)
+          ? ` columns-${node.attrs.columns ?? 'default'}` + (node.attrs.cropped ? ' is-cropped' : '')
+          : ''
         figure.className = 'wp-block-gallery' + (align ? ` align${align}` : '') +
-          ` has-nested-images columns-${node.attrs.columns ?? 'default'}` + (node.attrs.cropped ? ' is-cropped' : '') +
+          ' has-nested-images' + flexClasses +
           (node.attrs.extraClasses ? ` ${node.attrs.extraClasses}` : '')
         setAttrPairs(figure, node.attrs.extraAttrs)
         node.attrs.images.forEach(image => {
@@ -3119,8 +3149,31 @@
       name: 'tabList',
       content: 'tabButton+',
       priority: 210,
+      addAttributes() {
+        return {
+          // From WordPress 7.2 core draws the Tab List's background and shadow supports on every
+          // tab button, all alike, so the list keeps the first button's and the save gives them to
+          // every button, a tab added in Quill included.
+          tabButtonAttrs: {
+            default: null,
+            keepOnSplit: false,
+            parseHTML: el => {
+              if (el.hasAttribute('data-quill-tab-button-attrs')) return el.getAttribute('data-quill-tab-button-attrs')
+              const button = el.querySelector(':scope > button[role="tab"]')
+              const klass = button?.getAttribute('class') || ''
+              const style = button?.getAttribute('style') || ''
+              return klass || style ? JSON.stringify({ class: klass, style }) : null
+            },
+            renderHTML: () => ({}),
+          },
+        }
+      },
       parseHTML() { return [{ tag: 'div.wp-block-tab-list' }] },
-      renderHTML() { return ['div', { role: 'tablist', class: 'wp-block-tab-list' }, 0] },
+      renderHTML({ node }) {
+        const attrs = { role: 'tablist', class: 'wp-block-tab-list' }
+        if (node.attrs.tabButtonAttrs) attrs['data-quill-tab-button-attrs'] = node.attrs.tabButtonAttrs
+        return ['div', attrs, 0]
+      },
     })
 
     const TabPanel = TiptapNode.create({
@@ -3685,11 +3738,23 @@
       defining: true,
       isolating: true,
       priority: 110,  // must out-rank OrderedList's generic 'ol' parse rule
+      addAttributes() {
+        return {
+          // The delimiter's attributes, verbatim; inlineFootnotes and extractFootnotes in editor-transforms.js.
+          delimiterAttrs: {
+            default: null,
+            parseHTML: el => el.getAttribute('data-quill-footnotes-attrs'),
+            renderHTML: () => ({}),
+          },
+        }
+      },
       parseHTML() {
         return [{ tag: 'ol.wp-block-footnotes' }]
       },
-      renderHTML() {
-        return ['ol', { class: 'wp-block-footnotes' }, 0]
+      renderHTML({ node }) {
+        const attrs = { class: 'wp-block-footnotes' }
+        if (node.attrs.delimiterAttrs) attrs['data-quill-footnotes-attrs'] = node.attrs.delimiterAttrs
+        return ['ol', attrs, 0]
       },
     })
 

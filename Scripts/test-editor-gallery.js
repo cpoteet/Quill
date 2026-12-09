@@ -921,3 +921,57 @@ describe('galleryBlock — editing', () => {
     assert.equal(posted.length, count + 1)
   })
 })
+
+// WordPress 7.2's Gallery Grid variation lays a gallery out with a grid layout, and core's save
+// draws columns-N, columns-default and is-cropped only for flex rows. A grid gallery's columns
+// and crop setting live in the comment alone, so Quill must neither draw nor infer them.
+describe('galleryBlock — a Gallery Grid (WordPress 7.2)', () => {
+  const src = fixture('settings-gallery-grid.html')
+  const saveOf = () => win.extractFootnotes(win.toWordPressHTML(editor.getHTML())).content
+
+  test('rebuilt from the node, it comes back byte for byte, with no columns or crop class', () => {
+    win.setContent(src)
+    const tr = editor.state.tr
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'galleryBlock') tr.setNodeMarkup(pos, null, { ...node.attrs, sourceHTML: null })
+    })
+    editor.view.dispatch(tr)
+    const out = saveOf()
+    assert.doesNotMatch(out, /columns-|is-cropped/)
+    assert.equal(out, src)
+  })
+
+  test('an unrelated edit keeps its columns and writes no imageCrop', () => {
+    win.setContent(src)
+    editor.commands.insertContentAt(1, 'X')
+    const out = saveOf()
+    assert.match(out, /<!-- wp:gallery \{"columns":2,"linkTo":"attachment",/)
+    assert.doesNotMatch(out, /imageCrop/)
+  })
+
+  test('an edit in the gallery sheet keeps its columns, writes no imageCrop and draws no flex classes', () => {
+    win.webkit = { messageHandlers: { insertGallery: { postMessage: () => {} } } }
+    try {
+      win.setContent(src)
+      let pos = -1
+      editor.state.doc.descendants((node, at) => { if (pos < 0 && node.type.name === 'galleryBlock') pos = at })
+      const node = editor.state.doc.nodeAt(pos)
+      win.editGallery(pos)
+      // The sheet sends back what the node gave it, with the images reordered.
+      win.insertGallery(JSON.stringify({ replace: true, keepLinks: true, images: [...node.attrs.images].reverse(), columns: node.attrs.columns, cropped: node.attrs.cropped, linkTo: 'attachment' }))
+      const out = saveOf()
+      assert.match(out, /<!-- wp:gallery \{"columns":2,"linkTo":"attachment",/)
+      assert.match(out, /<figure class="wp-block-gallery alignwide has-nested-images is-style-framed">/)
+      assert.doesNotMatch(out, /imageCrop|columns-|is-cropped/)
+    } finally {
+      delete win.webkit
+    }
+  })
+
+  test('galleryUsesFlexLayout follows core: anything but a named non-flex layout is flex', () => {
+    for (const attrs of [{}, null, { layout: null }, { layout: {} }, { layout: { type: '' } }, { layout: { type: 'flex' } }, { layout: { type: 7 } }]) {
+      assert.equal(win.galleryUsesFlexLayout(attrs), true, JSON.stringify(attrs))
+    }
+    assert.equal(win.galleryUsesFlexLayout({ layout: { type: 'grid' } }), false)
+  })
+})
