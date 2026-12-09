@@ -15,8 +15,8 @@ Standard end-of-session checklist for the Quill project. Ensures work is committ
 
 This checklist usually runs over a multi-day branch, so the diff can be large. Cost comes from what sits in the main conversation, because everything there is re-billed on every later turn. Three rules govern every step below:
 
-1. **The main conversation never reads a large file whole.** `docs/testing-plan.md` (~3,300 lines), `site/docs.html` (~680), the `Scripts/test-*.js` suites (up to ~2,600) and `editor.html` (~6,200) are reached by `grep -n` for the relevant section, then `Read` with `offset`/`limit`. A whole-file read there costs its size on *every subsequent turn* of the run, not once. Subagents are different: their context is discarded when they return, so each brief says what that subagent may read whole. Don't cap a subagent's reads to save usage when the cap would make it miss something.
-2. **Broad file sweeps go to a subagent.** When a step needs to survey many files (the test-coverage audit, the multi-section `testing-plan.md` edit), dispatch a subagent with a self-contained brief and take back only its summary. The files never enter the main conversation, so they are never re-billed.
+1. **The main conversation never reads a large file whole.** `site/docs.html` (~680), the `Scripts/test-*.js` suites (up to ~2,600) and `editor.html` (~6,200) are reached by `grep -n` for the relevant section, then `Read` with `offset`/`limit`. A whole-file read there costs its size on *every subsequent turn* of the run, not once. Subagents are different: their context is discarded when they return, so each brief says what that subagent may read whole. Don't cap a subagent's reads to save usage when the cap would make it miss something.
+2. **Broad file sweeps go to a subagent.** When a step needs to survey many files (the test-coverage audit), dispatch a subagent with a self-contained brief and take back only its summary. The files never enter the main conversation, so they are never re-billed.
 3. **Review the diff once.** The diff is analyzed in Step 6 and nowhere else. Do not re-read source files in later steps to "double-check" — that is the single largest source of waste in this checklist.
 
 ---
@@ -116,19 +116,15 @@ Fix anything the review found. Re-run `./test.sh` after fixes.
 
 All doc updates happen here, **after** review, so that a fix from Step 7 doesn't invalidate freshly-written docs.
 
-Dispatch **two subagents** in parallel. The user guide gets its own, because sharing a pass with the testing-plan bookkeeping is how it drifted.
+Dispatch **two subagents** in parallel: one for `CLAUDE.md`, one for the user guide. `docs/testing-plan.md` is not part of the wrap-up: it lists no individual tests and no counts.
 
-**8a — Testing plan and CLAUDE.md.** Brief: the change summary from Step 2, the test changes from Step 3, and this instruction:
+**8a — CLAUDE.md.** Brief: the change summary from Step 2 and this instruction:
 
-> Update two docs to match the changes since the last wrap-up. Reach every section via `grep -n` and read only that range with offset/limit — never read these files whole.
+> Update `CLAUDE.md` to match the changes since the last wrap-up. Reach every section via `grep -n` and read only that range with offset/limit — never read these files whole.
 >
-> **`docs/testing-plan.md`** — three things, all of them: (a) add a row per new test to the relevant suite section and update that section's header count; (b) add a row to the regression matrix at the bottom linking each new behavioral guard to the scenario it guards; (c) add manual-checklist items under the relevant §7.x for any new feature or behavior change.
->
-> **`CLAUDE.md`** — new gotchas or constraints discovered, architecture changes, new key files or patterns. Test counts live only in `docs/testing-plan.md`. A directory `CLAUDE.md` that indexes a gotcha doc (`Resources/` → `docs/editor-gotchas.md`; `API/`, `Views/Sidebar/`, `Views/Media/`, `Views/Editor/` → `docs/swift-gotchas.md`) gets only a one-line title stating the rule; the full entry goes in the doc under the same bold title. Keep an entry whole in the `CLAUDE.md` only if it is a sentence or two.
+> **`CLAUDE.md`** — new gotchas or constraints discovered, architecture changes, new key files or patterns. Don't record test counts anywhere. A directory `CLAUDE.md` that indexes a gotcha doc (`Resources/` → `docs/editor-gotchas.md`; `API/`, `Views/Sidebar/`, `Views/Media/`, `Views/Editor/` → `docs/swift-gotchas.md`) gets only a one-line title stating the rule; the full entry goes in the doc under the same bold title. Keep an entry whole in the `CLAUDE.md` only if it is a sentence or two.
 >
 > Report back only a list of the edits you made.
-
-If 8a's report doesn't cover all three parts of `testing-plan.md`, send it back.
 
 For substantial architectural change, run `claude-md-management:revise-claude-md` instead of the `CLAUDE.md` portion above.
 
@@ -181,6 +177,6 @@ Confirm the build succeeds. If it fails, report the error and stop.
 | 5 | Report failures | B, C | Tests fail |
 | 6 | Review subagent(s) over `BASE..HEAD` — one, or three by area above ~1,500 lines; gotcha check, scenario walkthrough, security section when sensitive paths changed | B, C | — |
 | 7 | Fix issues, re-run `./test.sh` | B, C | — |
-| 8 | Doc pass (**two subagents**): 8a testing-plan + CLAUDE.md; 8b whole-guide review of site/docs.html | B, C | — |
+| 8 | Doc pass (**two subagents**): 8a CLAUDE.md; 8b whole-guide review of site/docs.html | B, C | — |
 | 9 | Codex review, commit & push, then `git tag -f wrap-up-last HEAD` | all | Run stopped early (skip the tag) |
 | 10 | Quit Quill, `./build.sh`, reopen | all | Build fails |

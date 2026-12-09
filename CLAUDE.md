@@ -14,7 +14,7 @@ pkill -f "^$PWD/Quill.app/Contents/MacOS/Quill"; sleep 2 && ./build.sh 2>&1 && o
 ./test.sh
 ```
 
-Runs every Swift and JS test. Current counts, every suite, the test-suite gotchas and the manual release checklists: `docs/testing-plan.md`. If you touch a suite, re-run it and correct the counts there.
+Runs every Swift and JS test and prints the counts. Every suite, the test-suite gotchas and the manual release checklists: `docs/testing-plan.md`, which lists no individual tests and no counts. Don't add them back.
 
 ```bash
 ./Quill.app/Contents/MacOS/Quill --check-fixtures "$PWD/Scripts/fixtures"
@@ -84,7 +84,7 @@ Cross-cutting gotchas, full text in `docs/gotchas.md`. Titles that belong to one
 
 ## Docs
 
-- `docs/testing-plan.md` — every test by name, test-suite gotchas, manual release checklists
+- `docs/testing-plan.md` — how to run each suite, test-suite gotchas, manual release checklists (no per-test listing)
 - `docs/platform-workarounds.md` — every Apple/WebKit workaround with a test for whether it is still needed; work through it after each macOS release. A new workaround gets an entry here as well as its gotcha
 - `docs/editor-gotchas.md` — the `editor.html` gotchas, indexed in `Sources/QuillKit/Resources/CLAUDE.md`
 - `docs/gutenberg-html-output.md` — what `toWordPressHTML()` writes for each element

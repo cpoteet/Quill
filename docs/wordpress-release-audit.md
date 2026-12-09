@@ -70,7 +70,7 @@ The comparison and validator suites run WordPress's own packages as test-only re
 
 - [ ] **8. Again after any fix.** `Scripts/wp-release-checks.sh` passes.
 - [ ] **9. In the app.** On a new local draft (never a published post), paste markup for each changed block through code view, edit a paragraph, Save Locally, and read the saved HTML from SQLite (see the `docs/gotchas.md` entry "Verify saved draft HTML straight from SQLite"). Discard the draft.
-- [ ] **10. Docs.** Update the per-element table in `docs/gutenberg-html-output.md`, the test counts in `docs/testing-plan.md`, and list in the report any open GitHub issue on `cpoteet/Quill` the release made out of date. Comment on one only when the user says so.
+- [ ] **10. Docs.** Update the per-element table in `docs/gutenberg-html-output.md`, and list in the report any open GitHub issue on `cpoteet/Quill` the release made out of date. Comment on one only when the user says so.
 - [ ] **11. Record the run** in `docs/wp-releases/<version>.md`: each claim's result in its table, then under **Run log** the date, what was verified live versus inferred, findings, what changed in Quill, and open items. Say plainly when nothing needed changing. Carry anything still open to **Open items** below.
 - [ ] **12. Commit**, once the user says so.
 

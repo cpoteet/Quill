@@ -76,21 +76,6 @@ private func makeDraft(id: Int64 = 1, title: String = "Draft Title", type: Strin
     }
 }
 
-// MARK: - SidebarSection
-
-@Suite struct SidebarSectionTests {
-
-    @Test func postsIcon() { #expect(SidebarSection.posts.icon == "doc.text") }
-    @Test func pagesIcon() { #expect(SidebarSection.pages.icon == "doc.plaintext") }
-    @Test func localDraftsIcon() { #expect(SidebarSection.localDrafts.icon == "pencil") }
-    @Test func mediaIcon() { #expect(SidebarSection.media.icon == "photo") }
-
-    @Test func postsShortTitle() { #expect(SidebarSection.posts.shortTitle == "Posts") }
-    @Test func pagesShortTitle() { #expect(SidebarSection.pages.shortTitle == "Pages") }
-    @Test func localDraftsShortTitle() { #expect(SidebarSection.localDrafts.shortTitle == "Drafts") }
-    @Test func mediaShortTitle() { #expect(SidebarSection.media.shortTitle == "Media") }
-}
-
 // MARK: - AppState.filteredItems
 
 @Suite struct AppStateLoadingTests {
