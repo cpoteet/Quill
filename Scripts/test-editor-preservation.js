@@ -391,6 +391,19 @@ describe('the wrap applies at post_content entry points only', () => {
     assert.match(win.getContent(), /<!-- wp:shortcode -->\[gallery ids="1,2"\]<!-- \/wp:shortcode -->/)
   })
 
+  // A self-closing block has no element for the class-based card, so inside an open
+  // container it vanished on load; the container now loads as one locked card instead.
+  test('a container holding a self-closing dynamic block survives an edit elsewhere', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, 'fixtures/settings-columns-dynamic.html'), 'utf8')
+    win.setContent(src)
+    editor.commands.setTextSelection(2)
+    editor.commands.insertContent('X')
+    const saved = win.getContent()
+    for (const block of ['<!-- wp:archives {"showPostCounts":true} /-->', '<!-- wp:categories {"showPostCounts":true} /-->', '<!-- wp:latest-comments /-->']) {
+      assert.ok(saved.includes(block), block)
+    }
+  })
+
   test('an unedited post still round-trips byte-identically', () => {
     const src = '<p>Intro</p>' + SHORTCODE
     win.setContent(src)
@@ -998,7 +1011,7 @@ describe('undoing a code-view parse takes its alarm back', () => {
     const button = win.document.getElementById('btn-code-view')
     button.click()
     const area = win.document.getElementById('code-editor')
-    area.value = '<!-- wp:paragraph -->\n<p>Start<!-- wp:acme/widget /--></p>\n<!-- /wp:paragraph -->'
+    area.value = '<!-- wp:paragraph -->\n<p>Start<!-- wp:acme/widget --><span></span><!-- /wp:acme/widget --></p>\n<!-- /wp:paragraph -->'
     area.dispatchEvent(new win.Event('input'))
     button.click()
     assert.ok(editor.state.doc.eq(shown), 'the parse must leave the document as it was for this test to mean anything')
@@ -1059,7 +1072,7 @@ describe('undoing a code-view parse takes its alarm back', () => {
     const button = win.document.getElementById('btn-code-view')
     button.click()
     const area = win.document.getElementById('code-editor')
-    area.value = '<!-- wp:paragraph -->\n<p>Start<!-- wp:acme/widget /--></p>\n<!-- /wp:paragraph -->'
+    area.value = '<!-- wp:paragraph -->\n<p>Start<!-- wp:acme/widget --><span></span><!-- /wp:acme/widget --></p>\n<!-- /wp:paragraph -->'
     area.dispatchEvent(new win.Event('input'))
     button.click()
     assert.ok(editor.state.doc.eq(shown), 'the parse must leave the document as it was for this test to mean anything')

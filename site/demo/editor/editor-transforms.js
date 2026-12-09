@@ -459,10 +459,13 @@ function pullquoteFitsNode(block, doc) {
   return kids.every((el, i) => el.tagName === 'P' || (el.tagName === 'CITE' && i === kids.length - 1))
 }
 
+// A nested block with no element of its own (a self-closing dynamic block such as Archives) gives
+// the class-based card nothing to parse, so inside an open container it was lost on load.
 function holdsBlockItCannotOpen(block, doc) {
   if (block.blockName === 'core/group' && !groupFullySupported(block, doc)) return true
   if (block.blockName === 'core/pullquote' && !pullquoteFitsNode(block, doc)) return true
-  return block.innerBlocks.some(inner => holdsBlockItCannotOpen(inner, doc))
+  return block.innerBlocks.some(inner =>
+    (!!inner.blockName && savesNoMarkup(inner.innerHTML, doc)) || holdsBlockItCannotOpen(inner, doc))
 }
 
 // One preservation path per CLAUDE.md: freeform is prose, everything unmodeled wraps.

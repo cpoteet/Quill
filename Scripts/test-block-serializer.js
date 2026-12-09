@@ -379,6 +379,35 @@ describe('blockNeedsWrapping', () => {
     assert.deepEqual(decide(group(columns(group(P)))), [false])
   })
 
+  // A nested block with no element of its own (a self-closing dynamic block) has nothing the
+  // class-based card can parse, so it would vanish from an open container on load.
+  const ARCHIVES = '<!-- wp:archives {"showPostCounts":true} /-->'
+  const quote = inner => `<!-- wp:quote -->\n<blockquote class="wp-block-quote">${inner}</blockquote>\n<!-- /wp:quote -->`
+  const details = inner => `<!-- wp:details -->\n<details class="wp-block-details"><summary>S</summary>${inner}</details>\n<!-- /wp:details -->`
+
+  test('columns holding a self-closing dynamic block are wrapped whole', () => {
+    assert.deepEqual(decide(columns(ARCHIVES)), [true])
+    assert.deepEqual(decide(columns(P + '\n\n' + ARCHIVES)), [true])
+  })
+
+  test('columns holding a markup-less modeled block are wrapped whole', () => {
+    assert.deepEqual(decide(columns('<!-- wp:image /-->')), [true])
+  })
+
+  test('a quote or details holding a self-closing dynamic block is wrapped whole', () => {
+    assert.deepEqual(decide(quote(ARCHIVES)), [true])
+    assert.deepEqual(decide(details('<!-- wp:latest-comments /-->')), [true])
+  })
+
+  test('columns holding an unmodeled block that has markup are still left open', () => {
+    assert.deepEqual(decide(columns(P + '<!-- wp:spacer --><div class="wp-block-spacer"></div><!-- /wp:spacer -->')), [false])
+  })
+
+  test('only the container holding the markup-less block is wrapped among its siblings', () => {
+    const slices = blockSourceSlices([columns(P), columns(ARCHIVES), P].join('\n\n'), parse).filter(slice => slice.blockName)
+    assert.deepEqual(slices.map(slice => blockNeedsWrapping(slice, doc)), [false, true, false])
+  })
+
   test('only the group that cannot open is wrapped among its siblings', () => {
     const slices = blockSourceSlices([group(P), group(''), P].join('\n\n'), parse).filter(slice => slice.blockName)
     assert.deepEqual(slices.map(slice => blockNeedsWrapping(slice, doc)), [false, true, false])
@@ -400,7 +429,7 @@ describe('wrapUnsupportedBlocks', () => {
   // The fixtures that deliberately hold blocks Quill does not model; every
   // other one is supported end to end and must come through the wrap untouched.
   const HOLDS_UNMODELED = new Set([
-    'unsupported-blocks.html', 'group-unsupported-children.html', 'settings-media-text.html', 'settings-spacer.html', 'settings-script-handlers.html', 'freeform-custom-html.html',
+    'unsupported-blocks.html', 'group-unsupported-children.html', 'settings-media-text.html', 'settings-spacer.html', 'settings-script-handlers.html', 'freeform-custom-html.html', 'settings-columns-dynamic.html',
   ])
 
   test('leaves every fully supported fixture untouched', () => {
