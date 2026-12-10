@@ -47,6 +47,7 @@
       <details class="toc__disclosure" data-collapse-width="760" open>
         <summary class="toc__heading">Releases <span class="toc__count"></span></summary>
         <ul class="toc__list">
+          <li><a href="#v2.8.0" class="toc__link"><span>v2.8.0</span><span class="toc__date">Dec 9</span></a></li>
           <li><a href="#v2.7.0" class="toc__link"><span>v2.7.0</span><span class="toc__date">Nov 16</span></a></li>
           <li><a href="#v2.6.0" class="toc__link"><span>v2.6.0</span><span class="toc__date">Nov 1</span></a></li>
           <li><a href="#v2.5.0" class="toc__link"><span>v2.5.0</span><span class="toc__date">Oct 24</span></a></li>
@@ -73,11 +74,78 @@
 
     <main class="releases">
 
+      <article class="release" id="v2.8.0">
+        <header class="release__header">
+          <h2 class="release__version">v2.8.0</h2>
+          <span class="release__date">December 9, 2026</span>
+          <a href="https://github.com/cpoteet/Quill/releases/latest/download/Quill.zip" class="btn-primary btn-primary--compact">Download</a>
+        </header>
+
+        <section class="release__section">
+          <h3 class="release__section-title">What's New <span class="release__count">(2)</span></h3>
+
+          <div class="release__feature">
+            <h4 class="release__feature-title">Document Outline</h4>
+            <p class="release__body">A new Outline pane lists every top-level block in the post, and headings show their own text. You can see a long post's structure at a glance and jump to any part of it. You can also drag blocks or whole heading sections to new places, or delete them, right from the list, and a single undo reverses any of these changes.</p>
+          </div>
+
+          <div class="release__feature">
+            <h4 class="release__feature-title">WordPress 7.2 Support</h4>
+            <p class="release__body">Galleries can use WordPress 7.2's new grid layout as well as rows, and switching between the two keeps each layout's settings. The settings 7.2 adds to tables, tabs and embeds now survive an edit in Quill, including table colors, borders and whole-table text alignment. A table aligned as a whole also shows that alignment in the editor.</p>
+          </div>
+        </section>
+
+        <section class="release__section">
+          <h3 class="release__section-title">Improvements <span class="release__count">(10)</span></h3>
+          <ul class="release__list">
+            <li><strong>Dates in your site's time zone</strong> — Post dates throughout Quill, including Publish Date in Post Settings, now use your site's time zone, as WordPress does, and a note appears when it differs from your Mac's.</li>
+            <li><strong>Fuller View and Edit menus</strong> — The View menu now shows or hides the sidebar, code view and Post Settings, and the Edit menu gains a Move submenu plus Find Next (⌘G) and Find Previous (⇧⌘G).</li>
+            <li><strong>Panel buttons switch panes</strong> — When another pane is showing, the Post Settings, Outline and Evaluate buttons now switch the right-hand panel to their own pane instead of closing it.</li>
+            <li><strong>Amber list selections</strong> — Selected rows in the post list, Media's filters and the Outline are now a pale amber wash with normal text instead of the system's solid highlight.</li>
+            <li><strong>Delete images like other blocks</strong> — Images now have the ✕ Delete block button and support ⇧⌘⌫, like the other blocks with a second toolbar row.</li>
+            <li><strong>Evaluate reads tabs and images</strong> — Evaluate now sees each tab's label and each image's alt text, so it no longer runs tab labels together or treats a gallery without captions as an empty section.</li>
+            <li><strong>WordPress names on cards</strong> — Cards for blocks Quill can't edit now use WordPress's own block names, such as Page Break and Media &amp; Text.</li>
+            <li><strong>Up-to-date categories and tags</strong> — Opening Post Settings reloads your categories and tags, so ones you added in WordPress appear without switching sites.</li>
+            <li><strong>One-step upload</strong> — Upload… in the image picker now inserts the uploaded image and closes the window, and in the featured image picker it sets the featured image.</li>
+            <li><strong>Keyboard confirm for Revert and Keep Local</strong> — ⌘↩ now confirms the Revert alert and Keep Local in the Conflict Detected alert.</li>
+          </ul>
+        </section>
+
+        <details class="release__fixes">
+          <summary class="release__section-title">Fixes <span class="release__count">(24)</span></summary>
+          <ul class="release__list">
+            <li>Text typed into a post that failed to load is no longer kept as that post's unsaved changes, which could replace the whole post on the next save.</li>
+            <li>The warning that a block will be lost now stays up after a second visit to code view, instead of clearing and letting the save drop the block.</li>
+            <li>Pasting over a selection that ends inside a code block keeps the rest of the code block as code.</li>
+            <li>⌥⌫, ⌃H, ⌃D and ⌥⌦ follow the same rules as ⌫ and ⌦, so they no longer delete a separator, embed or card outright or pull the next paragraph into a quote's citation.</li>
+            <li>Inserting a table or embed while a block is selected puts it after that block instead of replacing it, and typing after a new embed or gallery starts a new paragraph.</li>
+            <li>Deleting, typing over, cutting or pasting over a selection that crosses the edge of a Group or Columns block leaves the Group or Columns intact.</li>
+            <li>⇧⌘⌫ in Columns deletes the column the cursor is in before deleting the whole Columns block.</li>
+            <li>Editing in code view keeps leading non-breaking spaces, and a tag left unclosed there no longer makes every later block bold or italic.</li>
+            <li>Typing two spaces in a code or Preformatted block no longer turns them into a period.</li>
+            <li>A <code>&lt;div&gt;</code> wrapped around blocks in classic HTML is kept on save instead of being removed.</li>
+            <li>Embeds with a 4:3 or other non-widescreen shape keep their aspect ratio instead of being saved as 16:9.</li>
+            <li>Table line height and padding, Accordion heading padding, and wide or full image alignment now survive an edit, and Align Left on a wide image replaces wide instead of being added to it.</li>
+            <li>A Footnotes block with extra settings no longer loads as a separate card and saves as two Footnotes blocks.</li>
+            <li>A Columns, Quote or Details block holding a block such as Archives or Latest Comments now keeps that block as a card, instead of losing it and refusing to save.</li>
+            <li>An empty paragraph with an anchor or class after a table, gallery or embed at the end of a post is no longer removed on save.</li>
+            <li>Link search now lists categories and tags.</li>
+            <li>Category and tag names show characters such as <code>&amp;</code> instead of HTML codes such as <code>&amp;amp;</code>.</li>
+            <li>Media's Uploaded time now shows the time on your site instead of being shifted by your Mac's time zone.</li>
+            <li>Pasting into a tab or accordion title now inserts plain text, so links and formatting no longer end up inside the title.</li>
+            <li>⌫ next to a footnote marker selects the marker first, so a single keystroke no longer deletes the marker and its note.</li>
+            <li>An image pasted from another WordPress site no longer carries that site's media ID into your post.</li>
+            <li>Right-clicking the editor when it isn't focused now offers Paste.</li>
+            <li>A selected table cell is now highlighted in striped, header and footer rows too.</li>
+            <li>Esc in an image caption moves to a new paragraph below the image instead of into the next caption or a quote's citation.</li>
+          </ul>
+        </details>
+      </article>
+
       <article class="release" id="v2.7.0">
         <header class="release__header">
           <h2 class="release__version">v2.7.0</h2>
           <span class="release__date">November 16, 2026</span>
-          <a href="https://github.com/cpoteet/Quill/releases/latest/download/Quill.zip" class="btn-primary btn-primary--compact">Download</a>
         </header>
 
         <section class="release__section">
