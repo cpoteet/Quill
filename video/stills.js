@@ -30,17 +30,17 @@ const STILLS = {
   },
   editor: {
     file: 'blocks-view',
-    points: [1290, 710],
+    points: [1186, 652],
     margin: 48,
     sidebar: 'drafts',
     inspector: null,
     moment: 15.4,
-    scroll: { block: 'closing', offset: 147 },
+    scroll: { block: 'closing', offset: 125 },
     caret: ['closing+2', 'end', 1],
   },
   claude: {
     file: 'evaluate-view',
-    points: [1094, 663],
+    points: [1186, 652],
     margin: 48,
     sidebar: null,
     inspector: 'evaluate',
@@ -71,9 +71,9 @@ const STILLS = {
 }
 
 // The phone close-ups: each step's still, cropped to the part its step is about.
-STILLS.editorPhone = { ...STILLS.editor, file: 'blocks-view-phone', crop: [445, 175, 580, 420] }
-STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', crop: [722, 60, 464, 425] }
-STILLS.claudePhone = { ...STILLS.claude, file: 'evaluate-view-phone', crop: [640, 50, 454, 570] }
-STILLS.publishedPhone = { ...STILLS.published, file: 'published-view-phone', crop: [0, 0, 520, 485] }
+STILLS.editorPhone = { ...STILLS.editor, file: 'blocks-view-phone', crop: [385, 92, 600, 560] }
+STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', crop: [576, 60, 600, 560] }
+STILLS.claudePhone = { ...STILLS.claude, file: 'evaluate-view-phone', crop: [586, 50, 600, 560] }
+STILLS.publishedPhone = { ...STILLS.published, file: 'published-view-phone', crop: [0, 0, 600, 560] }
 
 if (typeof module !== 'undefined') module.exports = STILLS
