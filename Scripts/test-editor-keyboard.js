@@ -1657,7 +1657,7 @@ describe('Tiptap 3 migration: keys and clicks', () => {
     assert.equal(doc(), 'paragraph("body",MARKER) | footnotesList(footnoteItem("x"))')
   })
 
-  // On the DOM click: prosemirror-view 1.43+ runs handleClick only for a press that might start a drag.
+  // On the DOM click: prosemirror-view 1.43 to 1.44.2 ran handleClick only for a press that might start a drag.
   test('⌘-click on a link posts openLink once and a plain click posts nothing', () => {
     editor.commands.setContent('<p><a href="https://example.com/">l</a> <a href="#fn-1">n</a></p>', { emitUpdate: false })
     editor.commands.setTextSelection(1)

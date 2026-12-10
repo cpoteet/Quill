@@ -956,32 +956,30 @@
     .ProseMirror table[data-quill-table-attrs*="has-text-align-right"] :is(th, td):not([class*="has-text-align-"]) { text-align: right; }
     body.dark .ProseMirror th,
     body.dark .ProseMirror td { border-color: #555; }
+    /* Every cell background below skips .selectedCell: each out-ranks `.ProseMirror .selectedCell`,
+       so without that a selected header (dark), footer or striped cell showed no selection. */
     .ProseMirror th { background: #f5f5f5; font-weight: 600; }
-    body.dark .ProseMirror th { background: #2a2a2a; }
-    .ProseMirror tr[data-quill-row="foot"] td {
-      background: #f5f5f5;
-      border-top: 2px solid #999;
-    }
-    body.dark .ProseMirror tr[data-quill-row="foot"] td {
-      background: #2a2a2a;
-      border-top-color: #777;
-    }
+    body.dark .ProseMirror th:not(.selectedCell) { background: #2a2a2a; }
+    .ProseMirror tr[data-quill-row="foot"] td { border-top: 2px solid #999; }
+    body.dark .ProseMirror tr[data-quill-row="foot"] td { border-top-color: #777; }
+    .ProseMirror tr[data-quill-row="foot"] td:not(.selectedCell) { background: #f5f5f5; }
+    body.dark .ProseMirror tr[data-quill-row="foot"] td:not(.selectedCell) { background: #2a2a2a; }
 
     /* Core's stripes tint alternate body rows and drop the cell borders; the
        editor keeps its borders, which are the only cue where the columns are.
        Head and foot rows share the one tbody here, so they shift the count. */
-    .ProseMirror table.is-style-stripes tr:nth-child(odd):not([data-quill-row]) td,
-    .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(even):not([data-quill-row]) td {
+    .ProseMirror table.is-style-stripes tr:nth-child(odd):not([data-quill-row]) td:not(.selectedCell),
+    .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(even):not([data-quill-row]) td:not(.selectedCell) {
       background: #f0f0f0;
     }
-    .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(odd):not([data-quill-row]) td {
+    .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(odd):not([data-quill-row]) td:not(.selectedCell) {
       background: transparent;
     }
-    body.dark .ProseMirror table.is-style-stripes tr:nth-child(odd):not([data-quill-row]) td,
-    body.dark .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(even):not([data-quill-row]) td {
+    body.dark .ProseMirror table.is-style-stripes tr:nth-child(odd):not([data-quill-row]) td:not(.selectedCell),
+    body.dark .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(even):not([data-quill-row]) td:not(.selectedCell) {
       background: #303030;
     }
-    body.dark .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(odd):not([data-quill-row]) td {
+    body.dark .ProseMirror table.is-style-stripes tr[data-quill-row="head"] ~ tr:nth-child(odd):not([data-quill-row]) td:not(.selectedCell) {
       background: transparent;
     }
 
@@ -5192,9 +5190,10 @@
       content: '',
       editorProps: {
         // Read on the press: selecting the block can add a toolbar row and move everything before the click lands.
-        // prosemirror-view 1.43+ places the caret itself on mousedown, after this handler, and runs handleClick
-        // only for a press that might start a drag. So the seat is applied in a microtask, once ProseMirror's
-        // handler has run; when that handler set no selection (a press inside one), the click applies it.
+        // prosemirror-view 1.43+ places the caret itself on mousedown, after this handler. So the seat is applied
+        // in a microtask, once ProseMirror's handler has run; when that handler set no selection (a press that
+        // might start a drag, such as one inside a selection, which ProseMirror selects only on release),
+        // handleClick applies it.
         handleDOMEvents: {
           mousedown(view, event) {
             const seat = _pendingSeat = _seatForPress(view, event)
@@ -5209,7 +5208,7 @@
             })
             return false
           },
-          // On the DOM click, not handleClick, which ProseMirror no longer runs for an ordinary click.
+          // On the DOM click, not handleClick, which prosemirror-view 1.43 to 1.44.2 skipped for an ordinary click.
           click(view, event) {
             if (!event.metaKey || event.button !== 0) return false
             const link = event.target.closest?.('a[href]')

@@ -195,8 +195,8 @@ describe('seating a press that lands outside every line', () => {
   })
 })
 
-// prosemirror-view 1.43+ sets the selection itself on mousedown and runs handleClick only for a press
-// that might start a drag, so the seat is applied on the press, after ProseMirror's own selection.
+// prosemirror-view 1.43+ sets the selection itself on mousedown, so the seat is applied on the press,
+// after ProseMirror's own selection; handleClick applies it only for a press ProseMirror selects on release.
 describe('the seat is applied on the press, after ProseMirror places the caret', () => {
   const view = () => editor.view
   const PRESS_Y = 128

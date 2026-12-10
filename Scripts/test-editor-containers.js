@@ -3478,8 +3478,8 @@ describe('the footer row reads as a footer', () => {
   })
 
   test('it is tinted like the header row, in both themes', () => {
-    assert.match(css(), /\.ProseMirror tr\[data-quill-row="foot"\] td \{[^}]*background/)
-    assert.match(css(), /body\.dark \.ProseMirror tr\[data-quill-row="foot"\] td/)
+    assert.match(css(), /\.ProseMirror tr\[data-quill-row="foot"\] td:not\(\.selectedCell\) \{[^}]*background/)
+    assert.match(css(), /body\.dark \.ProseMirror tr\[data-quill-row="foot"\] td:not\(\.selectedCell\) \{[^}]*background/)
   })
 
   test('a heavier top border separates it from the body', () => {
@@ -3904,6 +3904,34 @@ describe('Cut and Copy for a cell selection', () => {
       withCaret: { copy: false, cut: false, kind: 'text' },
     })
   })
+})
+
+// The header (dark), footer and stripes backgrounds out-rank `.selectedCell` on specificity,
+// so they must leave a selected cell alone.
+describe('a selected cell shows the selection wash in every row of a table', () => {
+  const cellsOf = () => {
+    const at = []
+    editor.state.doc.descendants((n, pos) => { if (/^table(Cell|Header)$/.test(n.type.name)) at.push(pos) })
+    return at
+  }
+  const selectedBackground = pos => {
+    editor.commands.setCellSelection({ anchorCell: pos, headCell: pos })
+    return win.getComputedStyle(editor.view.nodeDOM(pos)).backgroundColor
+  }
+  after(() => win.document.body.classList.remove('dark'))
+
+  for (const dark of [false, true]) {
+    test(`header, striped, plain and footer cells take a plain table's wash (${dark ? 'dark' : 'light'})`, () => {
+      win.document.body.classList.toggle('dark', dark)
+      win.setContent('<table><tbody><tr><td><p>a</p></td></tr></tbody></table>')
+      const wash = selectedBackground(cellsOf()[0])
+      assert.notEqual(wash, 'rgba(0, 0, 0, 0)', 'the wash itself resolves to a colour')
+      win.setContent(fs.readFileSync(path.resolve(__dirname, 'fixtures', 'settings-table.html'), 'utf8'))
+      const all = cellsOf()
+      assert.equal(all.length, 8, 'a header row, two body rows and a footer row')
+      assert.deepEqual(all.map(selectedBackground), all.map(() => wash))
+    })
+  }
 })
 
 // The Quote button is the block editor's Transform to Quote: core/quote's `from: core/pullquote`

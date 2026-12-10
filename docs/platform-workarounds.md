@@ -151,7 +151,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Code:** `_seatForPress`, the `handleDOMEvents.mousedown` that applies it once ProseMirror has placed its caret (with `handleClick` for a press inside a selection), and `_holdSeatThroughJitter`, in `editor.html`; `clickSeatTarget` in `click-seat.js`. Buttons, image captions and tab, accordion and Details titles are deliberately not covered.
 - **Test:** on a new local draft with a Pullquote, click the blank band above its text to the right of the text → the caret goes to the end of the line. Press in the same band, move the pointer a pixel or two and let go → the same. Click the margin between two paragraphs near the right edge → the caret goes to the end of the nearer one, not the start of the next. Since prosemirror-view 1.44.1 the margin case comes out right without the workaround (2026-12-08); the Pullquote band does not.
 - **Detail:** `docs/editor-gotchas.md`, "A click outside every line of a block seats the caret at the block's start or end".
-- **Last checked:** macOS 27.2, 2026-12-08, on prosemirror-view 1.44.2.
+- **Last checked:** macOS 27.2, 2026-12-09, on prosemirror-view 1.44.3: the Pullquote band, with and without a small move. The margin case was last checked on 2026-12-08, on 1.44.2.
 
 ### Cut and Copy greyed out over a cell selection
 
