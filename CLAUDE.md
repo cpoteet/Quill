@@ -47,7 +47,7 @@ Runs every Swift and JS test and prints the counts. Every suite, the test-suite 
 - `Auth/` — `CredentialsStore` (file-based), `AppAuthorization`, `ConnectSite`
 - `API/` — `WordPressClient` (all REST calls), `SiteDiscovery`, models (`WPPost`, `WPMedia`, `WPTaxonomy`, `WPSyncedPattern`), `ImageConversion`
 - `AI/` — `AnthropicClient`, `AISettings`, prompt builders, `EvaluationState`
-- `Storage/` — `Database`, `DraftStore`, `AutosaveStore`, `TaxonomyCache`, `SiteProfileStore` (site name and icon, per site)
+- `Storage/` — `Database`, `DraftStore`, `AutosaveStore`, `TaxonomyCache`, `SiteProfileStore` (site name, icon and timezone, per site)
 - `Views/` — `ContentView`, `MastheadView` (the page shown when nothing is open), split-view fixes; `Editor/`, `Sidebar/`, `Settings/`, `Media/`, `AI/`, `Onboarding/`
 - `Resources/` — `editor.html` (the whole Tiptap editor; JS↔Swift bridge via `window.webkit.messageHandlers.*` and `window.*` globals), `editor-transforms.js`, `block-descriptors.js`, `block-settings.js` (one entry per block setting), `block-parser.js` (checked against WordPress's parser; used for unsupported-block preservation), `block-move.js` (moving and deleting top-level blocks), `outline.js` (the Outline pane's snapshot), `block-grip.js` (the drag grip beside each block), `change-bars.js` (marks beside blocks that differ from the saved version) and `click-seat.js` (seating a click that lands outside every line)
 - `DesignSystem.swift`

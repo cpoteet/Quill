@@ -2134,12 +2134,15 @@ describe('every Backspace and Delete alias behaves like the plain key (Mac keyma
   })
   after(() => { if (mw) mw.close() })
 
+  // Returns whether the editor consumed the key: an alias left unconsumed is one WebKit then runs natively.
   function press(k, mods) {
     const code = { Backspace: 8, Delete: 46, h: 72, d: 68 }
-    med.view.dom.dispatchEvent(new mw.KeyboardEvent('keydown', {
+    const ev = new mw.KeyboardEvent('keydown', {
       key: k, code: k, keyCode: code[k] || 0, which: code[k] || 0, bubbles: true, cancelable: true,
       shiftKey: !!mods.shift, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, altKey: !!mods.alt,
-    }))
+    })
+    med.view.dom.dispatchEvent(ev)
+    return ev.defaultPrevented
   }
   function textblock(type, nth = 0) {
     let found = null, seen = 0
@@ -2154,8 +2157,8 @@ describe('every Backspace and Delete alias behaves like the plain key (Mac keyma
     med.commands.setTextSelection(caret())
     const states = []
     for (let i = 0; i < 2; i++) {
-      press(k, mods)
-      states.push(summarize(med.getJSON()) + ' @' + (med.state.selection.node?.type.name || med.state.selection.$from.parent.type.name) + ':' + med.state.selection.from)
+      const consumed = press(k, mods)
+      states.push(summarize(med.getJSON()) + ' @' + (med.state.selection.node?.type.name || med.state.selection.$from.parent.type.name) + ':' + med.state.selection.from + (consumed ? ' consumed' : ''))
     }
     return states
   }
@@ -2179,6 +2182,11 @@ describe('every Backspace and Delete alias behaves like the plain key (Mac keyma
     ['at the start of a Details summary', set(para('Above') + '\n\n' + fixture('settings-details.html')), () => textblock('detailsSummary').start, 'back'],
     ['at the end of the second tab title', set(fixture('settings-tabs.html')), () => textblock('tabButton', 1).end, 'del'],
     ['at the start of the first tab title', set(para('Above') + '\n\n' + fixture('settings-tabs.html')), () => textblock('tabButton', 0).start, 'back'],
+    // The citation's own Backspace removes an empty citation; an alias must too.
+    ['in an empty citation', () => med.commands.setContent('<blockquote><p>q</p><cite></cite></blockquote><p>after</p>'), () => textblock('cite').start, 'back'],
+    // Where the join has nothing to do at an isolating edge, the key is still consumed (IsolatedEdgeKeys).
+    ['at the start of a Group\'s first line', set([para('Above'), group].join('\n\n')), () => textblock('paragraph', 1).start, 'back'],
+    ['at the end of a Group\'s last line', set([group, para('After')].join('\n\n')), () => textblock('paragraph', 0).end, 'del'],
   ]
   for (const [label, load, caret, dir] of shapes) {
     test(label, () => {
@@ -2211,6 +2219,40 @@ describe('the double-space period is refused in code', () => {
       assert.equal(editor.state.doc.firstChild.textContent, 'a  ')
     })
   }
+
+  // WebKit reads the change back from the DOM in either shape: the space replaced by ". " or by ".",
+  // and the beforeinput can come as a plain insertText of ". ".
+  for (const [from, to, text] of [[2, 3, '. '], [2, 3, '.'], [2, 2, '. ']]) {
+    test(`"${text}" read back over ${from}–${to} in a code block becomes the second space`, () => {
+      editor.commands.setContent('<pre class="wp-block-code"><code>a </code></pre><p>after</p>')
+      editor.commands.setTextSelection(3)
+      assert.equal(editor.view.someProp('handleTextInput', f => f(editor.view, from, to, text)), true)
+      assert.equal(editor.state.doc.firstChild.textContent, 'a  ')
+      assert.equal(editor.state.selection.from, 4)
+    })
+  }
+
+  test('an insertText of ". " after a space in code becomes the second space', () => {
+    editor.commands.setContent('<pre class="wp-block-code"><code>a </code></pre><p>after</p>')
+    editor.commands.setTextSelection(3)
+    const ev = new win.InputEvent('beforeinput', { inputType: 'insertText', data: '. ', bubbles: true, cancelable: true })
+    editor.view.dom.dispatchEvent(ev)
+    assert.equal(ev.defaultPrevented, true)
+    assert.equal(editor.state.doc.firstChild.textContent, 'a  ')
+  })
+
+  test('a ". " in code that does not follow a space, or over a selection, is left alone', () => {
+    editor.commands.setContent('<pre class="wp-block-code"><code>ab</code></pre>')
+    editor.commands.setTextSelection(3)
+    const ev = new win.InputEvent('beforeinput', { inputType: 'insertText', data: '. ', bubbles: true, cancelable: true })
+    editor.view.dom.dispatchEvent(ev)
+    assert.equal(ev.defaultPrevented, false)
+    assert.notEqual(editor.view.someProp('handleTextInput', f => f(editor.view, 2, 3, '. ')), true)
+    editor.commands.setContent('<pre class="wp-block-code"><code>a b</code></pre>')
+    editor.commands.setTextSelection({ from: 2, to: 4 })
+    assert.notEqual(editor.view.someProp('handleTextInput', f => f(editor.view, 2, 3, '. ')), true)
+    assert.equal(editor.state.doc.firstChild.textContent, 'a b')
+  })
 
   test('a "." typed at the caret in code, and ". " in a paragraph, are left alone', () => {
     editor.commands.setContent('<pre class="wp-block-code"><code>a </code></pre>')

@@ -632,3 +632,29 @@ private final class Box<T>: @unchecked Sendable {
         #expect(EditorCoordinator.syncedPatternJS(generation: 7, ref: 123, result: .failed).contains(#""failed":true"#))
     }
 }
+
+// The connected site's address reaches the page as one JSON string literal, whatever it holds.
+@Suite struct SiteURLScriptTests {
+    private func argument(_ script: String) throws -> String {
+        let prefix = "window.setSiteURL?.("
+        #expect(script.hasPrefix(prefix))
+        #expect(script.hasSuffix(")"))
+        let literal = String(script.dropFirst(prefix.count).dropLast())
+        return try JSONDecoder().decode(String.self, from: Data(literal.utf8))
+    }
+
+    @Test func aSiteURLIsPassedAsOneStringLiteral() throws {
+        #expect(try argument(EditorCoordinator.siteURLScript("https://example.com/blog/")) == "https://example.com/blog/")
+    }
+
+    @Test func quotesBackslashesAndAClosingParenStayInsideTheLiteral() throws {
+        let hostile = #"https://x.test/"); alert(1); ("\ "#
+        let script = EditorCoordinator.siteURLScript(hostile)
+        #expect(try argument(script) == hostile)
+        #expect(!script.contains(#"/"); alert"#))
+    }
+
+    @Test func noSiteSendsTheEmptyString() throws {
+        #expect(try argument(EditorCoordinator.siteURLScript("")) == "")
+    }
+}

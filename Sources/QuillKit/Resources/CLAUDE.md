@@ -69,6 +69,7 @@ onto it" — its children are still replayed.
 - `/^\s+/` in JavaScript matches U+00A0, so a whitespace strip deletes deliberate `&nbsp;` indentation
 - A passthrough card is only byte-for-byte if its markup is stashed out of the way, not just shielded from the comment-strip regex
 - `closeLeakingTags` closes each block's leak at that block's own end, and never inside a preserved block's bytes
+- An "HTML wrapper: start" or "end" card is saved only with its partner, because the load-time pairing check does not survive an edit
 - The block-risk alarm follows undo by document, and must keep every code-view parse since the load
 - A `<li>` holding two or more paragraphs is left alone on purpose, even though core's rich-text `<li>` will flag it
 - ProseMirror re-serializes any `style` it renders, so a style Quill did not author must never reach it

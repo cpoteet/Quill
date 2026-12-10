@@ -1598,6 +1598,16 @@ describe('an image keeps wide and full alignment', () => {
     assert.doesNotMatch(out, /alignwide/)
   })
 
+  test('the canvas shows one alignment at a time: wide, then left in its place', () => {
+    win.setContent(fixture('settings-image-wide.html'))
+    const wrapperAligns = () => Array.from(win.document.querySelector('.ProseMirror .image-wrapper').classList).filter(c => c.startsWith('align-'))
+    assert.deepEqual(wrapperAligns(), ['align-wide'])
+    imageAlign('alignLeft')
+    assert.deepEqual(wrapperAligns(), ['align-left'])
+    win.setContent(fixture('settings-image-full.html'))
+    assert.deepEqual(wrapperAligns(), ['align-full'])
+  })
+
   test('turning that alignment off leaves the image unaligned, not wide again', () => {
     win.setContent(fixture('settings-image-wide.html'))
     imageAlign('alignLeft')

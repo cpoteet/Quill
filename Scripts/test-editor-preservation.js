@@ -148,6 +148,79 @@ describe('styled HTML outside any block becomes a Custom HTML block', () => {
   })
 })
 
+describe('a wrapper split into start and end cards never saves half of itself', () => {
+  const para = t => `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`
+  const SRC = '<div class="theme-box">\n' + para('Inside') + '\n</div>\n\n' + para('After')
+  const cards = () => {
+    const found = []
+    editor.state.doc.forEach((node, offset) => {
+      if (node.attrs.unsupportedSource) found.push({ node, offset, source: node.attrs.unsupportedSource })
+    })
+    return found
+  }
+  const remove = card => editor.view.dispatch(editor.state.tr.delete(card.offset, card.offset + card.node.nodeSize))
+  const wrapperTags = html => (html.match(/<\/?div\b[^>]*>/g) || []).filter(t => !/wp-block|data-/.test(t))
+
+  test('it loads as a start card and an end card around the paragraph', () => {
+    win.setContent(SRC)
+    assert.deepEqual(cards().map(c => c.source), ['<div class="theme-box">', '</div>'])
+  })
+
+  test('both cards kept still save the wrapper around the paragraph', () => {
+    win.setContent(SRC)
+    editor.commands.setTextSelection(editor.state.doc.content.size - 2)
+    editor.commands.insertContent('X')
+    const out = win.getContent()
+    assert.deepEqual(wrapperTags(out), ['<div class="theme-box">', '</div>'])
+    assert.ok(out.indexOf('<div class="theme-box">') < out.indexOf('Inside') && out.indexOf('Inside') < out.indexOf('</div>\n'))
+  })
+
+  test('deleting the end card drops the start card too, so no unclosed <div> is saved', () => {
+    win.setContent(SRC)
+    remove(cards()[1])
+    const out = win.getContent()
+    assert.deepEqual(wrapperTags(out), [])
+    assert.match(out, /<p>Inside<\/p>/)
+    assert.match(out, /<p>After<\/p>/)
+  })
+
+  test('deleting the start card drops the end card too, so no stray </div> is saved', () => {
+    win.setContent(SRC)
+    remove(cards()[0])
+    assert.deepEqual(wrapperTags(win.getContent()), [])
+  })
+
+  test('moving the end card above the start card drops both', () => {
+    win.setContent(SRC)
+    const end = cards()[1]
+    const node = end.node
+    remove(end)
+    editor.view.dispatch(editor.state.tr.insert(0, node))
+    assert.deepEqual(cards().map(c => c.source), ['</div>', '<div class="theme-box">'])
+    assert.deepEqual(wrapperTags(win.getContent()), [])
+  })
+
+  test('of two nested wrappers, deleting the inner end card keeps the outer pair', () => {
+    const src = '<div class="outer">\n' + para('Lead') + '\n<section class="inner">\n' + para('Inside') +
+      '\n</section>\n' + para('Tail') + '\n</div>'
+    win.setContent(src)
+    assert.deepEqual(cards().map(c => c.source), ['<div class="outer">', '<section class="inner">', '</section>', '</div>'])
+    remove(cards()[2])
+    const out = win.getContent()
+    assert.ok(!/<section|<\/section>/.test(out))
+    assert.deepEqual(wrapperTags(out), ['<div class="outer">', '</div>'])
+  })
+
+  test('of two nested wrappers, deleting the outer start card keeps the inner pair', () => {
+    win.setContent('<div class="outer">\n' + para('Lead') + '\n<section class="inner">\n' + para('Inside') +
+      '\n</section>\n' + para('Tail') + '\n</div>')
+    remove(cards()[0])
+    const out = win.getContent()
+    assert.deepEqual(wrapperTags(out), [])
+    assert.deepEqual(out.match(/<\/?section\b[^>]*>/g), ['<section class="inner">', '</section>'])
+  })
+})
+
 describe('Custom HTML insert and edit', () => {
   const posted = []
   const HTML_BLOCK = '<!-- wp:html -->\n<p>a</p>\n<!-- /wp:html -->'
@@ -1206,6 +1279,31 @@ describe('a code-view session made from the squashed document keeps the loss rai
     await new Promise(r => setTimeout(r, 600))
     codeViewSession(text => text + '\n\n' + para('Clean'))
     assert.deepEqual(last(), [], 'an undone loss must not come back on a clean exit')
+  })
+
+  // The carry is a count: two lost headings need two back before the loss clears.
+  test('with two headings lost, putting one back keeps the loss and the second clears it', async () => {
+    posted.length = 0
+    win.setContent([para('Keep me'), broken, para('Middle'), broken].join('\n\n'))
+    assert.deepEqual(last(), ['heading'])
+    editor.commands.insertContentAt(1, 'x')
+    const back = t => `<!-- wp:heading -->\n<h2 class="wp-block-heading">${t}</h2>\n<!-- /wp:heading -->`
+    codeViewSession(text => text + '\n\n' + back('One back'))
+    assert.deepEqual(last(), ['heading'])
+    await new Promise(r => setTimeout(r, 600))
+    codeViewSession(text => text + '\n\n' + back('Two back'))
+    assert.deepEqual(last(), [])
+  })
+
+  // A new, empty post reports nothing on load, so the last post's carry must not survive into it.
+  test('a loss carried in one post does not follow into an empty post loaded after it', () => {
+    posted.length = 0
+    win.setContent([para('Keep me'), broken].join('\n\n'))
+    editor.commands.insertContentAt(1, 'x')
+    assert.deepEqual(last(), ['heading'])
+    win.setContent('')
+    codeViewSession(text => text + '\n\n' + para('Fresh'))
+    assert.deepEqual(last(), [])
   })
 
   test('the names keep their order across sessions', async () => {

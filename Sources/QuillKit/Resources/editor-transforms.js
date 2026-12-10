@@ -587,6 +587,49 @@ function wrapperFragmentsPair(slices) {
   return Array.from(depth.values()).every(n => n === 0)
 }
 
+// Once loaded, the two halves are separate cards a writer can delete or move apart, and saving one
+// alone writes an unclosed `<div>` that swallows the rest of the post, or a stray `</div>`. So the
+// save drops every wrapper card left without its partner in order; the pass repeats, because dropping
+// an opener of two tags can strand a closer that matched its inner one.
+function dropUnpairedWrapperCards(cards) {
+  const tagsOf = (source, re) => Array.from(source.matchAll(re), m => m[1].toLowerCase())
+  const opener = new RegExp(`<(${WRAPPER_TAGS})\\b[^<>]*>`, 'gi')
+  const closer = new RegExp(`</(${WRAPPER_TAGS})[ \\t\\n\\r\\f]*>`, 'gi')
+  let live = cards.filter(el => {
+    const source = el.getAttribute('data-quill-unsupported-source') || ''
+    return WRAPPER_OPENERS.test(source) || WRAPPER_CLOSERS.test(source)
+  })
+  for (;;) {
+    const stack = []
+    const drop = new Set()
+    for (const el of live) {
+      const source = el.getAttribute('data-quill-unsupported-source')
+      if (WRAPPER_OPENERS.test(source)) {
+        tagsOf(source, opener).forEach(tag => stack.push({ tag, el }))
+        continue
+      }
+      // A closer meets the nearest open tag of its name; openers above that one lost their closer.
+      const trial = stack.slice()
+      const stranded = []
+      const matched = tagsOf(source, closer).every(tag => {
+        let i = trial.length - 1
+        while (i >= 0 && trial[i].tag !== tag) i--
+        if (i < 0) return false
+        stranded.push(...trial.splice(i).slice(1))
+        return true
+      })
+      if (!matched) { drop.add(el); continue }
+      stack.length = 0
+      stack.push(...trial)
+      stranded.forEach(entry => drop.add(entry.el))
+    }
+    stack.forEach(entry => drop.add(entry.el))
+    if (!drop.size) return
+    drop.forEach(el => el.remove())
+    live = live.filter(el => !drop.has(el))
+  }
+}
+
 function wrapFreeformHTML(source, doc, keepWrapperFragments = false) {
   const fragment = keepWrapperFragments ? wrapperFragmentCard(source, doc) : null
   if (fragment) return fragment
@@ -1379,6 +1422,7 @@ function toWordPressHTML(html, doc) {
     unsupported.push(source)
     el.replaceWith(doc.createTextNode(`${nonce}${unsupported.length - 1}${nonce}`))
   }
+  dropUnpairedWrapperCards(Array.from(div.querySelectorAll('[data-quill-unsupported-source]')))
   div.querySelectorAll('[data-quill-unsupported-source]').forEach(el => {
     stash(el, el.getAttribute('data-quill-unsupported-source'))
   })

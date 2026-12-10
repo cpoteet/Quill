@@ -176,6 +176,44 @@ private func lead(_ section: SidebarSection, posts: [WPPost] = [], pages: [WPPos
     }
 }
 
+// A WordPress post's edit reads in the site's zone, a local draft's in the Mac's (2026-12-09 #16).
+@Suite struct MastheadSiteTimeZoneTests {
+    private let kolkata = TimeZone(identifier: "Asia/Kolkata")!
+    private let newYork = TimeZone(identifier: "America/New_York")!
+    // 2026-10-22 20:00 UTC: 23 Oct in Kolkata, 22 Oct in New York, and over a week before `now`.
+    private let editedAt: TimeInterval = -(8 * 86400 + 16 * 3600)
+
+    @Test func aPostsLeadNamesTheSitesDay() throws {
+        let remote = try post(1, modified: editedAt)
+        let at = { (zone: TimeZone) in
+            Masthead.leads(for: .posts, posts: [remote], pages: [], localDrafts: [], stashes: [], userID: nil,
+                           now: now, locale: gb, siteTimeZone: zone).first?.meta
+        }
+        #expect(at(kolkata) == "Draft · edited 23 Oct")
+        #expect(at(newYork) == "Draft · edited 22 Oct")
+    }
+
+    @Test func recentlyEditedNamesTheSitesDay() throws {
+        let published = try post(1, status: "publish", modified: editedAt)
+        let at = { (zone: TimeZone) in
+            Masthead.recentlyEdited(for: .posts, posts: [published], pages: [], userID: nil, now: now, locale: gb,
+                                    siteTimeZone: zone).first?.meta
+        }
+        #expect(at(kolkata)?.hasSuffix("· edited 23 Oct") == true)
+        #expect(at(newYork)?.hasSuffix("· edited 22 Oct") == true)
+    }
+
+    @Test func aLocalDraftIgnoresTheSitesZone() {
+        let local = draft(5, updated: editedAt)
+        let at = { (zone: TimeZone) in
+            Masthead.leads(for: .localDrafts, posts: [], pages: [], localDrafts: [local], stashes: [], userID: nil,
+                           now: now, locale: gb, siteTimeZone: zone).first?.meta
+        }
+        #expect(at(kolkata) == at(newYork))
+        #expect(at(kolkata) == "Post draft · on this Mac · edited \(Masthead.editedPhrase(local.updatedAt, now: now, locale: gb))")
+    }
+}
+
 @Suite struct MastheadRecentlyEditedTests {
     private func recent(_ section: SidebarSection, posts: [WPPost] = [], pages: [WPPost] = [],
                         userID: Int? = nil) -> [Masthead.Lead] {

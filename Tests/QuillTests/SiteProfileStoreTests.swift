@@ -58,4 +58,20 @@ func tinyPNG() -> Data {
         #expect(PostSettingsPanel.siteTimeNote(for: date, site: kolkata, mac: kolkata) == nil)
         #expect(PostSettingsPanel.siteTimeNote(for: date, site: nil) == nil)
     }
+
+    @Test func theSiteTimeNoteWritesWholeHourNegativeAndUnnamedOffsets() {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)  // 15 Jan 2027: Berlin on GMT+1, New York on GMT-5
+        let utc = TimeZone(identifier: "UTC")!
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: TimeZone(identifier: "Europe/Berlin")!, mac: utc) == "Site time: Europe/Berlin (GMT+1)")
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: TimeZone(identifier: "America/New_York")!, mac: utc) == "Site time: America/New_York (GMT-5)")
+        // A site set to a plain UTC offset has no zone name to show.
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: TimeZone(secondsFromGMT: -12600)!, mac: utc) == "Site time: GMT-3:30")
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: TimeZone(secondsFromGMT: 19800)!, mac: utc) == "Site time: GMT+5:30")
+    }
+
+    // Same offset at that date is no difference worth a note, whatever the zones are called.
+    @Test func theSiteTimeNoteComparesOffsetsAtTheDate() {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: TimeZone(identifier: "Europe/Paris")!, mac: TimeZone(identifier: "Europe/Berlin")!) == nil)
+    }
 }

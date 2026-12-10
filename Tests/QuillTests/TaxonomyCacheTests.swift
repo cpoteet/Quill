@@ -33,6 +33,8 @@ import Testing
     @Test func aNameCachedEncodedLoadsDecoded() throws {
         try cache.saveCategories([WPCategory(id: 3, name: "Food &amp; Drink", slug: "food-drink", count: 1, parent: 0)])
         #expect(try cache.loadCategories().first?.name == "Food & Drink")
+        try cache.saveTags([WPTag(id: 4, name: "Rock &#8217;n&#8217; Roll", slug: "rock", count: 2)])
+        #expect(try cache.loadTags().first?.name == "Rock \u{2019}n\u{2019} Roll")
     }
 
     @Test func staleAfterTTL() throws {

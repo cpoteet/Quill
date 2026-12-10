@@ -1316,3 +1316,28 @@ describe('a pasted image from another site loses its attachment ID', () => {
     assert.equal(win.imageIsOnSite('https://other.test/wp-content/a.jpg', 'https://example.com/'), false)
   })
 })
+
+// A grid gallery draws no columns or crop class, so a copy of one inside Quill carries its settings
+// only on data-quill-gallery; reading the classes instead turned the pasted copy back into rows.
+describe('a gallery copied and pasted inside Quill keeps its layout', () => {
+  test('a grid with a column count pastes as the same grid', () => {
+    win.setContent('<p></p>')
+    win.insertGallery(JSON.stringify({ images: [{ id: 5, url: 'https://x.test/a.jpg', alt: '' }], columns: null, cropped: true, linkTo: 'none', sizeSlug: 'large', grid: true, columnCount: 4 }))
+    let at = null
+    editor.state.doc.descendants((n, pos) => { if (at === null && n.type.name === 'galleryBlock') at = pos })
+    editor.commands.setNodeSelection(at)
+    const clip = copy()
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+    paste(clip)
+    const galleries = []
+    editor.state.doc.descendants(n => { if (n.type.name === 'galleryBlock') galleries.push(n.attrs) })
+    assert.equal(galleries.length, 2, doc())
+    for (const attrs of galleries) {
+      assert.equal(JSON.stringify(attrs.layout), '{"type":"grid","columnCount":4}')
+      assert.equal(attrs.columns, null)
+      assert.equal(attrs.cropped, true)
+    }
+    const comments = win.toWordPressHTML(editor.getHTML()).match(/<!-- wp:gallery [^\n]*-->/g)
+    assert.deepEqual(comments, ['<!-- wp:gallery {"linkTo":"none","layout":{"type":"grid","columnCount":4}} -->', '<!-- wp:gallery {"linkTo":"none","layout":{"type":"grid","columnCount":4}} -->'])
+  })
+})

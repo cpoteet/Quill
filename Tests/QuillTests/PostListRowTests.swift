@@ -104,6 +104,36 @@ private func makeLocal(type: String) -> PostItem {
                 == PostListRow.formattedDate("2026-03-05T01:30:00", timeZone: kolkata))
     }
 
+    // The day a site wall time names, formatted as the row does, worked out without the parser under test.
+    private func day(_ y: Int, _ mo: Int, _ d: Int, _ h: Int, _ mi: Int, in zone: TimeZone) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let date = cal.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi))!
+        var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
+        style.timeZone = zone
+        return date.formatted(style)
+    }
+
+    // Near midnight either side, so a wall time read in the Mac's zone and shown in the site's lands on
+    // another day wherever the Mac is.
+    @Test func aDateWithNoOffsetKeepsItsOwnDayInEveryZone() {
+        for zone in [kolkata, newYork] {
+            #expect(PostListRow.formattedDate("2026-03-05T23:30:00", timeZone: zone) == day(2026, 3, 5, 23, 30, in: zone))
+            #expect(PostListRow.formattedDate("2026-03-05T00:30:00", timeZone: zone) == day(2026, 3, 5, 0, 30, in: zone))
+        }
+    }
+
+    @Test func thePublishNowMessageGivesTheSitesClockTime() throws {
+        // 20:00 UTC is 01:30 the next day in Kolkata and 15:00 in New York.
+        let instant = PostSettings.parseWPDate("2026-03-04T20:00:00")!
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        style.timeZone = kolkata
+        let kolkataMessage = PostEditorView.pastScheduleMessage(for: instant, timeZone: kolkata)
+        #expect(kolkataMessage == "This time has already passed. WordPress will publish the post now, dated \(instant.formatted(style)).")
+        #expect(kolkataMessage.contains("1:30"))
+        #expect(!PostEditorView.pastScheduleMessage(for: instant, timeZone: newYork).contains("1:30"))
+    }
+
     @Test func theScheduleAndPublishNowTextUseTheSitesTime() throws {
         let instant = PostSettings.parseWPDate("2026-03-04T20:00:00")!
         #expect(Masthead.scheduleDate(instant, locale: gb, timeZone: kolkata).contains("01:30"))

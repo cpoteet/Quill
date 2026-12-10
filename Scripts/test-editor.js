@@ -1478,6 +1478,16 @@ describe('extractFootnotes', () => {
     assert.doesNotMatch(r.content, /wp-block-footnotes/)
   })
 
+  // The list's carried delimiter attributes reach the delimiter on both paths: spliced out of the
+  // string, and re-serialized when the string cannot be matched (a single-quoted class).
+  test('a list carrying delimiter attributes writes them into the delimiter, on either path', () => {
+    const attrs = '{"textColor":"vivid-red"}'
+    assert.equal(split(`<p>x</p><ol class="wp-block-footnotes" data-quill-footnotes-attrs='${attrs}'><li id="fn-a">n</li></ol>`).content,
+      `<p>x</p>\n\n<!-- wp:footnotes ${attrs} /-->`)
+    assert.equal(split(`<p>x</p><ol class='wp-block-footnotes' data-quill-footnotes-attrs='${attrs}'><li id="fn-a">n</li></ol>`).content,
+      `<p>x</p><!-- wp:footnotes ${attrs} /-->`)
+  })
+
   test('returns each footnote body keyed by its id, in document order', () => {
     const r = split('<ol class="wp-block-footnotes"><li id="fn-a">First</li><li id="fn-b">Second</li></ol>')
     assert.deepEqual(r.footnotes, [
@@ -2160,5 +2170,34 @@ describe('cleanPastedHTML edges', () => {
   test('keepEdges changes nothing but the ends', () => {
     const html = '<p style="color:red" class="x">a <b>b</b></p><div><p>c</p></div>'
     assert.equal(cleanPastedHTML(' ' + html + ' ', document, { keepEdges: true }).trim(), cleanPastedHTML(html, document))
+  })
+})
+
+// 2026-12-09 #17: an image copied from another WordPress site names that site's attachment in
+// wp-image-N; with the site known it loses the ID, keeps its src and its other classes.
+describe('cleanPastedHTML drops another site\'s attachment IDs', () => {
+  const imgs = html => {
+    const div = document.createElement('div')
+    div.innerHTML = html
+    return Array.from(div.querySelectorAll('img')).map(img => ({ src: img.getAttribute('src'), class: img.getAttribute('class'), dataId: img.getAttribute('data-id') }))
+  }
+  const gallery = '<figure class="wp-block-gallery has-nested-images">' +
+    '<figure class="wp-block-image"><img src="https://other.test/a.jpg" class="wp-image-12" data-id="12" alt=""/></figure>' +
+    '<figure class="wp-block-image"><img src="https://other.test/b.jpg" class="alignleft wp-image-13" data-id="13" alt=""/></figure></figure>'
+
+  test('an image from elsewhere loses wp-image-N, and an emptied class attribute goes with it', () => {
+    assert.deepEqual(imgs(cleanPastedHTML(gallery, document, { siteURL: 'https://example.com/' })), [
+      { src: 'https://other.test/a.jpg', class: null, dataId: null },
+      { src: 'https://other.test/b.jpg', class: 'alignleft', dataId: null },
+    ])
+  })
+
+  test('only the images from elsewhere lose it', () => {
+    const mixed = gallery.replace('https://other.test/a.jpg', 'https://www.example.com/wp-content/a.jpg')
+    assert.deepEqual(imgs(cleanPastedHTML(mixed, document, { siteURL: 'https://example.com' })).map(i => i.class), ['wp-image-12', 'alignleft'])
+  })
+
+  test('with no site known, nothing is dropped', () => {
+    assert.deepEqual(imgs(cleanPastedHTML(gallery, document)).map(i => i.class), ['wp-image-12', 'alignleft wp-image-13'])
   })
 })

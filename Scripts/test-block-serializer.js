@@ -524,6 +524,23 @@ describe('wrapUnsupportedBlocks', () => {
     assert.deepEqual(wrappedSources(wrap('</div>\n' + P + '\n<div class="x">')), [])
   })
 
+  test('an opener never closed, or closed by another tag, keeps neither half', () => {
+    const P = '<!-- wp:paragraph -->\n<p>Inside.</p>\n<!-- /wp:paragraph -->'
+    const wrappers = src => wrappedSources(wrap(src)).filter(([l]) => l.startsWith('HTML wrapper'))
+    assert.deepEqual(wrappers('<div class="x">\n' + P), [])
+    assert.deepEqual(wrappers('<div class="x">\n' + P + '\n</section>'), [])
+    assert.deepEqual(wrappers('<div class="a">\n' + P + '\n</div>\n' + P + '\n<div class="b">\n' + P), [])
+    // A stray closer in a classic run elsewhere: the pair alone balances, but the post does not.
+    assert.deepEqual(wrappers('<div class="a">\n' + P + '\n</div>\n' + P + '\n<p>Outro</p></div>'), [])
+  })
+
+  // A classic run that opens and closes its own div is prose, so it does not spoil a real pair.
+  test('a pair beside classic markup that balances its own tags is still kept', () => {
+    const P = '<!-- wp:paragraph -->\n<p>Inside.</p>\n<!-- /wp:paragraph -->'
+    const out = wrap('<div class="a">\n' + P + '\n</div>\n' + P + '\n<div class="note"><p>Aside.</p></div>')
+    assert.deepEqual(wrappedSources(out).filter(([l]) => l.startsWith('HTML wrapper')), [['HTML wrapper: start', '<div class="a">'], ['HTML wrapper: end', '</div>']])
+  })
+
   test('nested wrappers in their own slices are all kept', () => {
     const P = '<!-- wp:paragraph -->\n<p>Inside.</p>\n<!-- /wp:paragraph -->'
     const src = '<div class="a">\n<section class="b">\n' + P + '\n</section>\n</div>'
