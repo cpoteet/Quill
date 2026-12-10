@@ -56,7 +56,7 @@ The site's images and the live demo come from this stage, not from screenshots (
 - **The window chrome** (sidebar, toolbar, inspector, Evaluate panel, Media grid, anything SwiftUI): the stage rebuilds it in HTML, so it doesn't follow on its own. Change `index.html`'s `#window` and `stage.css` to match, check them against the real app ("Check the stills against the real app"), then re-render the stills, rebuild the demo and, if the video should show it, re-render the video.
 - **The story or a still's framing:** edit `story.js` or `stills.js`, then re-render and rebuild. A still whose size changes needs its `width`/`height` in `site/index.html` and its `--canvas`/`--window` updated (`site/CLAUDE.md`, "Product images").
 
-Chris approves a still before it replaces one on the site.
+Chris approves a still before it replaces one on the site. Pushing doesn't update quill.siolon.com: deploy the site afterwards (`site/CLAUDE.md`, "Deploying").
 
 ## Render the stills
 
@@ -70,7 +70,7 @@ The site's product images are named states of the stage, listed in `stills.js`: 
 
 `--appearance` is `light`, `dark` (writes `<file>-dark.webp`) or `both`. The stills take seconds and don't render the video, which always stays light. Each still reloads the stage, so they don't depend on each other.
 
-If a still's size changes, update its `<img>` `width`/`height` in `site/index.html` and its canvas/window ratio in `site/style.css` (see `site/CLAUDE.md`, "Product images").
+The four step stills share one window size and one phone crop size, so they show at one size on the site; change all four together. If a still's size changes, update its `<img>` `width`/`height` in `site/index.html` and its canvas/window ratio in `site/style.css` (see `site/CLAUDE.md`, "Product images").
 
 Rendering the same still twice gives identical pixels; check that after changing anything the editor does asynchronously:
 

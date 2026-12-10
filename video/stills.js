@@ -2,7 +2,8 @@
 // pane set, showing the content of one moment in the timeline (render --still-set; design in
 // docs/superpowers/specs/2026-12-06-showcase-stage-design.md, "The renderer's stills mode").
 //
-//   points     window size in points (the site's current sizes; the hero at the live demo's 1040×680)
+//   points     window size in points (the four steps share 1186×652 so they show at one size on the site;
+//              the hero at the live demo's 1040×680)
 //   margin     transparent margin around the window for its shadow, in points, on every side
 //   sidebar    'posts' | 'drafts' | 'media' | null (sidebar hidden)
 //   inspector  'settings' | 'evaluate' | 'media' | null
@@ -70,7 +71,8 @@ const STILLS = {
   },
 }
 
-// The phone close-ups: each step's still, cropped to the part its step is about.
+// The phone close-ups: each step's still, cropped to the part its step is about. All four share one
+// crop size, 600×560, so the steps show at one size on phones.
 STILLS.editorPhone = { ...STILLS.editor, file: 'blocks-view-phone', crop: [385, 92, 600, 560] }
 STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', crop: [576, 60, 600, 560] }
 STILLS.claudePhone = { ...STILLS.claude, file: 'evaluate-view-phone', crop: [586, 50, 600, 560] }
