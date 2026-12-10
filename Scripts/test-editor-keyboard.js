@@ -1444,16 +1444,6 @@ describe('the inline image popover', () => {
     $('btn-code-view').click()
   })
 
-  test('the help link opens through Swift and does not navigate', () => {
-    const opened = []
-    win.webkit = { messageHandlers: { openLink: { postMessage: href => opened.push(href) } } }
-    const ev = new win.MouseEvent('click', { bubbles: true, cancelable: true })
-    $('iip-help-link').dispatchEvent(ev)
-    delete win.webkit
-    assert.deepEqual(opened, ['https://www.w3.org/WAI/tutorials/images/decision-tree/'])
-    assert.equal(ev.defaultPrevented, true)
-  })
-
   test('alt text with quotes and an ampersand is written as core writes it', () => {
     const html = 'Text ' + IMG + ' more'
     const alt = 'The "big" one & more'

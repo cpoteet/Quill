@@ -838,8 +838,6 @@
     #inline-image-popover .img-tb-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 7px 9px; }
     #inline-image-popover .iip-field { display: flex; align-items: center; gap: var(--tb-gap); }
     #inline-image-popover .iip-actions { align-items: flex-end; }
-    #inline-image-popover .iip-help { margin: 0; font-size: 11px; line-height: 1.4; color: #999; }
-    #inline-image-popover .iip-help a { color: var(--link); }
     body.dark #image-toolbar, body.dark #inline-image-popover {
       background: rgba(44,44,46,0.96);
       border-color: rgba(255,255,255,0.12);
@@ -1732,7 +1730,6 @@
     <div class="img-tb-row">
       <label class="img-tb-label" for="iip-alt">Alternative text</label>
       <textarea id="iip-alt" rows="2"></textarea>
-      <p class="iip-help"><a id="iip-help-link" href="https://www.w3.org/WAI/tutorials/images/decision-tree/">Describe the purpose of the image.</a><br>Leave empty if decorative.</p>
     </div>
     <div class="img-tb-row iip-actions">
       <button type="submit" id="iip-apply" disabled>Apply</button>
@@ -5176,10 +5173,6 @@
         set('alt', altIn.value)
         editor.chain().command(({ tr }) => { tr.setNodeMarkup(pos, null, { attrs: JSON.stringify(pairs) }); return true })
           .setNodeSelection(pos).run()
-      })
-      document.getElementById('iip-help-link').addEventListener('click', e => {
-        e.preventDefault()
-        window.webkit?.messageHandlers?.openLink?.postMessage(e.currentTarget.href)
       })
       document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !pop.classList.contains('visible')) return
