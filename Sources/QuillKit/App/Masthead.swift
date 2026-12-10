@@ -28,7 +28,8 @@ enum Masthead {
     // MARK: - Continue writing
 
     static func leads(for section: SidebarSection, posts: [WPPost], pages: [WPPost], localDrafts: [LocalDraft],
-                      stashes: [StashTime], userID: Int?, now: Date, locale: Locale = .autoupdatingCurrent) -> [Lead] {
+                      stashes: [StashTime], userID: Int?, now: Date, locale: Locale = .autoupdatingCurrent,
+                      siteTimeZone: TimeZone = .autoupdatingCurrent) -> [Lead] {
         let stashed = Dictionary(stashes.map { ($0.postID, $0.savedAt) }, uniquingKeysWith: max)
         let remote: [WPPost]
         let local: [LocalDraft]
@@ -53,7 +54,7 @@ enum Masthead {
             guard let edited = [modified, stash].compactMap({ $0 }).max() else { return nil }
             let meta = stash != nil
                 ? "\(PostListRow.statusLabel(post.status)) · unsaved changes on this Mac"
-                : "Draft · edited \(editedPhrase(edited, now: now, locale: locale))"
+                : "Draft · edited \(editedPhrase(edited, now: now, locale: locale, timeZone: siteTimeZone))"
             let home: SidebarSection = post.type == "page" ? .pages : .posts
             return (Lead(item: .remote(post), section: home, edited: edited, meta: meta), Int64(post.id))
         }
@@ -75,10 +76,12 @@ enum Masthead {
         post.status == "draft" && (userID == nil || post.author == userID)
     }
 
-    static func editedPhrase(_ date: Date, now: Date, locale: Locale = .autoupdatingCurrent) -> String {
+    // A post's edit is the site's time and a local draft's the Mac's, so the caller says which zone.
+    static func editedPhrase(_ date: Date, now: Date, locale: Locale = .autoupdatingCurrent,
+                             timeZone: TimeZone = .autoupdatingCurrent) -> String {
         let date = min(date, now)
         guard now.timeIntervalSince(date) < 7 * 86400 else {
-            return date.formatted(Date.FormatStyle(locale: locale).day().month(.abbreviated))
+            return date.formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated))
         }
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = locale
@@ -89,7 +92,8 @@ enum Masthead {
     // MARK: - Recently edited
 
     static func recentlyEdited(for section: SidebarSection, posts: [WPPost], pages: [WPPost], userID: Int?,
-                               now: Date, locale: Locale = .autoupdatingCurrent) -> [Lead] {
+                               now: Date, locale: Locale = .autoupdatingCurrent,
+                               siteTimeZone: TimeZone = .autoupdatingCurrent) -> [Lead] {
         let list: [WPPost]
         let home: SidebarSection
         switch section {
@@ -106,7 +110,7 @@ enum Masthead {
             a.edited != b.edited ? a.edited > b.edited : a.post.id < b.post.id
         }
         return newestFirst.prefix(leadLimit).map { post, edited in
-            let meta = "\(PostListRow.statusLabel(post.status)) · edited \(editedPhrase(edited, now: now, locale: locale))"
+            let meta = "\(PostListRow.statusLabel(post.status)) · edited \(editedPhrase(edited, now: now, locale: locale, timeZone: siteTimeZone))"
             return Lead(item: .remote(post), section: home, edited: edited, meta: meta)
         }
     }

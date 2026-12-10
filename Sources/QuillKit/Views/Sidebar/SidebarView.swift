@@ -219,7 +219,7 @@ public struct SidebarView: View {
                 SidebarErrorRow(failure: error)
             }
             ForEach(appState.filteredItems) { item in
-                PostListRow(item: item)
+                PostListRow(item: item, timeZone: appState.siteTimeZone ?? .current)
                     .tag(item.id)
                     .listRowBackground(ListSelectionBackground(isSelected: appState.selectedItem?.id == item.id, cornerRadius: 8))
                     .contextMenu {

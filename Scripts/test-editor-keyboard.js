@@ -33,7 +33,7 @@ function key(view, k, mods = {}) {
   const ev = new win.KeyboardEvent('keydown', {
     key: k, code: k, keyCode: code[k] || 0, which: code[k] || 0,
     bubbles: true, cancelable: true,
-    shiftKey: !!mods.shift, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl,
+    shiftKey: !!mods.shift, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, altKey: !!mods.alt,
   })
   view.dom.dispatchEvent(ev)
 }
@@ -1107,14 +1107,15 @@ describe('window.insertImage cursor placement', () => {
     assert.equal(selParent(), 'paragraph')
   })
 
-  test('inserting while an image node is selected replaces it and still lands below', () => {
+  // A selected block stays and the new one goes after it, as in the block editor (2026-12-09 #25).
+  test('inserting while an image node is selected keeps it and lands below it', () => {
     editor.commands.setContent('<p>a</p><figure class="wp-block-image"><img src="http://x/old.jpg"></figure><p>b</p>', { emitUpdate: false })
     editor.commands.setNodeSelection(posOfFirst('image'))
     win.insertImage('http://x/new.jpg')
-    assert.equal(doc(), 'paragraph("a") | image[] | paragraph() | paragraph("b")')
+    assert.equal(doc(), 'paragraph("a") | image[] | image[] | paragraph() | paragraph("b")')
     const srcs = []
     editor.state.doc.descendants(n => { if (n.type.name === 'image') srcs.push(n.attrs.src) })
-    assert.deepEqual(srcs, ['http://x/new.jpg'])
+    assert.deepEqual(srcs, ['http://x/old.jpg', 'http://x/new.jpg'])
     assert.equal(selParent(), 'paragraph')
   })
 
@@ -2097,5 +2098,138 @@ describe('Backspace and Delete beside a block with no text select it first', () 
     const { from, to } = editor.state.selection
     if (!editor.view.someProp('handleTextInput', f => f(editor.view, from, to, 'x'))) editor.view.dispatch(editor.state.tr.insertText('x', from, to))
     assert.equal(doc(), 'paragraph("hello") | paragraph("x") | paragraph("after")')
+  })
+})
+
+// 2026-12-09 #3, #4: Tiptap runs its Backspace and Delete chains under other names too (⌃H, ⌥⌫,
+// ⌃D, ⌥⌦ and more on macOS), and Quill's guards bound only the plain keys, so the aliases deleted
+// a separator, an embed or a preserved card outright, pulled the next block into a citation, and
+// selected (then deleted) an accordion panel, a Details body, another tab's panel or a Group.
+// Tiptap binds its Mac aliases (and ProseMirror's Mod means ⌘) only on a Mac platform, which
+// jsdom is not, so this describe runs its own editor with navigator.platform set to a Mac's.
+describe('every Backspace and Delete alias behaves like the plain key (Mac keymap)', () => {
+  let mw, med
+  const fixture = name => fs.readFileSync(path.resolve(__dirname, 'fixtures', name), 'utf8')
+  const backspaces = [['Backspace', '⌘⌫ (Mod-Backspace)', { meta: true }], ['Backspace', 'Shift-Backspace', { shift: true }],
+    ['h', 'Ctrl-h', { ctrl: true }], ['Backspace', 'Alt-Backspace', { alt: true }]]
+  const deletes = [['Delete', '⌘⌦ (Mod-Delete)', { meta: true }], ['d', 'Ctrl-d', { ctrl: true }],
+    ['Backspace', 'Ctrl-Alt-Backspace', { ctrl: true, alt: true }], ['Delete', 'Alt-Delete', { alt: true }], ['d', 'Alt-d', { alt: true }]]
+
+  before(async () => {
+    const html = fs.readFileSync(htmlPath, 'utf8')
+    const dom = new JSDOM(html, {
+      runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, url: 'file://' + htmlPath,
+      virtualConsole: new VirtualConsole(),
+      beforeParse(w) { Object.defineProperty(w.navigator, 'platform', { value: 'MacIntel' }) },
+    })
+    mw = dom.window
+    if (!mw.crypto) mw.crypto = {}
+    if (!mw.crypto.randomUUID) mw.crypto.randomUUID = () => nodeCrypto.randomUUID()
+    if (!mw.matchMedia) mw.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
+    if (!mw.requestAnimationFrame) mw.requestAnimationFrame = cb => setTimeout(cb, 0)
+    if (!mw.ResizeObserver) mw.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+    const rect = { top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 }
+    for (const proto of [mw.Text.prototype, mw.Range.prototype]) {
+      if (proto.getClientRects) continue
+      proto.getClientRects = () => Object.assign([rect], { item: () => rect })
+      proto.getBoundingClientRect = () => rect
+    }
+    med = await new Promise((resolve, reject) => {
+      let tries = 0
+      const t = setInterval(() => {
+        if (mw._tiptapEditor) { clearInterval(t); resolve(mw._tiptapEditor) }
+        else if (++tries > 400) { clearInterval(t); reject(new Error('Mac editor never became ready')) }
+      }, 25)
+    })
+  })
+  after(() => { if (mw) mw.close() })
+
+  function press(k, mods) {
+    const code = { Backspace: 8, Delete: 46, h: 72, d: 68 }
+    med.view.dom.dispatchEvent(new mw.KeyboardEvent('keydown', {
+      key: k, code: k, keyCode: code[k] || 0, which: code[k] || 0, bubbles: true, cancelable: true,
+      shiftKey: !!mods.shift, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, altKey: !!mods.alt,
+    }))
+  }
+  function textblock(type, nth = 0) {
+    let found = null, seen = 0
+    med.state.doc.descendants((n, pos) => {
+      if (found === null && n.type.name === type && seen++ === nth) found = { start: pos + 1, end: pos + 1 + n.content.size }
+    })
+    assert.ok(found, `no ${type} #${nth}`)
+    return found
+  }
+  function run(load, caret, k, mods) {
+    load()
+    med.commands.setTextSelection(caret())
+    const states = []
+    for (let i = 0; i < 2; i++) {
+      press(k, mods)
+      states.push(summarize(med.getJSON()) + ' @' + (med.state.selection.node?.type.name || med.state.selection.$from.parent.type.name) + ':' + med.state.selection.from)
+    }
+    return states
+  }
+  const para = t => `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`
+  const card = '<!-- wp:acme/widget -->\n<div class="acme">Widget</div>\n<!-- /wp:acme/widget -->'
+  const group = '<!-- wp:group -->\n<div class="wp-block-group">' + para('in group') + '</div>\n<!-- /wp:group -->'
+  const set = html => () => mw.setContent(html, '')
+  const shapes = [
+    ['after a separator', () => med.commands.setContent('<p>hello</p><hr><p>after</p>'), () => textblock('paragraph', 1).start, 'back'],
+    ['before a separator', () => med.commands.setContent('<p>hello</p><hr><p>after</p>'), () => textblock('paragraph', 0).end, 'del'],
+    ['after an embed', set([para('Before'), fixture('settings-embed.html'), para('After')].join('\n\n')), () => textblock('paragraph', 1).start, 'back'],
+    ['before an embed', set([para('Before'), fixture('settings-embed.html'), para('After')].join('\n\n')), () => textblock('paragraph', 0).end, 'del'],
+    ['after a preserved card', set([para('Before'), card, para('After')].join('\n\n')), () => textblock('paragraph', 1).start, 'back'],
+    ['before a preserved card', set([para('Before'), card, para('After')].join('\n\n')), () => textblock('paragraph', 0).end, 'del'],
+    ['before a Group', set([para('Above'), group, para('After')].join('\n\n')), () => textblock('paragraph', 0).end, 'del'],
+    ['at the end of a citation', () => med.commands.setContent('<blockquote><p>q</p><cite>who</cite></blockquote><p>after</p>'), () => textblock('cite').end, 'del'],
+    ['at the start of a citation', () => med.commands.setContent('<blockquote><p>q</p><cite>who</cite></blockquote><p>after</p>'), () => textblock('cite').start, 'back'],
+    ['at the end of an accordion title', set(fixture('accordion-block.html')), () => textblock('accordionHeading', 0).end, 'del'],
+    ['at the start of an accordion title', set(para('Above') + '\n\n' + fixture('accordion-block.html')), () => textblock('accordionHeading', 0).start, 'back'],
+    ['at the end of a Details summary', set(fixture('settings-details.html')), () => textblock('detailsSummary').end, 'del'],
+    ['at the start of a Details summary', set(para('Above') + '\n\n' + fixture('settings-details.html')), () => textblock('detailsSummary').start, 'back'],
+    ['at the end of the second tab title', set(fixture('settings-tabs.html')), () => textblock('tabButton', 1).end, 'del'],
+    ['at the start of the first tab title', set(para('Above') + '\n\n' + fixture('settings-tabs.html')), () => textblock('tabButton', 0).start, 'back'],
+  ]
+  for (const [label, load, caret, dir] of shapes) {
+    test(label, () => {
+      const plain = run(load, caret, dir === 'back' ? 'Backspace' : 'Delete', {})
+      for (const [k, name, mods] of dir === 'back' ? backspaces : deletes) {
+        assert.deepEqual(run(load, caret, k, mods), plain, name)
+      }
+    })
+  }
+})
+
+// 2026-12-09 #8: macOS's "Add period with double-space" turned two spaces typed in code into ". ".
+// It arrives as a replacement of the first space; jsdom can only send the events it would.
+describe('the double-space period is refused in code', () => {
+  for (const [label, html] of [['code block', '<pre class="wp-block-code"><code>a </code></pre>'], ['Preformatted', '<pre class="wp-block-preformatted">a </pre>']]) {
+    test(`a ". " replacement in a ${label} becomes the second space`, () => {
+      editor.commands.setContent(html + '<p>after</p>')
+      editor.commands.setTextSelection(3)
+      const ev = new win.InputEvent('beforeinput', { inputType: 'insertReplacementText', data: '. ', bubbles: true, cancelable: true })
+      editor.view.dom.dispatchEvent(ev)
+      assert.equal(ev.defaultPrevented, true)
+      assert.equal(editor.state.doc.firstChild.textContent, 'a  ')
+    })
+
+    test(`a "." read back in front of the space in a ${label} becomes the second space`, () => {
+      editor.commands.setContent(html + '<p>after</p>')
+      editor.commands.setTextSelection(3)
+      const handled = editor.view.someProp('handleTextInput', f => f(editor.view, 2, 2, '.'))
+      assert.equal(handled, true)
+      assert.equal(editor.state.doc.firstChild.textContent, 'a  ')
+    })
+  }
+
+  test('a "." typed at the caret in code, and ". " in a paragraph, are left alone', () => {
+    editor.commands.setContent('<pre class="wp-block-code"><code>a </code></pre>')
+    editor.commands.setTextSelection(3)
+    assert.notEqual(editor.view.someProp('handleTextInput', f => f(editor.view, 3, 3, '.')), true)
+    editor.commands.setContent('<p>a </p>')
+    editor.commands.setTextSelection(3)
+    const ev = new win.InputEvent('beforeinput', { inputType: 'insertReplacementText', data: '. ', bubbles: true, cancelable: true })
+    editor.view.dom.dispatchEvent(ev)
+    assert.equal(ev.defaultPrevented, false)
   })
 })

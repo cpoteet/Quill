@@ -438,10 +438,23 @@ describe('paste into a title, label or caption stays on one line', () => {
       assert.deepEqual(problems(r.saved), [], r.saved)
     })
 
-    test(`paragraphs of HTML pasted into ${type} become one line that keeps its inline formatting`, () => {
+    // A tab or accordion title is a <button>, so it takes the text alone (2026-12-09 editor log).
+    const plain = type === 'tabButton' || type === 'accordionHeading'
+    test(`paragraphs of HTML pasted into ${type} become one line ${plain ? 'of plain text' : 'that keeps its inline formatting'}`, () => {
       const r = pasteInto(type, { 'text/html': '<p>line <b>one</b></p><p>line two</p>', 'text/plain': 'line one\n\nline two' })
-      assert.deepEqual([r.blocks, r.text, r.bold], [r.expectedBlocks, r.expectedText, ['one']])
+      assert.deepEqual([r.blocks, r.text, r.bold], [r.expectedBlocks, r.expectedText, plain ? [] : ['one']])
       assert.deepEqual(problems(r.saved), [], r.saved)
+    })
+  }
+
+  for (const type of ['tabButton', 'accordionHeading']) {
+    test(`a link and inline code pasted into ${type} go in as their text, never inside its button`, () => {
+      const r = pasteInto(type, { 'text/html': '<p>line <a href="https://x.test">one</a> <code>line two</code></p>', 'text/plain': 'line one line two' })
+      assert.equal(r.text, r.expectedText)
+      const titleMarks = []
+      editor.state.doc.descendants(n => { if (n.type.name === type) n.descendants(c => { c.marks.forEach(m => titleMarks.push(m.type.name)) }) })
+      assert.deepEqual(titleMarks, [])
+      assert.doesNotMatch(r.saved, /<button[^>]*>[^]*?<(?:a|code)\b[^]*?<\/button>/, r.saved)
     })
   }
 
@@ -628,11 +641,11 @@ describe('a drop is shaped by where it lands, not by the caret', () => {
   test('a footnote marker dropped into a footnote with the caret in the body is dropped from it', () => {
     const id = 'fn-11111111-2222-4333-8444-555555555555'
     const other = 'fn-99999999-2222-4333-8444-555555555555'
-    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
+    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
       JSON.stringify([{ id, content: 'A note.' }]))
     const note = find(n => n.isTextblock && n.textContent === 'A note.')
     editor.commands.setTextSelection(2)
-    drop({ 'text/html': `<p>see<sup data-fn="${other}" class="fn" id="${other}-link"><a href="#${other}">2</a></sup> this</p>`, 'text/plain': 'see2 this' }, note.pos + 1)
+    drop({ 'text/html': `<p>see<sup data-fn="${other}" class="fn"><a href="#${other}" id="${other}-link">2</a></sup> this</p>`, 'text/plain': 'see2 this' }, note.pos + 1)
     const item = find(n => n.type.name === 'footnoteItem')
     assert.equal(summarize(item.n.toJSON()), '"see thisA note."')
     let markers = 0
@@ -1225,5 +1238,81 @@ describe('blocks pasted into a table cell become lines', () => {
     inCell()
     paste({ 'text/html': '<b>bold</b> text', 'text/plain': 'bold text' })
     assert.match(doc(), /tableCell\(paragraph\("a1","bold"," text"\)\)/)
+  })
+})
+
+// 2026-12-09 #26: ProseMirror joined the paste's open end into the code block the selection ended
+// in, so the code block's remainder became the last pasted paragraph, saved with a raw newline.
+describe('a paste over a selection that ends inside a code block', () => {
+  const fixture = n => fs.readFileSync(path.resolve(__dirname, 'fixtures/paste/web-article.' + n), 'utf8')
+  function selectIntoCode(pre) {
+    editor.commands.setContent('<p>Alpha paragraph before code.</p>' + pre + '<p>After.</p>')
+    let from = null, to = null
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isText) return
+      if (from === null && node.text.includes('paragraph')) from = pos + node.text.indexOf('paragraph') + 5
+      if (node.text.includes('line one')) to = pos + node.text.indexOf('line one') + 4
+    })
+    editor.commands.setTextSelection({ from, to })
+  }
+
+  for (const [label, pre, type] of [
+    ['code block', '<pre class="wp-block-code"><code>line one\nline two</code></pre>', 'codeBlock'],
+    ['preformatted', '<pre class="wp-block-preformatted">line one\nline two</pre>', 'preformatted'],
+  ]) {
+    test(`a rich paste leaves the ${label}'s remaining lines in the ${label}`, () => {
+      selectIntoCode(pre)
+      paste({ 'text/html': fixture('html'), 'text/plain': fixture('txt') })
+      const json = editor.getJSON().content
+      const remainder = json[json.length - 2]
+      assert.equal(remainder.type, type, doc())
+      assert.equal(remainder.content.map(n => n.text).join(''), ' one\nline two')
+      for (const n of json) {
+        if (n.type === 'paragraph') assert.ok(!(n.content || []).some(c => c.type === 'text' && c.text.includes('\n')), 'no paragraph holds a raw newline: ' + doc())
+      }
+      assert.match(doc(), /^paragraph\("Alpha parag/)
+    })
+
+    test(`a plain-text paste leaves the ${label}'s remaining lines in the ${label}`, () => {
+      selectIntoCode(pre)
+      paste({ 'text/plain': 'First pasted.\n\nLast pasted.' })
+      const json = editor.getJSON().content
+      const remainder = json[json.length - 2]
+      assert.equal(remainder.type, type, doc())
+      assert.equal(remainder.content.map(n => n.text).join(''), ' one\nline two')
+    })
+  }
+})
+
+// 2026-12-09 #17: an image copied from another WordPress site kept that site's attachment ID, which
+// on this site names a different attachment. With the site known, an image from elsewhere loses it.
+describe('a pasted image from another site loses its attachment ID', () => {
+  const fixture = n => fs.readFileSync(path.resolve(__dirname, 'fixtures/paste/web-wordpress-site.' + n), 'utf8')
+  const pasteSite = siteURL => {
+    win.setSiteURL(siteURL)
+    try {
+      editor.commands.setContent('<p></p>')
+      editor.commands.setTextSelection(1)
+      paste({ 'text/html': fixture('html'), 'text/plain': fixture('txt') })
+      return win.getContent()
+    } finally { win.setSiteURL('') }
+  }
+
+  test('from another site: no wp-image class and no id in the delimiter, the src kept', () => {
+    const out = pasteSite('http://localhost:8881')
+    assert.doesNotMatch(out, /wp-image-12|"id":12/, out)
+    assert.match(out, /src="https:\/\/s\.w\.org\/images\/core\/emoji\/15\.0\.3\/72x72\/1f600\.png"/)
+  })
+
+  test('from the site itself, or with no site known, the ID stays', () => {
+    assert.match(pasteSite('https://s.w.org/'), /wp-image-12/)
+    assert.match(pasteSite(''), /wp-image-12/)
+  })
+
+  test('the site matches without www, and through a CDN that carries its host in the path', () => {
+    assert.equal(win.imageIsOnSite('https://www.example.com/wp-content/a.jpg', 'https://example.com'), true)
+    assert.equal(win.imageIsOnSite('https://i0.wp.com/example.com/wp-content/a.jpg', 'https://example.com/'), true)
+    assert.equal(win.imageIsOnSite('/wp-content/a.jpg', 'https://example.com/'), true)
+    assert.equal(win.imageIsOnSite('https://other.test/wp-content/a.jpg', 'https://example.com/'), false)
   })
 })

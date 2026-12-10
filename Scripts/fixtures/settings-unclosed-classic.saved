@@ -1,0 +1,19 @@
+<!-- wp:paragraph -->
+<p>An ordinary first paragraph.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Classic markup with an unclosed <strong>bold tag</strong></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>A valid block after it.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Classic <em>italic never closed</em></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">A heading after that</h2>
+<!-- /wp:heading -->

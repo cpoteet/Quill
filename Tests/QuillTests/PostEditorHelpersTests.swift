@@ -81,6 +81,14 @@ import Testing
         #expect(baseline == nil)
     }
 
+    // MARK: - Stash guard
+
+    @Test func aPostThatNeverFinishedLoadingWritesNoStash() {
+        #expect(PostEditorView.mayStashBody(contentLoadFailed: true, alarmBlocksSaving: false) == false)
+        #expect(PostEditorView.mayStashBody(contentLoadFailed: false, alarmBlocksSaving: true) == false)
+        #expect(PostEditorView.mayStashBody(contentLoadFailed: false, alarmBlocksSaving: false) == true)
+    }
+
     // MARK: - Stash after a save that finished on another post
 
     @Test func stashMatchingTheSaveIsDeleted() {

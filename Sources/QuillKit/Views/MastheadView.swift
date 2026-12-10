@@ -39,12 +39,14 @@ struct MastheadView: View {
         let name = Masthead.displayName(siteName: appState.siteName, siteURL: credentials.siteURL)
         let leads = Masthead.leads(for: section, posts: appState.posts, pages: appState.pages,
                                    localDrafts: appState.localDrafts, stashes: stashes,
-                                   userID: appState.currentUserID, now: now)
+                                   userID: appState.currentUserID, now: now,
+                                   siteTimeZone: appState.siteTimeZone ?? .autoupdatingCurrent)
         let scheduled = Masthead.scheduled(for: section, posts: appState.posts, pages: appState.pages,
                                            confirmedMissed: appState.confirmedMissed, now: now)
         let recent = leads.isEmpty
             ? Masthead.recentlyEdited(for: section, posts: appState.posts, pages: appState.pages,
-                                      userID: appState.currentUserID, now: now)
+                                      userID: appState.currentUserID, now: now,
+                                      siteTimeZone: appState.siteTimeZone ?? .autoupdatingCurrent)
             : []
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -167,7 +169,7 @@ struct MastheadView: View {
         return MastheadRow(badge: row.missed ? "pending" : "future",
                            symbol: row.missed ? "exclamationmark.circle.fill" : nil,
                            title: item.title,
-                           detail: row.missed ? "Missed schedule" : Masthead.scheduleDate(row.date),
+                           detail: row.missed ? "Missed schedule" : Masthead.scheduleDate(row.date, timeZone: appState.siteTimeZone ?? .autoupdatingCurrent),
                            heading: "Scheduled") {
             appState.openFromMasthead(item, in: row.post.type == "page" ? .pages : .posts)
         }

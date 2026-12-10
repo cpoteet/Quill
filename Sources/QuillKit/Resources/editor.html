@@ -1896,7 +1896,19 @@
       },
     })
 
-    const _fnPassthrough = new Set(['Backspace', 'Delete'])
+    // Tiptap's keymap also runs its Backspace and Delete chains under these names (on macOS ⌃H, ⌥⌫,
+    // ⌃D, ⌥⌦ and ⌃⌥⌫ among them), so a guard bound to the plain key alone was bypassed by every
+    // alias: ⌥⌫ deleted a separator outright, ⌃D pulled the next block into a citation
+    // (2026-12-09 #3, #4). Every guard binds its handlers under all of them.
+    const BACKSPACE_ALIASES = ['Mod-Backspace', 'Shift-Backspace', 'Ctrl-h', 'Alt-Backspace']
+    const DELETE_ALIASES = ['Mod-Delete', 'Ctrl-d', 'Ctrl-Alt-Backspace', 'Alt-Delete', 'Alt-d']
+    function _withDeleteAliases(map) {
+      const out = { ...map }
+      if (map.Backspace) for (const k of BACKSPACE_ALIASES) if (!(k in out)) out[k] = map.Backspace
+      if (map.Delete) for (const k of DELETE_ALIASES) if (!(k in out)) out[k] = map.Delete
+      return out
+    }
+    const _fnPassthrough = new Set(['Backspace', 'Delete', ...BACKSPACE_ALIASES, ...DELETE_ALIASES])
     // Inside a footnote every block shortcut does nothing; ⌘⌥0–⌘⌥6 ran setNode on the note and
     // emptied it (cpoteet/Quill#24, bug 1). Backspace and Delete still reach the next handler.
     function _footnoteGuarded(shortcuts) {
@@ -2445,7 +2457,7 @@
         return ['cite', HTMLAttributes, 0]
       },
       addKeyboardShortcuts() {
-        return {
+        return _withDeleteAliases({
           Enter: () => {
             const { state } = this.editor
             const { $from } = state.selection
@@ -2474,7 +2486,7 @@
             this.editor.view.dispatch(tr.scrollIntoView())
             return true
           },
-        }
+        })
       },
     }))
 
@@ -4064,7 +4076,22 @@
     function _deletableTarget(state) {
       const node = state.selection.node
       if (node && DELETABLE_BLOCKS.has(node.type.name)) return { node, pos: state.selection.from }
-      return _deletableBlockAt(state.selection.$from)
+      const { $from } = state.selection
+      const target = _deletableBlockAt($from)
+      // Innermost first (2026-12-09 #21): in a Columns block with more than one column, the caret's
+      // column goes before the whole block. Only here: Esc still leaves the whole Columns block.
+      if (target?.node.type.name === 'columnsBlock' && target.node.childCount > 1) {
+        for (let d = $from.depth; d > 1; d--) {
+          if ($from.node(d).type.name === 'columnBlock' && $from.node(d - 1) === target.node) {
+            return { node: $from.node(d), pos: $from.before(d) }
+          }
+        }
+      }
+      return target
+    }
+
+    function _deletableLabel(node) {
+      return node.type.name === 'columnBlock' ? 'column' : DELETABLE_BLOCKS.get(node.type.name)
     }
 
     function _caretAfterDeleting(doc, pos) {
@@ -4338,16 +4365,82 @@
       return true
     }
 
+    // A text range from outside an isolating container (a Group, a column, a panel) into it was fitted
+    // across the edge: the container dissolved into the line before it, or the line after it was
+    // pulled inside (2026-12-09 #24). Each side is deleted up to the container's edge instead, so
+    // the container stays whole and keeps the rest of its line.
+    // The double-space period read back from the DOM: "." (or ". ") put over or in front of the space
+    // just before the caret in a code line.
+    function _isDoubleSpacePeriod(state, from, to, text) {
+      const { selection } = state
+      if (!selection.empty || !selection.$from.parent.type.spec.code || !/^\. ?$/.test(text)) return false
+      const caret = selection.from
+      return from === caret - 1 && (to === from || to === caret) && state.doc.textBetween(caret - 1, caret) === ' '
+    }
+
+    const RANGE_DELETE_CONTAINERS = new Set(['groupBlock', 'columnsBlock', 'columnBlock'])
+    // Typing, paste and cut over such a range go through the same delete first (editorProps and
+    // the plugin in TextblockEdges).
+    function _deleteAcrossIsolating({ state = editor.state, dryRun = false } = {}) {
+      const sel = state.selection
+      if (sel.empty || sel.node || sel.$anchorCell) return false
+      const { $from, $to, from, to } = sel
+      if (!$from.parent.inlineContent || !$to.parent.inlineContent) return false
+      const shared = $from.sharedDepth(to)
+      // Groups and Columns only: a table, tab panel or accordion panel sits beside titles or rows a
+      // side-by-side delete would cut through, so those keep ProseMirror's own range delete.
+      const outermostIsolating = $p => {
+        for (let d = shared + 1; d < $p.depth; d++) if (RANGE_DELETE_CONTAINERS.has($p.node(d).type.name)) return d
+        return -1
+      }
+      const fromIso = outermostIsolating($from)
+      const toIso = outermostIsolating($to)
+      if (fromIso === -1 && toIso === -1) return false
+      if (dryRun) return true
+      // From the end, so each range's positions still hold when it is deleted.
+      const ranges = []
+      if (fromIso !== -1) ranges.push([from, $from.end(fromIso)])
+      ranges.push([fromIso !== -1 ? $from.after(fromIso) : from, toIso !== -1 ? $to.before(toIso) : to])
+      if (toIso !== -1) ranges.push([$to.start(toIso), to])
+      const tr = state.tr
+      for (const [a, b] of ranges.reverse()) if (b > a) tr.delete(a, b)
+      tr.setSelection(sel.constructor.near(tr.doc.resolve(tr.mapping.map(from, -1))))
+      editor.view.dispatch(tr.scrollIntoView())
+      return true
+    }
+
+    // A footnote marker stands for its whole note, so one ⌫ after it deleted the note too. Like a
+    // separator, the first key selects it and the second deletes it (2026-12-09 editor log).
+    function _selectAdjacentMarker(dir) {
+      const { selection } = editor.state
+      if (!selection.empty) return false
+      const node = dir < 0 ? selection.$from.nodeBefore : selection.$from.nodeAfter
+      if (node?.type.name !== 'footnoteMarker') return false
+      editor.commands.setNodeSelection(dir < 0 ? selection.from - node.nodeSize : selection.from)
+      return true
+    }
+
     const TextblockEdges = Extension.create({
       name: 'textblockEdges',
       priority: 260,
       addKeyboardShortcuts() {
-        return {
-          Backspace: () => _edgeBackspace(),
-          Delete: () => _edgeDelete(),
+        return _withDeleteAliases({
+          Backspace: () => _deleteAcrossIsolating() || _selectAdjacentMarker(-1) || _edgeBackspace(),
+          Delete: () => _deleteAcrossIsolating() || _selectAdjacentMarker(1) || _edgeDelete(),
           // A tab title with no panel of its own is what a split made; +Tab adds both.
           Enter: () => !_isInFootnote() && editor.state.selection.$from.parent.type.name === 'tabButton',
-        }
+        })
+      },
+      // A cut has copied by the time its delete arrives; the fitted delete is refused and the
+      // side-by-side one runs instead, on the same selection.
+      addProseMirrorPlugins() {
+        return [new Plugin({
+          filterTransaction(tr, state) {
+            if (tr.getMeta('uiEvent') !== 'cut' || !_deleteAcrossIsolating({ state, dryRun: true })) return true
+            setTimeout(() => _deleteAcrossIsolating())
+            return false
+          },
+        })]
       },
     })
 
@@ -4363,7 +4456,7 @@
           if (dir < 0 ? $from.parentOffset > 0 : $from.parentOffset < $from.parent.content.size) return false
           return _edgeIsolated($from, dir)
         }
-        return { Backspace: () => atEdge(-1), Delete: () => atEdge(1) }
+        return _withDeleteAliases({ Backspace: () => atEdge(-1), Delete: () => atEdge(1) })
       },
     })
 
@@ -5233,6 +5326,16 @@
         // A selected block Quill preserves is replaced by whatever is typed over it, and only code
         // view can bring it back; typing starts a paragraph after it instead.
         handleTextInput(view, from, to, text) {
+          // Backstop for the double-space period when it reaches the page as a DOM change: a "."
+          // put in front of the space just before the caret, which a typed "." never is.
+          if (_isDoubleSpacePeriod(view.state, from, to, text)) {
+            view.dispatch(view.state.tr.insertText(' ').scrollIntoView())
+            return true
+          }
+          if (from !== to && _deleteAcrossIsolating()) {
+            view.dispatch(view.state.tr.insertText(text).scrollIntoView())
+            return true
+          }
           const node = view.state.selection.node
           if (!node || node.type.name !== 'gutenbergPassthrough') return false
           const at = view.state.selection.to
@@ -5254,6 +5357,8 @@
         handlePaste(view, event, slice) {
           const data = event.clipboardData
           if (!data || _reroutedPastes.has(event)) return false
+          // Lands at the caret the delete leaves; ProseMirror reads the state again after this.
+          _deleteAcrossIsolating()
           if (_isInFootnote() || view.state.selection.$from.parent.type.spec.code) return false
           const text = data.getData('text/plain') || ''
           const html = data.getData('text/html') || ''
@@ -5300,6 +5405,13 @@
           const edges = _inlinePasteEdges
           _inlinePasteEdges = null
           if (edges && !asText) slice = _withEdgeSpaces(slice, edges)
+          // A selection that ends inside a code block (or Preformatted) from outside it: an open end
+          // joined the code's remaining lines into the last pasted block, a paragraph holding raw
+          // newlines (2026-12-09 #26). Closed, the paste ends before the code, which keeps its lines.
+          const { $from, $to } = view.state.selection
+          if (!_dropContext && slice.openEnd > 0 && $to.parent.type.spec.code && $from.parent !== $to.parent) {
+            slice = new slice.constructor(slice.content, slice.openStart, 0)
+          }
           if (asText || slice.openStart === 0 || !slice.content.firstChild?.isTextblock) return slice
           const $at = _dropContext
           if ($at ? !_isEmptyTopLevelParagraph($at) : !_inEmptyTopLevelParagraph(view.state)) return slice
@@ -5335,7 +5447,7 @@
           const sliceOpen = inline ? _pastedSliceOpen(html) : null
           try {
             if (!quillCopy) {
-              html = cleanPastedHTML(html, undefined, { keepEdges: true, inline })
+              html = cleanPastedHTML(html, undefined, { keepEdges: true, inline, siteURL: _siteURL })
               if (_ancestorDepth(_pasteContext(), 'listItem') > 0) html = pastedBlocksAsListItems(html)
             }
             if (!inline && _inTableCell(_pasteContext())) html = _asCellLines(html)
@@ -5371,7 +5483,15 @@
             return out
           }
           _inlinePasteEdges = _pastedEdgeSpaces(tmp, _PASTE_FLATTEN_BLOCKS, sliceOpen, plainText)
-          return asciiTrim(flatten(tmp))
+          const flat = flatten(tmp)
+          // A tab or accordion title is a <button>, and a link or code pasted into it saved
+          // interactive content inside the button (2026-12-09 editor log): it takes the text alone.
+          if (PLAIN_PASTE_TITLES.has(_pasteContext().parent.type.name)) {
+            const text = inertDocument().createElement('div')
+            text.innerHTML = flat
+            return asciiTrim(text.textContent.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+          }
+          return asciiTrim(flat)
         },
       },
       onTransaction: ({ transaction }) => {
@@ -5406,6 +5526,19 @@
     window.setSectionKey = down => window._blockGrip.setSectionKey(!!down)
     // On document in the capture phase, so both run before ProseMirror's own handlers on the editor, whose cut empties the selection.
     const _onPaste = event => { _trimSelectionOffNextBlock(); _classifyPaste(event) }
+    // macOS's "Add period with double-space" turns a second space typed in code into ". " over the
+    // first, and spellcheck="false" doesn't stop it (2026-12-09 #8). The second space arrives as
+    // that replacement, so it is refused and the space typed instead.
+    editor.view.dom.addEventListener('beforeinput', event => {
+      const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? ''
+      if (!/^insert(?:Replacement)?Text$/.test(event.inputType) || text !== '. ') return
+      const { state } = editor.view
+      const { selection } = state
+      if (!selection.empty || !selection.$from.parent.type.spec.code) return
+      if (state.doc.textBetween(selection.from - 1, selection.from) !== ' ') return
+      event.preventDefault()
+      editor.view.dispatch(state.tr.insertText(' ').scrollIntoView())
+    }, true)
     for (const [type, handler] of [['copy', _rememberCopy], ['cut', _rememberCopy], ['paste', _onPaste], ['drop', _recordDropContext]]) {
       document.addEventListener(type, event => {
         _dropContext = null
@@ -5472,6 +5605,13 @@
     // footnote entry these are the titles, the quote citation and the image caption: pasted lines or
     // blocks cannot sit in one, so ProseMirror closed the block holding it (a tabs block split in two).
     // TITLE_CONTAINERS is declared further down, so it is read here at paste time, not at load.
+    const PLAIN_PASTE_TITLES = new Set(['tabButton', 'accordionHeading'])
+
+    // The connected site's address, from Swift; a pasted image whose src is elsewhere loses its
+    // attachment ID (cleanPastedHTML). Empty when no site is known, and then nothing is dropped.
+    var _siteURL = ''
+    window.setSiteURL = url => { _siteURL = typeof url === 'string' ? url : '' }
+
     function _pasteMustBeInline() {
       const $at = _pasteContext()
       const name = $at.parent.type.name
@@ -5854,11 +5994,33 @@
 
     function _blockInsertChain({ intoTableCell = false, nestsInList = false } = {}) {
       const chain = editor.chain().focus()
-      const { $from } = editor.state.selection
+      const { selection } = editor.state
+      // A selected block (an image, a separator, a card, a just-inserted embed) stays and the new
+      // block goes after it, as in the block editor; the table and embed inserts replaced it
+      // (2026-12-09 #11, #25). A paste (the two options) still replaces what is selected.
+      if (selection.node?.isBlock && !intoTableCell && !nestsInList) {
+        const after = selection.to
+        return chain.insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1)
+      }
+      const { $from } = selection
       const depth = _blockInsertDepth($from, intoTableCell, nestsInList)
       if (depth === -1) return chain
       const after = $from.after(depth)
       return chain.insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1)
+    }
+
+    // A block with no text of its own, just inserted, was left selected with nothing after it, so the
+    // next key or insert replaced it (2026-12-09 #11). The caret goes to a paragraph after it instead,
+    // as it does after an image.
+    function _caretAfterInsertedAtom() {
+      const { selection } = editor.state
+      if (!selection.node?.isBlock || !selection.node.isAtom) return
+      const after = selection.to
+      const next = editor.state.doc.resolve(after).nodeAfter
+      const chain = editor.chain()
+      if (next?.type.name === 'paragraph' && next.content.size === 0) chain.setTextSelection(after + 1)
+      else chain.insertContentAt(after, { type: 'paragraph' }).setTextSelection(after + 1)
+      chain.focus().scrollIntoView().run()
     }
 
     // The new block is the first `targetType` at or after the insert point, so the caret goes there.
@@ -6880,6 +7042,7 @@
       try { parsed = new URL(raw) } catch (_) { return }
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return
       _blockInsertChain().insertContent({ type: 'embedBlock', attrs: { url: raw } }).run()
+      _caretAfterInsertedAtom()
       _closeEmbedMenu()
     }
 
@@ -7031,7 +7194,7 @@
       const deletable = _deletableTarget(editor.state)
       _blockControls.style.display = deletable ? 'inline-flex' : 'none'
       if (deletable) {
-        _deleteBlockBtn.title = `Delete ${DELETABLE_BLOCKS.get(deletable.node.type.name)}`
+        _deleteBlockBtn.title = `Delete ${_deletableLabel(deletable.node)}`
       }
       // Link new-tab control. A mark, not a block, so it is hand-written rather
       // than generated from the block settings registry.
@@ -7479,6 +7642,8 @@
     let _codeViewDirty = false
     // Each parse rewrites _footnotes, so a marker deleted and restored in one session reads its body from here.
     let _codeViewFootnotes = '[]'
+    let _codeViewFromSource = true
+    let _codeViewCountsSince = new Map()
 
     function _codeViewChanged() {
       _schedulePost(send => _postContent(document.getElementById('code-editor').value, false, send))
@@ -7501,18 +7666,20 @@
       editor.commands.setTextSelection(0)
       _parsingPaste = false
       _resetSyncedPatterns()
-      const before = { doc: editor.state.doc, names: _lastRiskNames }
+      const before = { doc: editor.state.doc, names: _lastRiskNames, carry: _riskCarry }
       _followingRisk = false
       editor.commands.setContent(_wrapIncoming(inlineFootnotes(split.content, stored)), { emitUpdate: false })
       editor.commands.setTextSelection(0)
-      _reportBlocksAtRisk(html)
+      _reportBlocksAtRisk(html, !_codeViewFromSource, _codeViewCountsSince)
+      // A save parses mid-session; a later parse in it measures gains from here.
+      _codeViewCountsSince = _accountedBlockCounts()
       _followingRisk = true
       // Every parse records the document it leaves and its alarm, and the newest record of a
       // document wins, so an older record never speaks for a document a later parse judged again.
       // If the parse changed nothing visible, the two documents are equal and cannot say which
       // side of it the editor is on, so only the parse's own alarm is recorded and it stays up
       // through undo: a stale banner is safe, a cleared real one is not.
-      const after = { doc: editor.state.doc, names: _lastRiskNames }
+      const after = { doc: editor.state.doc, names: _lastRiskNames, carry: _riskCarry }
       if (!before.doc.eq(after.doc)) _riskSides.push(before)
       _riskSides.push(after)
       if (_riskSides.length > RISK_SIDES_KEPT) _riskSides.splice(0, _riskSides.length - RISK_SIDES_KEPT)
@@ -7536,6 +7703,11 @@
         ? _rawHTMLOnLoad
         : extractFootnotes(toWordPressHTML(editor.getHTML())).content
       const codeViewHTML = formatHTML(sourceHTML)
+      // Text made from the squashed document no longer holds the lost block, so its absence
+      // on exit is not a repair (2026-12-09 #22); only the real source can clear a loss.
+      _codeViewFromSource = !hasVisualEdits && _rawHTMLOnLoad !== null
+      // What the document held when the session opened: a carried loss only shrinks by what it gains.
+      _codeViewCountsSince = _accountedBlockCounts()
       _codeViewOriginal = codeViewHTML
       _codeViewParsed = codeViewHTML
       _codeViewDirty = false
@@ -7674,19 +7846,43 @@
       return counts
     }
 
-    function _reportBlocksAtRisk(originalHTML) {
+    // carry: the parsed text was made from the editor's (squashed) document, so it no longer holds
+    // the lost block and its absence is no repair (2026-12-09 #22). A loss already raised stays
+    // raised, as a deficit (how many of that block are missing), and shrinks only by what the
+    // document gained of that block since `since` (the session's start, or its last parse): a
+    // healthy heading present at load, or added visually, must not read as the lost one come back.
+    function _reportBlocksAtRisk(originalHTML, carry = false, since = null) {
       if (!originalHTML) return
       const expected = countBlockNames(parseBlocks(originalHTML))
+      const accounted = _accountedBlockCounts()
+      const deficit = new Map()
+      for (const name of unrepresentedBlockNames(expected, accounted)) deficit.set(name, expected.get(name) - (accounted.get(name) || 0))
+      if (carry) {
+        _riskCarry.forEach((n, name) => {
+          const gained = Math.max(0, (accounted.get(name) || 0) - ((since && since.get(name)) || 0))
+          const left = n - gained
+          if (left > 0) deficit.set(name, Math.max(left, deficit.get(name) || 0))
+        })
+      }
+      const missing = Array.from(deficit.keys())
+      // The names already posted keep their order, so Swift's alarm keeps its stage.
+      const names = _lastRiskNames.filter(n => missing.includes(n)).concat(missing.filter(n => !_lastRiskNames.includes(n)))
       // Reported even when empty, or a post the user repaired keeps its banner.
-      _postBlocksAtRisk(unrepresentedBlockNames(expected, _accountedBlockCounts()))
+      _postBlocksAtRisk(names, new Map(names.map(name => [name, deficit.get(name)])))
     }
 
     // var, not let: onTransaction reads these, and the editor is created further up the script.
     var _lastRiskNames = []
-    function _postBlocksAtRisk(names) {
+    // name -> how many of that block the post is missing (the deficit a carried loss keeps).
+    var _riskCarry = new Map()
+    function _postBlocksAtRisk(names, carry) {
       _lastRiskNames = names
+      _riskCarry = carry
       window.webkit?.messageHandlers?.blocksAtRisk?.postMessage({ names })
     }
+
+    // A save wrote the loss to WordPress, so the post no longer holds the lost block to protect.
+    window.blockLossSaved = () => { _riskCarry = new Map() }
 
     // The alarm a code-view parse raises belongs to that parse, which is one undo step. Undoing it
     // took the lost block out of the document but left the banner up, and Swift then held back
@@ -7702,7 +7898,7 @@
       const doc = editor.state.doc
       let side = null
       for (let i = _riskSides.length - 1; i >= 0 && !side; i--) if (doc.eq(_riskSides[i].doc)) side = _riskSides[i]
-      if (side && side.names.join('\n') !== _lastRiskNames.join('\n')) _postBlocksAtRisk(side.names)
+      if (side && side.names.join('\n') !== _lastRiskNames.join('\n')) _postBlocksAtRisk(side.names, side.carry)
     }
 
     // Dropping and re-adding the history plugin re-initialises its state, which empties the undo stack.
@@ -7861,6 +8057,8 @@
       _parsingPaste = false
       _resetSyncedPatterns()
       _riskSides = []
+      _lastRiskNames = []
+      _riskCarry = new Map()
       editor.commands.setContent(wrapped || '', { emitUpdate: false })
       // After the load, which removes every entry of the last post into the cache: a note
       // deleted in one post must never come back in another that shares its id.
@@ -8123,6 +8321,7 @@
       ;(selection.node && _ancestorDepth(selection.$from, 'table') === -1
         ? editor.chain().focus().insertContentAt(selection.to, gallery)
         : _blockInsertChain().insertContent(gallery)).run()
+      _caretAfterInsertedAtom()
     }
     window.insertTabs = (count) => {
       if (_isInFootnote()) return false

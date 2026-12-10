@@ -86,7 +86,7 @@ const SEP = block('separator', '<hr class="wp-block-separator has-alpha-channel-
 
 const ID = 'fn-11111111-2222-4333-8444-555555555555'
 const ID2 = 'fn-99999999-8888-4777-8666-555555555555'
-const marker = id => `<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup>`
+const marker = id => `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup>`
 const FOOTNOTES = '<!-- wp:footnotes /-->'
 const META = (...ids) => JSON.stringify(ids.map((id, i) => ({ id, content: `Note ${i + 1}` })))
 

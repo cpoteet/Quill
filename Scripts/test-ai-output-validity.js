@@ -621,7 +621,7 @@ describe('editing while Claude responds', () => {
 
 describe('a selection goes to Claude as reduced HTML with stubs', () => {
   const FN = 'fn-11111111-2222-4333-8444-555555555555'
-  const footnoted = `<!-- wp:paragraph -->\n<p>Intro para.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>See the <a href="https://example.com" target="_blank" rel="noopener">docs</a> today.<sup data-fn="${FN}" class="fn" id="${FN}-link"><a href="#${FN}">1</a></sup> More <em>words</em> here.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`
+  const footnoted = `<!-- wp:paragraph -->\n<p>Intro para.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>See the <a href="https://example.com" target="_blank" rel="noopener">docs</a> today.<sup data-fn="${FN}" class="fn"><a href="#${FN}" id="${FN}-link">1</a></sup> More <em>words</em> here.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`
   const META = JSON.stringify([{ id: FN, content: 'The note body.' }])
 
   function select(text) {
@@ -674,7 +674,7 @@ describe('a selection goes to Claude as reduced HTML with stubs', () => {
     win.setContent(footnoted, META)
     const { saved } = rewrite('See the docs today. More words here.', 'Read the <a id="L1">docs</a> now.<sup id="F1"></sup> More <em>words</em>.')
     assert.match(saved, /<a (?=[^>]*href="https:\/\/example.com")(?=[^>]*target="_blank")(?=[^>]*rel="noopener")[^>]*>docs<\/a>/)
-    assert.match(saved, /<p>Read the <a [^>]*>docs<\/a> now\.<sup data-fn="fn-11111111-2222-4333-8444-555555555555" class="fn" id="fn-11111111-2222-4333-8444-555555555555-link"><a href="#fn-11111111-2222-4333-8444-555555555555">1<\/a><\/sup> More <em>words<\/em>\.<\/p>/)
+    assert.match(saved, /<p>Read the <a [^>]*>docs<\/a> now\.<sup data-fn="fn-11111111-2222-4333-8444-555555555555" class="fn"><a href="#fn-11111111-2222-4333-8444-555555555555" id="fn-11111111-2222-4333-8444-555555555555-link">1<\/a><\/sup> More <em>words<\/em>\.<\/p>/)
     assert.match(editor.getHTML(), /The note body\./)
   })
 

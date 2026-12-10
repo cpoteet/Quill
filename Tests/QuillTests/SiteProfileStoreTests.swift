@@ -34,4 +34,28 @@ func tinyPNG() -> Data {
         #expect(store.profile(for: "a") == nil)
         #expect(store.profile(for: "b")?.name == "Other")
     }
+
+    // 2026-12-09 #16: Post Settings shows the Publish Date in the site's timezone, as Gutenberg does.
+    @Test func theSiteIndexGivesTheSiteTimeZone() throws {
+        let named = try JSONDecoder().decode(WordPressClient.SiteIndex.self, from: Data(#"{"name":"S","timezone_string":"Asia/Kolkata","gmt_offset":5.5}"#.utf8))
+        #expect(SiteProfile(timeZoneID: named.timezoneString, gmtOffsetSeconds: named.gmtOffsetSeconds).timeZone?.identifier == "Asia/Kolkata")
+        let offset = try JSONDecoder().decode(WordPressClient.SiteIndex.self, from: Data(#"{"name":"S","timezone_string":"","gmt_offset":"-3.5"}"#.utf8))
+        #expect(offset.gmtOffsetSeconds == -12600)
+        #expect(SiteProfile(timeZoneID: "", gmtOffsetSeconds: offset.gmtOffsetSeconds).timeZone?.secondsFromGMT() == -12600)
+        #expect(SiteProfile().timeZone == nil)
+    }
+
+    @Test func aProfileStoredBeforeTimeZonesStillLoads() throws {
+        let old = try JSONDecoder().decode(SiteProfile.self, from: Data(#"{"name":"Old"}"#.utf8))
+        #expect(old.name == "Old")
+        #expect(old.timeZone == nil)
+    }
+
+    @Test func theSiteTimeNoteShowsOnlyWhenTheZonesDiffer() {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let kolkata = TimeZone(identifier: "Asia/Kolkata")!
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: kolkata, mac: TimeZone(identifier: "America/New_York")!) == "Site time: Asia/Kolkata (GMT+5:30)")
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: kolkata, mac: kolkata) == nil)
+        #expect(PostSettingsPanel.siteTimeNote(for: date, site: nil) == nil)
+    }
 }

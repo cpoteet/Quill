@@ -52,7 +52,7 @@ after(() => { if (win) win.close() })
 
 const ID = 'fn-11111111-2222-4333-8444-555555555555'
 const ID2 = 'fn-99999999-8888-4777-8666-555555555555'
-const marker = id => `<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup>`
+const marker = id => `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup>`
 const META = id => JSON.stringify([{ id, content: 'A <em>note</em>.' }])
 
 describe('the transform helpers reach the editor as globals', () => {
@@ -430,7 +430,7 @@ describe('inserting a brand-new footnote', () => {
     win.insertFootnote()
     win.syncContentToSwift()
     const id = JSON.parse(win.getFootnotes())[0].id
-    assert.match(win.getContent(), new RegExp(`<sup data-fn="${id}" class="fn" id="${id}-link">`))
+    assert.match(win.getContent(), new RegExp(`<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">`))
   })
 
   test('typing into it reaches the meta body', () => {
@@ -712,5 +712,35 @@ describe('a footnotes delimiter with attributes', () => {
   test('with no meta and no markers it stays a preserved card, as the bare delimiter does', () => {
     win.setContent(`<!-- wp:paragraph -->\n<p>Body</p>\n<!-- /wp:paragraph -->\n\n${styled}`, '[]')
     assert.match(editor.getHTML(), /wp-block-quill-unsupported/)
+  })
+})
+
+// 2026-12-09 editor log: one ⌫ after a marker deleted the marker and its whole note. The first key
+// selects the marker, as it does a separator, and the second deletes it.
+describe('Backspace and Delete beside a footnote marker select it first', () => {
+  const press = k => editor.view.dom.dispatchEvent(new win.KeyboardEvent('keydown', {
+    key: k, code: k, keyCode: { Backspace: 8, Delete: 46 }[k], which: { Backspace: 8, Delete: 46 }[k], bubbles: true, cancelable: true,
+  }))
+  const markers = () => { let n = 0; editor.state.doc.descendants(node => { if (node.type.name === 'footnoteMarker') n++ }); return n }
+  const markerPos = () => { let at = null; editor.state.doc.descendants((node, pos) => { if (at === null && node.type.name === 'footnoteMarker') at = pos }); return at }
+  const load = () => win.setContent(`<!-- wp:paragraph -->\n<p>Body${marker(ID)} after</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`, META(ID))
+
+  test('Backspace right after a marker selects it, and a second Backspace deletes it', () => {
+    load()
+    editor.commands.setTextSelection(markerPos() + 1)
+    press('Backspace')
+    assert.equal(editor.state.selection.node?.type.name, 'footnoteMarker')
+    assert.equal(markers(), 1)
+    assert.match(editor.getHTML(), /A <em>note<\/em>\./)
+    press('Backspace')
+    assert.equal(markers(), 0)
+  })
+
+  test('Delete right before a marker selects it', () => {
+    load()
+    editor.commands.setTextSelection(markerPos())
+    press('Delete')
+    assert.equal(editor.state.selection.node?.type.name, 'footnoteMarker')
+    assert.equal(markers(), 1)
   })
 })

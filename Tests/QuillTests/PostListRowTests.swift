@@ -76,3 +76,51 @@ private func makeLocal(type: String) -> PostItem {
         #expect(out.contains("2026"))
     }
 }
+
+// 2026-12-09 #16 follow-up: a post's dates read in the site's zone, as in wp-admin, not the Mac's.
+@Suite struct SiteTimeZoneDateTests {
+    private let kolkata = TimeZone(identifier: "Asia/Kolkata")!
+    private let newYork = TimeZone(identifier: "America/New_York")!
+    private let gb = Locale(identifier: "en_GB")
+
+    private func post(dateGmt: String, date: String) throws -> WPPost {
+        let json = """
+        {"id":1,"type":"post","title":{"rendered":"T"},"content":{"rendered":""},"excerpt":{"rendered":""},
+         "status":"future","date":"\(date)","date_gmt":"\(dateGmt)",
+         "modified":"\(date)","slug":"s","link":"https://example.com"}
+        """
+        return try JSONDecoder().decode(WPPost.self, from: Data(json.utf8))
+    }
+
+    @Test func theSidebarDateIsTheSitesDay() throws {
+        // 20:00 UTC on 4 March is already 5 March in Kolkata and still 4 March in New York.
+        let p = try post(dateGmt: "2026-03-04T20:00:00", date: "2026-03-05T01:30:00")
+        #expect(PostListRow.dateText(for: p, timeZone: kolkata).contains("5"))
+        #expect(PostListRow.dateText(for: p, timeZone: newYork).contains("4"))
+    }
+
+    @Test func aDateWithNoOffsetReadsAsTheSitesOwnWallTime() {
+        #expect(PostListRow.formattedDate("2026-03-05T01:30:00", timeZone: newYork)
+                == PostListRow.formattedDate("2026-03-05T01:30:00", timeZone: kolkata))
+    }
+
+    @Test func theScheduleAndPublishNowTextUseTheSitesTime() throws {
+        let instant = PostSettings.parseWPDate("2026-03-04T20:00:00")!
+        #expect(Masthead.scheduleDate(instant, locale: gb, timeZone: kolkata).contains("01:30"))
+        #expect(Masthead.scheduleDate(instant, locale: gb, timeZone: newYork).contains("15:00"))
+        #expect(PostEditorView.pastScheduleMessage(for: instant, timeZone: kolkata)
+                != PostEditorView.pastScheduleMessage(for: instant, timeZone: newYork))
+    }
+
+    @Test func anOlderEditShowsTheSitesDay() {
+        let now = PostSettings.parseWPDate("2026-10-31T12:00:00")!
+        let edited = PostSettings.parseWPDate("2026-10-22T20:00:00")!
+        #expect(Masthead.editedPhrase(edited, now: now, locale: gb, timeZone: kolkata) == "23 Oct")
+        #expect(Masthead.editedPhrase(edited, now: now, locale: gb, timeZone: newYork) == "22 Oct")
+    }
+
+    @Test func theMediaUploadTimeIsTheSitesWallTime() {
+        #expect(MediaDetailView.uploadedText("2026-03-05T01:30:00").contains("01:30")
+                || MediaDetailView.uploadedText("2026-03-05T01:30:00").contains("1:30"))
+    }
+}

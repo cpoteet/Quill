@@ -154,7 +154,7 @@ describe('applyEvaluationFinding', () => {
 
   test('keeps a footnote marker inside a changed run', () => {
     const id = 'fn-11111111-2222-4333-8444-555555555555'
-    load(`<p>This is very, very important<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup> for users.</p>\n\n<!-- wp:footnotes /-->`,
+    load(`<p>This is very, very important<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup> for users.</p>\n\n<!-- wp:footnotes /-->`,
       JSON.stringify([{ id, content: 'The note.' }]))
     assert.equal(win.applyEvaluationFinding('This is very, very important for users', 'This matters to users'), 'applied')
     const html = body()

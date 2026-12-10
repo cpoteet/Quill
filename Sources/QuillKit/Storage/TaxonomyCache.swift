@@ -28,7 +28,7 @@ public final class TaxonomyCache: @unchecked Sendable {
 
     public func loadCategories() throws -> [WPCategory] {
         try db.db.prepare(db.taxonomyCache.filter(db.taxType == "category").order(db.taxID)).map { row in
-            WPCategory(id: row[db.taxID], name: row[db.taxName], slug: row[db.taxSlug], count: 0, parent: 0)
+            WPCategory(id: row[db.taxID], name: row[db.taxName].decodingHTMLEntities(), slug: row[db.taxSlug], count: 0, parent: 0)
         }
     }
 
@@ -56,7 +56,7 @@ public final class TaxonomyCache: @unchecked Sendable {
 
     public func loadTags() throws -> [WPTag] {
         try db.db.prepare(db.taxonomyCache.filter(db.taxType == "tag").order(db.taxID)).map { row in
-            WPTag(id: row[db.taxID], name: row[db.taxName], slug: row[db.taxSlug], count: 0)
+            WPTag(id: row[db.taxID], name: row[db.taxName].decodingHTMLEntities(), slug: row[db.taxSlug], count: 0)
         }
     }
 

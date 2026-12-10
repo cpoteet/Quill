@@ -791,11 +791,12 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
         MockURLProtocol.requestHandler = { request in
             capturedRequest = request
             return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
-                    #"{"name":"Tom &amp; Jerry","site_icon_url":"https:\/\/cdn.example.com\/icon.png"}"#.data(using: .utf8)!)
+                    #"{"name":"Tom &amp; Jerry","site_icon_url":"https:\/\/cdn.example.com\/icon.png","timezone_string":"Europe\/Berlin","gmt_offset":1}"#.data(using: .utf8)!)
         }
         let profile = try await client.fetchSiteProfile()
-        #expect(profile == SiteProfile(name: "Tom & Jerry", iconURL: URL(string: "https://cdn.example.com/icon.png")))
-        #expect(capturedRequest?.url?.absoluteString == "https://example.com/wp-json/?_fields=name,site_icon_url")
+        #expect(profile == SiteProfile(name: "Tom & Jerry", iconURL: URL(string: "https://cdn.example.com/icon.png"),
+                                       timeZoneID: "Europe/Berlin", gmtOffsetSeconds: 3600))
+        #expect(capturedRequest?.url?.absoluteString == "https://example.com/wp-json/?_fields=name,site_icon_url,timezone_string,gmt_offset")
     }
 
     @Test func fetchSiteProfileTreatsEmptyAsNil() async throws {

@@ -167,6 +167,7 @@ onto it" — its children are still replayed.
 - An undo from the Outline must post the snapshot itself: Tiptap's `update` has not fired when `editor.commands.undo()` returns, so `_outlineFlush()` finds no timer
 - `pushContentToSwift()` returns `footnotes: '[]'` once the post has been edited
 - ProseMirror prevents the default of every Enter and Esc, so `defaultPrevented` can't say whether the editor used the key
+- A Backspace or Delete guard binds every alias Tiptap runs the same chain under (`_withDeleteAliases`), or ⌃H, ⌥⌫, ⌃D and ⌥⌦ skip it
 
 ## Cross-cutting gotchas that apply here
 

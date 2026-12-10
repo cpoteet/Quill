@@ -89,7 +89,7 @@ ${B.list(items)}</div>
 ${column('Left at home', ['The second stove', 'A camp chair, after a long argument', 'The novel I never open on trips', 'Anything cotton'])}</div>
 <!-- /wp:columns -->`,
     B.h2('By the numbers'),
-    B.p(`Most of the climbing came on the second day, in the four miles below the pass.<sup data-fn="${FN}" class="fn" id="${FN}-link"><a href="#${FN}">1</a></sup>`),
+    B.p(`Most of the climbing came on the second day, in the four miles below the pass.<sup data-fn="${FN}" class="fn"><a href="#${FN}" id="${FN}-link">1</a></sup>`),
     `<!-- wp:table -->
 <figure class="wp-block-table"><table><thead><tr><th>Day</th><th>Miles</th><th>Elevation gain</th></tr></thead><tbody><tr><td>1</td><td>9.2</td><td>1,850 ft</td></tr><tr><td>2</td><td>11.6</td><td>4,120 ft</td></tr><tr><td>3</td><td>10.4</td><td>1,460 ft</td></tr></tbody></table><figcaption class="wp-element-caption">From the watch, rounded.</figcaption></figure>
 <!-- /wp:table -->`,

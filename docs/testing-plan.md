@@ -209,7 +209,7 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 
 ### Rebuilding the testing site
 
-The testing site is Studio's site in `~/Dev/Studio`, at `http://localhost:8881`: a local copy of the live blog (title "Siolon", about 650 posts, the `editorial` theme and the blog's plugins), WordPress 7.1.5 on PHP 8.4. Its content is disposable: no check depends on a particular post, and agents may edit or delete anything on it. Nothing records how it was first made, so keep a backup to rebuild from:
+The testing site is Studio's site in `~/Dev/Studio`, at `http://localhost:8881`: a local copy of the live blog (title "Siolon", about 70 posts on 2026-12-09, the `editorial` theme and the blog's plugins), WordPress 7.1.5 on PHP 8.4. Its content is disposable: no check depends on a particular post, and agents may edit or delete anything on it. Nothing records how it was first made, so keep a backup to rebuild from:
 
 ```bash
 cd ~/Dev/Studio && studio export ~/Backups/quill-testing-site.zip
@@ -321,7 +321,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] **Blockquote behavior:**
   - [ ] Toggle blockquote on → text is wrapped in a blockquote.
   - [ ] In a new pullquote with a citation, click Quote (and, separately, press ⌘⇧B) → it becomes a regular quote with the same text and citation. In a list item, nested ones too, click Quote → the whole list goes inside a quote; click Quote again → the list is back as it was. Save, open in Gutenberg → no block is invalid.
-  - [ ] Click the cite toggle button (bookmark icon, appears in toolbar when inside a blockquote) → an empty cite line appears at the bottom (subdued, flush with the quote's text and following its alignment). Click again → the cite is removed.
+  - [ ] Click **Cite** in the quote's second toolbar row (it appears when the caret is inside a blockquote) → an empty cite line appears at the bottom (subdued, flush with the quote's text and following its alignment). Click again → the cite is removed.
   - [ ] Type an author name in the cite line, save → `<cite>` persists in the saved HTML.
   - [ ] Leave the cite line blank, save → no empty `<cite>` appears in the saved HTML.
   - [ ] Press Enter inside the cite → cursor exits the blockquote into a new paragraph below.
@@ -335,7 +335,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] Open or create a very long post (10k+ words) → the editor stays responsive; save completes successfully.
 - [ ] Paste content from Word, Google Docs, or Safari → HTML is reasonable; no script tags or unexpected elements injected.
 - [ ] **Unmodeled Gutenberg block passthrough:** open code view (`</>`), paste an unsupported block's markup (e.g. a Core Accordion block's rendered HTML — `div.wp-block-accordion` with nested items/panels), exit code view → an "Accordion" card appears instead of flattened/merged text. Make an unrelated edit elsewhere in the post, save, re-enter code view → the accordion's original markup (including any nested `data-wp-*` attributes) is still present, byte-for-byte.
-- [ ] **Figure-rooted blocks (Audio / Video / Pullquote / Playlist):** in WordPress, add an Audio block, a Video block, a Pullquote block, and (on WP 7.1+) a Playlist block to a test post. Open that post in Quill → each appears as a non-editable card, not as flattened text, an empty paragraph, or a plain quote. Make an unrelated edit elsewhere in the post, save, re-fetch the raw content via the REST API (`?context=edit`) → each block's original markup, `<!-- wp:… -->` comments and `<figcaption>` are unchanged. Confirm the blocks are still in their original positions relative to the surrounding paragraphs and images.
+- [ ] **Figure-rooted blocks (Audio / Video / Playlist, plus Pullquote):** in WordPress, add an Audio block, a Video block, a Pullquote block, and (on WP 7.1+) a Playlist block to a test post. Open that post in Quill → Audio, Video and Playlist each appear as a non-editable card, not as flattened text or an empty paragraph; the Pullquote is edited inline as a pullquote (with its citation), not turned into a plain quote. Make an unrelated edit elsewhere in the post, save, re-fetch the raw content via the REST API (`?context=edit`) → each block's original markup, `<!-- wp:… -->` comments and `<figcaption>` are unchanged. Confirm the blocks are still in their original positions relative to the surrounding paragraphs and images.
 - [ ] Save that same post a second and third time without touching the passthrough cards → the raw content does not grow and no block comments are duplicated.
 - [ ] **Block delimiters.** Save a post containing a paragraph, headings, lists, a quote, a code block and a separator → fetch the raw content. Every block is wrapped in its own `<!-- wp:name -->` pair, blocks are separated by one blank line, and an `<h2>` writes no `level` attribute (core's default) while an `<h3>` writes `{"level":3}`.
 - [ ] Open the same post in Gutenberg → no block shows "This block contains unexpected or invalid content".
@@ -402,7 +402,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] Click an image in the editor → resize handles appear on the corners and edges. Drag a corner handle → the image resizes while keeping its aspect ratio (Shift frees it). An edge handle stretches one axis only, by design.
 - [ ] Add a caption to an image, then click the image → resize handles should align to the image edges, not extend down to the bottom of the caption.
 - [ ] Click inside an image caption and press Enter → a new paragraph is created below the image; the cursor moves to it. The image and caption remain intact.
-- [ ] **Deleting an image, and Esc from its caption.** On a new local draft with a paragraph, two captioned images in a row, a quote holding a captioned image and a citation, and a last paragraph: select the first image → the ✕ shows in its toolbar with the tooltip "Delete image"; press it → only that image goes, its neighbours untouched. ⌘Z, then select it and press ⇧⌘⌫ → the same. Put the caret in its caption and press the ✕ → the whole image goes, not just the caption text. ⌘Z, then Esc in the first image's caption → the caret lands in a new paragraph below it, not in the second image's caption, and the image stays. Esc in the quoted image's caption → a paragraph, not the citation. Esc in the last image's caption, with a paragraph after it → the caret goes into that paragraph. Repeat with a Details block followed by an image: Esc from the Details body lands in a new paragraph, not the image's caption.
+- [ ] **Deleting an image, and Esc from its caption.** On a new local draft with a paragraph, two captioned images in a row, a quote holding a captioned image and a citation, and a last paragraph: select the first image → the ✕ shows in its toolbar with the tooltip "Delete block"; press it → only that image goes, its neighbours untouched. ⌘Z, then select it and press ⇧⌘⌫ → the same. Put the caret in its caption and press the ✕ → the whole image goes, not just the caption text. ⌘Z, then Esc in the first image's caption → the caret lands in a new paragraph below it, not in the second image's caption, and the image stays. Esc in the quoted image's caption → a paragraph, not the citation. Esc in the last image's caption, with a paragraph after it → the caret goes into that paragraph. Repeat with a Details block followed by an image: Esc from the Details body lands in a new paragraph, not the image's caption.
 - [ ] Click an image that was inserted from the media library → the image toolbar shows size buttons (Thumb, Medium, Full, plus Large when the media has that size). Click each → the image swaps to that size.
 - [ ] Click Reset on an image with sizes loaded → the image returns to its original full-size dimensions. On an image without media sizes, Reset removes custom width/height constraints.
 - [ ] **Reset twice.** Click Reset on an image twice in a row → W and H show the natural size after each click, not blank after the second.
@@ -483,7 +483,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 
 **Block posts/pages** (posts created in the WordPress block editor)
 - [ ] Open a block-based post that uses Gallery or Columns blocks. Enter code view without making any visual edits first → WordPress block comments (`<!-- wp:gallery -->`, etc.) are visible in the textarea.
-- [ ] Open the same post, make a visual edit (e.g. fix a typo), then enter code view → block comments are gone. This is expected: once you edit visually, Quill's editor becomes the source of truth.
+- [ ] Open the same post, make a visual edit (e.g. fix a typo), then enter code view → the block comments are regenerated from Quill's model, so a block Quill couldn't read shows as what Quill made of it (a `wp:heading` holding a `<p>` shows as `wp:paragraph`). This is expected: once you edit visually, Quill's editor becomes the source of truth; the block-risk banner (§7.22) keeps such a loss raised.
 
 **Non-block pages** (pages with plain HTML, no Gutenberg blocks)
 - [ ] Open a page with no block comments (e.g. a simple About page). Enter code view → the HTML is indented and readable, not compressed onto a single line.
@@ -776,7 +776,7 @@ and the `.toolbarBackgroundVisibility` entry in `Sources/QuillKit/Views/CLAUDE.m
 - [ ] Type text in a footnote list entry → the text is preserved on save.
 - [ ] Click a footnote number in the list → the cursor jumps to the corresponding marker in the text (just after it).
 - [ ] Click the ↩ button at the end of a footnote entry → the cursor jumps to the corresponding marker in the text.
-- [ ] Save the post → fetch the raw HTML (`?context=edit`). The content ends with `<!-- wp:footnotes /-->` and **no** list; the bodies are in `meta.footnotes`. Markers are `<sup>` elements carrying core's `<fnId>-link` id, and there is no `↩` back-link anywhere in the content — WordPress renders that itself.
+- [ ] Save the post → fetch the raw HTML (`?context=edit`). The content ends with `<!-- wp:footnotes /-->` and **no** list; the bodies are in `meta.footnotes`. Markers are `<sup>` elements whose link carries core's `<fnId>-link` id (`<a href="#ID" id="ID-link">`), and there is no `↩` back-link anywhere in the content — WordPress renders that itself.
 - [ ] **A block after the footnotes.** Click just below the footnotes list (the caret shows as a thin vertical bar), type a paragraph and save → the raw content has a blank line between `<!-- wp:footnotes /-->` and the paragraph's `<!-- wp:paragraph -->`, not the two comments glued together. Open the post in Gutenberg, save without editing, and fetch the raw content again → the spacing is unchanged.
 - [ ] Close and reopen the post → footnotes render correctly and are editable; the ↩ button is present in each entry in the editor.
 - [ ] **Preview sends the notes.** On a draft with footnotes, edit a note and click Preview → the preview shows the edited note. Undo the edit back to the saved text and Preview again → the preview, and the draft on the server (`?context=edit`), show the saved note, not the edited one.
@@ -824,7 +824,7 @@ Run this on a **new local draft**, never a published post.
 
 ### 7.23 Container blocks & the insert menu
 
-- [ ] The toolbar has a labelled insert button; opening it lists every container block Quill can insert.
+- [ ] The toolbar's **+** insert button (with a chevron) opens a menu listing every container block Quill can insert.
 - [ ] With the caret in a heading with text, insert Preformatted and then Pullquote → the heading stays a heading and each new block appears after it.
 - [ ] With the caret in the middle of a paragraph's text, insert a Separator, a Table and Custom HTML → the paragraph stays in one piece and each new block appears after it.
 - [ ] Insert each of Columns, Details, Buttons, Accordion, Tabs, Pullquote, Preformatted and Separator → each appears, the caret lands somewhere sensible inside it (the first tab panel, the first column, the accordion title, the details summary), and the menu closes.
@@ -832,7 +832,7 @@ Run this on a **new local draft**, never a published post.
 - [ ] Open each in Gutenberg → no validation warning.
 - [ ] **Delete gesture:** with the caret inside a container, the ✕ appears at the far right of the contextual toolbar row (its tooltip reads "Delete block"). Press it → the block goes, the caret lands in the block after it (or the one before, if nothing follows), and deleting the only block in the post leaves an empty paragraph to type in.
 - [ ] ⌘⇧⌫ does the same thing. Neither offers itself in ordinary body text.
-- [ ] Inside nested containers, the gesture removes the innermost block first.
+- [ ] Inside nested containers, the gesture removes the innermost block first. In a Columns block with two or more columns that is the caret's column (tooltip "Delete column"); with one column left, the whole Columns block.
 - [ ] **Exit gesture:** Esc leaves a tab panel, a column, a table, a details body, a blockquote, a code block and a preformatted block, landing in the paragraph below — creating one if the block is last, reusing the one already there if not. Nested containers step out one level at a time.
 - [ ] Esc with a menu open closes the menu instead of leaving the block.
 - [ ] Enter twice does the same as Esc in a tab panel, a column, a details body, an accordion panel and a pullquote. Enter in a table cell still just adds a paragraph, and Enter mid-paragraph still splits it.

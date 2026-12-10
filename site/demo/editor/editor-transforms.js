@@ -536,7 +536,60 @@ function isSlicedWrapperOpener(el, source) {
     && !new RegExp(`</${el.tagName}\\s*>`, 'i').test(source)
 }
 
-function wrapFreeformHTML(source, doc) {
+// A wrapper around blocks (`<div class="x">`, blocks, `</div>`) arrives as two freeform slices, one
+// holding only the opener and one only the closer. Dropping them lost the wrapper and whatever the
+// theme hangs on its class (2026-12-09 #15), so each is kept as a card holding its bytes verbatim.
+const WRAPPER_TAGS = 'div|section|article|aside|header|footer|main|nav'
+const WRAPPER_OPENERS = new RegExp(`^(?:<(?:${WRAPPER_TAGS})\\b[^<>]*>[ \\t\\n\\r\\f]*)+$`, 'i')
+const WRAPPER_CLOSERS = new RegExp(`^(?:</(?:${WRAPPER_TAGS})[ \\t\\n\\r\\f]*>[ \\t\\n\\r\\f]*)+$`, 'i')
+
+function wrapperFragmentCard(source, doc) {
+  const lead = /^[ \t\n\r\f]*/.exec(source)[0]
+  const trail = /[ \t\n\r\f]*$/.exec(source)[0]
+  const fragment = source.slice(lead.length, source.length - trail.length)
+  const opens = WRAPPER_OPENERS.test(fragment)
+  if (!fragment || (!opens && !WRAPPER_CLOSERS.test(fragment))) return null
+  const card = doc.createElement('div')
+  card.className = 'wp-block-quill-unsupported'
+  card.setAttribute('data-quill-unsupported-source', fragment)
+  card.setAttribute('data-quill-unsupported-label', opens ? 'HTML wrapper: start' : 'HTML wrapper: end')
+  return lead + card.outerHTML + trail
+}
+
+// The fragments are kept only when they pair up across the post: every opener-only slice met by a
+// closer-only one in order, and no other freeform slice opening or closing a wrapper of its own.
+// Otherwise (an opener sharing a slice with prose, say) keeping one half would save a stray `</div>`
+// or an unclosed `<div>`, so both are dropped as before.
+function wrapperFragmentsPair(slices) {
+  const opener = new RegExp(`<(${WRAPPER_TAGS})\\b[^<>]*>`, 'gi')
+  const closer = new RegExp(`</(${WRAPPER_TAGS})[ \\t\\n\\r\\f]*>`, 'gi')
+  const depth = new Map()
+  for (const slice of slices) {
+    if (slice.blockName) continue
+    const text = slice.source
+    const opens = Array.from(text.matchAll(opener), m => m[1].toLowerCase())
+    const closes = Array.from(text.matchAll(closer), m => m[1].toLowerCase())
+    const trimmed = text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, '')
+    if (!trimmed || (!WRAPPER_OPENERS.test(trimmed) && !WRAPPER_CLOSERS.test(trimmed))) {
+      const net = new Map()
+      opens.forEach(t => net.set(t, (net.get(t) || 0) + 1))
+      closes.forEach(t => net.set(t, (net.get(t) || 0) - 1))
+      if (Array.from(net.values()).some(n => n !== 0)) return false
+      continue
+    }
+    for (const t of opens) depth.set(t, (depth.get(t) || 0) + 1)
+    for (const t of closes) {
+      const d = (depth.get(t) || 0) - 1
+      if (d < 0) return false
+      depth.set(t, d)
+    }
+  }
+  return Array.from(depth.values()).every(n => n === 0)
+}
+
+function wrapFreeformHTML(source, doc, keepWrapperFragments = false) {
+  const fragment = keepWrapperFragments ? wrapperFragmentCard(source, doc) : null
+  if (fragment) return fragment
   const container = doc.createElement('div')
   container.innerHTML = source
   const keep = freeformElementsToKeep(container, []).filter(el => !isSlicedWrapperOpener(el, source))
@@ -567,8 +620,9 @@ function customHTMLSource(html, opener = '<!-- wp:html -->') {
 function wrapUnsupportedBlocks(html, parse, doc) {
   doc = doc || inertDocument()
   const slices = blockSourceSlices(html, parse)
+  const keepWrapperFragments = wrapperFragmentsPair(slices)
   const wrapped = slices.map(slice => {
-    if (!slice.blockName) return wrapFreeformHTML(slice.source, doc)
+    if (!slice.blockName) return wrapFreeformHTML(slice.source, doc, keepWrapperFragments)
     if (!blockNeedsWrapping(slice, doc)) return slice.source
     return unsupportedWrapper(doc, slice.source, slice.blockName, slice.block.attrs).outerHTML
   })
@@ -634,6 +688,14 @@ function closeLeakingTags(html, parse) {
   }
   for (const slice of blockSourceSlices(html, parse)) {
     if (slice.blockName && !blockNeedsWrapping(slice, inertDocument())) visit(slice.block, 0)
+    // Classic markup between blocks is a block of its own to Gutenberg, so a tag it leaves open is
+    // closed at its end, before its trailing whitespace (2026-12-09 #23).
+    if (!slice.blockName) {
+      const { start, end } = slice.block
+      const run = html.slice(start, end)
+      const closers = closersOf(run)
+      if (closers) inserts.push({ at: end - /[ \t\n\r\f]*$/.exec(run)[0].length, closers, depth: 0 })
+    }
   }
   if (!inserts.length) return html
   // From the end, so earlier offsets hold; at one offset the outer block's closers go in first,
@@ -1134,9 +1196,13 @@ function toWordPressHTML(html, doc) {
 
   // Footnote markers carry core's `<fnId>-link` id, which is the anchor
   // core/footnotes' server-side render points its ↩︎ backref at. The backref
-  // itself is never written here -- WordPress builds it from post meta.
+  // itself is never written here -- WordPress builds it from post meta. Core puts
+  // the id on the link, after href (`footnotes/format.jsx`); it was on the <sup>
+  // until 2026-12-09 #2, which rewrote every marker on save.
   div.querySelectorAll('sup.fn[data-fn]').forEach(sup => {
-    sup.id = sup.getAttribute('data-fn') + '-link'
+    sup.removeAttribute('id')
+    const a = sup.querySelector(':scope > a')
+    if (a) a.id = sup.getAttribute('data-fn') + '-link'
   })
 
   // Wrap embed figures with Gutenberg block comments so WordPress enqueues
@@ -1154,7 +1220,19 @@ function toWordPressHTML(html, doc) {
       attrs.providerNameSlug = p.slug
     }
     attrs.responsive = true
-    if (p && p.aspect) attrs.className = 'wp-embed-aspect-16-9 wp-has-aspect-ratio'
+    // A carried aspect (4:3, 21:9 …) is the post's own; 16:9 is only the default for a provider
+    // that has one, so it never replaces a carried one (2026-12-09 #1). The figure got Quill's 16:9
+    // as well as the carried class, so the carried one takes the default's place there.
+    const carriedAspect = Array.from(figure.classList).find(c => /^wp-embed-aspect-/.test(c) && c !== 'wp-embed-aspect-16-9')
+    if (carriedAspect) {
+      const seen = new Set()
+      figure.className = Array.from(figure.classList)
+        .map(c => (c === 'wp-embed-aspect-16-9' ? carriedAspect : c))
+        .filter(c => !seen.has(c) && seen.add(c)).join(' ')
+    }
+    const carriedClass = carriedBlockAttrs(figure)?.className
+    const keepsCarried = typeof carriedClass === 'string' && /(?:^|\s)wp-embed-aspect-/.test(carriedClass)
+    if (p && p.aspect && !keepsCarried) attrs.className = 'wp-embed-aspect-16-9 wp-has-aspect-ratio'
     const merged = mergeCarried(figure, attrs, ['url', 'type', 'providerNameSlug'])
     wrapElementWithComments(doc, figure, ` wp:embed${delimiterAttrs(merged)} `, ' /wp:embed ')
   })
@@ -1374,9 +1452,11 @@ function formatHTML(html, doc) {
     // EmbedBlock's wrapper div whose text node is a literal '\n'+url+'\n')
     // gets its text trimmed so embedded raw newlines don't push the content
     // and closing tag onto unindented lines below the opening tag.
+    // ASCII layout whitespace only: String.trim also strips U+00A0, so a code-view edit deleted
+    // every paragraph's leading &nbsp; indent (2026-12-09 #5; docs/editor-gotchas.md).
     const isTextOnly = [...node.childNodes].every(c => c.nodeType !== 1)
     let inner = [...node.childNodes].map(c => serialize(c, 0)).join('')
-    if (isTextOnly) inner = inner.trim()
+    if (isTextOnly) inner = inner.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, '')
     return BLOCK.has(tag)
       ? `${pad}<${tag}${at}>${inner}</${tag}>`
       : `<${tag}${at}>${inner}</${tag}>`
@@ -1384,10 +1464,18 @@ function formatHTML(html, doc) {
 
   const container = doc.createElement('div')
   container.innerHTML = html
-  return [...container.childNodes]
-    .map(n => serialize(n, 0))
-    .filter(s => s.trim() !== '')
-    .join('\n\n')
+  const parts = [...container.childNodes]
+    .map(n => ({ n, s: serialize(n, 0) }))
+    .filter(({ s }) => /[^ \t\n\r\f]/.test(s))
+  // A blank line between blocks, none inside one: an opening delimiter hugs the element after it
+  // and a closing one the element before it, as Gutenberg's own code editor shows a post (2026-12-09 #6).
+  const opens = n => n.nodeType === 8 && /^\s*wp:/.test(n.nodeValue) && !/\/\s*$/.test(n.nodeValue)
+  const closes = n => n.nodeType === 8 && /^\s*\/wp:/.test(n.nodeValue)
+  return parts.map(({ s }, i) => {
+    if (i === 0) return s
+    const prev = parts[i - 1].n
+    return (opens(prev) || closes(parts[i].n) ? '\n' : '\n\n') + s
+  }).join('')
 }
 
 // Non-overlapping substring matches for find & replace. Returns JS string
@@ -1611,10 +1699,34 @@ const PASTE_MONO_FONT = /monospace|menlo|monaco|consolas|courier|sf mono|source 
 // the spaces at its edges, which a trim would delete, U+00A0 included (cpoteet/Quill#27).
 // `inline`: the paste is flattened to one line (a title, citation, caption or footnote), so no
 // run is wrapped in a paragraph, whose layout whitespace would cost a trailing space at the edge.
-function cleanPastedHTML(html, doc, { keepEdges = false, inline = false } = {}) {
+// An image copied from another WordPress site keeps that site's attachment ID in `wp-image-N` (and a
+// gallery image's `data-id`), which on this site names a different attachment, or none
+// (2026-12-09 #17). With the site known, an image whose src is elsewhere loses the ID and keeps its src.
+// A CDN that carries the site's host as the first path segment (i0.wp.com/<host>/…) counts as the site.
+function imageIsOnSite(src, siteURL) {
+  let img, site
+  try { site = new URL(siteURL) } catch (e) { return true }
+  try { img = new URL(src, site) } catch (e) { return true }
+  const bare = h => h.toLowerCase().replace(/^www\./, '')
+  const host = bare(site.host)
+  return bare(img.host) === host || img.pathname.toLowerCase().startsWith('/' + host + '/')
+}
+
+function dropForeignAttachmentIds(root, siteURL) {
+  if (!siteURL) return
+  root.querySelectorAll('img').forEach(img => {
+    if (imageIsOnSite(img.getAttribute('src') || '', siteURL)) return
+    const kept = Array.from(img.classList).filter(c => !/^wp-image-\d+$/.test(c))
+    if (kept.length !== img.classList.length) kept.length ? img.setAttribute('class', kept.join(' ')) : img.removeAttribute('class')
+    img.removeAttribute('data-id')
+  })
+}
+
+function cleanPastedHTML(html, doc, { keepEdges = false, inline = false, siteURL = '' } = {}) {
   if (!doc && typeof document !== 'undefined') doc = inertDocument()
   const root = doc.createElement('div')
   root.innerHTML = html
+  dropForeignAttachmentIds(root, siteURL)
 
   const keepStyle = new Set()
   const listFormats = wordListFormats(root)

@@ -113,7 +113,7 @@ describe('the story post', () => {
     assert.equal((gallery.match(/<!-- wp:image/g) || []).length, 3)
     assert.ok(!html.includes('<!-- wp:accordion'), 'the write beat adds the Accordion')
     // The footnote sits in the prose, but not in the paragraph Shorter rewrites.
-    assert.match(html, /<p>[^<]+<sup data-fn="fn-[^"]+" class="fn" id="fn-[^"]+-link">/)
+    assert.match(html, /<p>[^<]+<sup data-fn="fn-[^"]+" class="fn"><a href="#fn-[^"]+" id="fn-[^"]+-link">/)
   })
 
   test('the finished post ends with the closing section', () => {

@@ -74,6 +74,9 @@ public final class DroppableWebView: WKWebView {
     // path (via super.rightMouseDown) does not honour that flag, which caused
     // AutoFill/Services to leak through.
     public override func rightMouseDown(with event: NSEvent) {
+        // Cut, Copy and Paste have no target and validate against the first responder, so with focus
+        // elsewhere (the sidebar) the menu offered them greyed out (2026-12-09 #13).
+        if window?.firstResponder !== self { window?.makeFirstResponder(self) }
         let point = convert(event.locationInWindow, from: nil)
         // Query both spell context AND ProseMirror selection state in one JS call.
         // The browser's hasTextSelection property can be stale for table cell

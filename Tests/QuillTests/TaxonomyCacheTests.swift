@@ -22,6 +22,19 @@ import Testing
         #expect(loaded[0].name == "Tech")
     }
 
+    // 2026-12-09 #12: WordPress sends "Food &amp; Drink"; the lists showed it raw.
+    @Test func termNamesAreDecodedFromWordPress() throws {
+        let cat = try JSONDecoder().decode(WPCategory.self, from: Data(#"{"id":3,"name":"Food &amp; Drink","slug":"food-drink","count":1,"parent":0}"#.utf8))
+        #expect(cat.name == "Food & Drink")
+        let tag = try JSONDecoder().decode(WPTag.self, from: Data(#"{"id":4,"name":"Rock &#8217;n&#8217; Roll","slug":"rock","count":2}"#.utf8))
+        #expect(tag.name == "Rock \u{2019}n\u{2019} Roll")
+    }
+
+    @Test func aNameCachedEncodedLoadsDecoded() throws {
+        try cache.saveCategories([WPCategory(id: 3, name: "Food &amp; Drink", slug: "food-drink", count: 1, parent: 0)])
+        #expect(try cache.loadCategories().first?.name == "Food & Drink")
+    }
+
     @Test func staleAfterTTL() throws {
         let staleDate = Date().addingTimeInterval(-25 * 3600)
         let cats = [WPCategory(id: 1, name: "Old", slug: "old", count: 0, parent: 0)]

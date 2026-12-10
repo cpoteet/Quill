@@ -106,7 +106,7 @@ const readFixture = name => fs.readFileSync(path.join(fixturesDir, name), 'utf8'
 
 const FN1 = 'fn-11111111-2222-4333-8444-555555555555'
 const FN2 = 'fn-99999999-8888-4777-8666-555555555555'
-const marker = id => `<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup>`
+const marker = id => `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup>`
 const footnotedPost = `${para('One' + marker(FN1) + ' two' + marker(FN2))}\n\n<!-- wp:footnotes /-->`
 
 function assertSaveLeavesOnlyTheEdit(name, source) {

@@ -96,6 +96,8 @@ public final class AppState: ObservableObject {
     @Published public var currentUserID: Int?
     @Published public var siteName: String?
     @Published public var siteIcon: NSImage?
+    /// The site's timezone, which Post Settings shows dates in, as Gutenberg does; nil until the site says.
+    @Published public var siteTimeZone: TimeZone?
     @Published public var confirmedMissed: Set<MissedKey> = []
     private var checkedMissed: Set<MissedKey> = []
 
@@ -262,6 +264,7 @@ public final class AppState: ObservableObject {
     @MainActor private func show(_ profile: SiteProfile?) {
         siteName = profile?.name
         siteIcon = profile?.iconData.flatMap(NSImage.init(data:))
+        siteTimeZone = profile?.timeZone
     }
 
     // The list isn't refreshed on a timer, so a post WP-Cron published on time still reads "future" until it's fetched.

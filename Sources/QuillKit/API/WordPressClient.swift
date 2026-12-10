@@ -287,17 +287,33 @@ public struct WordPressClient: Sendable {
     // MARK: - Site
 
     public func fetchSiteProfile() async throws -> SiteProfile {
-        let index: SiteIndex = try await get(restURL("", query: ["_fields": "name,site_icon_url"]))
+        let index: SiteIndex = try await get(restURL("", query: ["_fields": "name,site_icon_url,timezone_string,gmt_offset"]))
         return SiteProfile(name: index.name.flatMap { $0.isEmpty ? nil : $0.decodingHTMLEntities() },
-                           iconURL: index.siteIconURL.flatMap { $0.isEmpty ? nil : URL(string: $0) })
+                           iconURL: index.siteIconURL.flatMap { $0.isEmpty ? nil : URL(string: $0) },
+                           timeZoneID: index.timezoneString.flatMap { $0.isEmpty ? nil : $0 },
+                           gmtOffsetSeconds: index.gmtOffsetSeconds)
     }
 
-    private struct SiteIndex: Decodable {
+    struct SiteIndex: Decodable {
         let name: String?
         let siteIconURL: String?
+        let timezoneString: String?
+        /// WordPress sends `gmt_offset` as a number or a string ("5.5"), in hours.
+        let gmtOffsetSeconds: Int?
         enum CodingKeys: String, CodingKey {
             case name
+            case timezoneString = "timezone_string"
+            case gmtOffset = "gmt_offset"
             case siteIconURL = "site_icon_url"
+        }
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            name = try c.decodeIfPresent(String.self, forKey: .name)
+            siteIconURL = try c.decodeIfPresent(String.self, forKey: .siteIconURL)
+            timezoneString = try c.decodeIfPresent(String.self, forKey: .timezoneString)
+            let hours = (try? c.decodeIfPresent(Double.self, forKey: .gmtOffset))
+                ?? (try? c.decodeIfPresent(String.self, forKey: .gmtOffset)).flatMap { $0.flatMap(Double.init) }
+            gmtOffsetSeconds = hours.map { Int(($0 * 3600).rounded()) }
         }
     }
 

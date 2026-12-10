@@ -13,6 +13,8 @@ public struct MediaPickerView: View {
     @State private var uploadError: String?
     @State private var hasMore: Bool = false
     @State private var isLoadingMore = false
+    // A class, so an upload that returns after Cancel can see the sheet is gone.
+    @State private var presence = SheetPresence()
 
     public init(onSelect: @escaping (WPMedia) -> Void, onCancel: (() -> Void)? = nil) {
         self.onSelect = onSelect
@@ -43,6 +45,7 @@ public struct MediaPickerView: View {
             actionBar
         }
         .task { await loadMedia() }
+        .onDisappear { presence.isShown = false }
         .alert(
             "Upload Failed",
             isPresented: Binding(
@@ -138,11 +141,18 @@ public struct MediaPickerView: View {
             do {
                 let uploaded = try await uploadPickedImage(url, credentials: creds)
                 mediaItems.insert(uploaded, at: 0)
+                // Upload… is the user choosing that image: it goes in and the sheet closes, rather
+                // than waiting for a second click (2026-12-09 #20). Not after Cancel.
+                if presence.isShown { onSelect(uploaded) }
             } catch {
                 uploadError = error.localizedDescription
             }
         }
     }
+}
+
+@MainActor final class SheetPresence {
+    var isShown = true
 }
 
 /// Opens an `NSOpenPanel` restricted to images and returns the user's selection,

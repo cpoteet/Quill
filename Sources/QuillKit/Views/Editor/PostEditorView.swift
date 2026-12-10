@@ -239,6 +239,7 @@ public struct PostEditorView: View {
                     },
                     outlineOpen: inspectorPane == .outline,
                     aiEnabled: appState.aiEnabled,
+                    siteURL: appState.credentials?.siteURL.absoluteString ?? "",
                     hasTextSelection: hasTextSelection
                 )
                 if !editorReady || !contentLoaded {
@@ -294,12 +295,17 @@ public struct PostEditorView: View {
         .uploadStatus($uploadStatus)
         .toast(message: $toastMessage, style: $toastStyle, token: toastToken,
                bottomPadding: aiResultShowing ? resultPanel.topInset + 4 : 20)
+        // ⌘Z or Revert can take away what blocked a save; the "Can't save yet" line goes with it (2026-12-09 #27).
+        .onChange(of: alarmBlocksSaving) { _, blocks in
+            if !blocks, let banner = bannerError, Self.isAlarmBlockedSaveBanner(banner) { bannerError = nil }
+        }
         .onChange(of: bannerError) { _, banner in
             if let banner { AccessibilityNotification.Announcement(banner.message).post() }
         }
         .alert("Revert to Server Version?", isPresented: $showDiscardAlert) {
             Button("Cancel", role: .cancel) {}
             Button("Revert", role: .destructive) { discardChanges() }
+                .keyboardShortcut(.return, modifiers: .command)
         } message: {
             Text("Your unsaved changes will be lost.")
         }
@@ -313,7 +319,7 @@ public struct PostEditorView: View {
             Button("Cancel", role: .cancel) {}
             Button("Publish Now") { Task { await save(status: settings.status) } }
         } message: {
-            Text(Self.pastScheduleMessage(for: settings.publishDate ?? Date()))
+            Text(Self.pastScheduleMessage(for: settings.publishDate ?? Date(), timeZone: appState.siteTimeZone ?? .current))
         }
         .sheet(isPresented: $isAISheetOpen) {
             if let aiSettings = appState.aiSettings {
@@ -343,6 +349,7 @@ public struct PostEditorView: View {
                     saveToWordPress()
                 }
             }
+            .keyboardShortcut(.return, modifiers: .command)
         } message: {
             Text("This post was modified on the server since you last fetched it.")
         }
@@ -363,6 +370,7 @@ public struct PostEditorView: View {
             appState.postSettingsShowing = pane == .settings
             // A pane kept mounted while closed sees no onAppear when it reopens.
             if pane == .evaluation, old != .evaluation { Task { await refreshEvaluationStatuses() } }
+            if pane == .settings, old != .settings { Task { await refreshTaxonomies() } }
             let open = pane == .evaluation
             editorWebView?.evaluateJavaScript("window.setEvaluationPanelOpen?.(\(open))", completionHandler: nil)
             // A fresh list on every open; on close the rows stay while the pane slides away.
@@ -473,6 +481,10 @@ public struct PostEditorView: View {
             aiTask?.cancel()
             if appState.persistOpenPost?.owner == quitToken { appState.persistOpenPost = nil }
             Task { await persistOpenPost() }
+            // The editor's text fields (the title, Post Settings' filters) left their typing on the
+            // window's undo manager, so in Media Edit → Undo Typing acted on a field no longer
+            // on screen (2026-12-09 #14). Their actions go with them.
+            (editorWebView?.window ?? NSApp.mainWindow)?.undoManager?.removeAllActions()
         }
         .onChange(of: appState.triggerFindBar) { _, newValue in
             guard newValue else { return }
@@ -573,7 +585,8 @@ public struct PostEditorView: View {
                 pages: availableParentPages,
                 stats: stats,
                 featuredImageUploading: loadedItem.map { featuredUploadItemIDs.contains($0.id) } ?? false,
-                onFeaturedImageDrop: uploadFeaturedImage
+                onFeaturedImageDrop: uploadFeaturedImage,
+                siteTimeZone: appState.siteTimeZone
             )
         }
     }
@@ -749,13 +762,19 @@ public struct PostEditorView: View {
         blockRiskAlarm?.blocksSaving == true && htmlContent != cleanContent
     }
 
+    nonisolated static let alarmBlockedSaveReason = "Quill found content it can't preserve in this post, see the warning above."
+
+    nonisolated static func isAlarmBlockedSaveBanner(_ banner: EditorBanner) -> Bool {
+        banner.source == .save && banner.message.hasSuffix(alarmBlockedSaveReason)
+    }
+
     // Nil when the body may be written to WordPress or the draft store; otherwise why not.
     private func writeBlockedReason(_ action: String) -> String? {
         if contentLoadFailed {
             return "Can't \(action): this post never finished loading. Reopen it before making changes."
         }
         if alarmBlocksSaving {
-            return "Can't \(action) yet. Quill found content it can't preserve in this post, see the warning above."
+            return "Can't \(action) yet. \(Self.alarmBlockedSaveReason)"
         }
         return nil
     }
@@ -781,6 +800,24 @@ public struct PostEditorView: View {
         guard !names.isEmpty else { return nil }
         if let current, current.names == names, current.stage != .unacknowledged { return current }
         return BlockRiskAlarm(names: names, stage: .unacknowledged)
+    }
+
+    // Terms made in wp-admin reached Quill only once the 24-hour cache went stale or the site changed
+    // (2026-12-09 #18). The cached lists show at once; this refetch replaces them when it returns.
+    private func refreshTaxonomies() async {
+        guard postType != "page", let creds = appState.credentials else { return }
+        let client = WordPressClient(credentials: creds)
+        let categories = try? await client.fetchAllCategories()
+        let tags = try? await client.fetchAllTags()
+        guard appState.credentials?.siteKey == creds.siteKey else { return }
+        if let categories {
+            try? services.taxonomyCache.saveCategories(categories)
+            appState.categories = categories
+        }
+        if let tags {
+            try? services.taxonomyCache.saveTags(tags)
+            appState.tags = tags
+        }
     }
 
     private func uploadFeaturedImage(_ provider: NSItemProvider) {
@@ -1255,7 +1292,7 @@ public struct PostEditorView: View {
 
     private func flushToDB(for oldItem: PostItem) async {
         // Same reason as performAutosave: the squashed content must not reach the store.
-        if alarmBlocksSaving { return }
+        guard Self.mayStashBody(contentLoadFailed: contentLoadFailed, alarmBlocksSaving: alarmBlocksSaving) else { return }
         do {
             try writeLocalCopy(of: oldItem)
         } catch {
@@ -1267,6 +1304,13 @@ public struct PostEditorView: View {
            let idx = appState.localDrafts.firstIndex(where: { $0.id == draft.id }) {
             appState.localDrafts[idx] = updated
         }
+    }
+
+    // A post that never finished loading shows a cached preview; a stash of it would be
+    // restored over the real post on the next open (2026-12-09 #9). A squashed body
+    // under the block-risk alarm must not reach the store either.
+    nonisolated static func mayStashBody(contentLoadFailed: Bool, alarmBlocksSaving: Bool) -> Bool {
+        !contentLoadFailed && !alarmBlocksSaving
     }
 
     private func writeLocalCopy(of item: PostItem) throws {
@@ -1291,7 +1335,7 @@ public struct PostEditorView: View {
 
     private func performAutosave() async {
         // Or the squashed content silently becomes the local draft.
-        if alarmBlocksSaving { return }
+        guard Self.mayStashBody(contentLoadFailed: contentLoadFailed, alarmBlocksSaving: alarmBlocksSaving) else { return }
         bannerError = bannerError?.clearing(.autosave)
         do {
             try writeLocalCopy(of: item)
@@ -1518,6 +1562,10 @@ public struct PostEditorView: View {
             Self.adoptSavedSettings(stored, saved: &saved, settings: &settings)
             cleanSettings = saved
             if let alarm = blockRiskAlarm {
+                // "Save anyway" wrote the loss to WordPress, so the page stops carrying it.
+                if alarm.stage == .acknowledged {
+                    editorWebView?.evaluateJavaScript("window.blockLossSaved?.()", completionHandler: nil)
+                }
                 blockRiskAlarm = BlockRiskAlarm(names: alarm.names, stage: .saved)
             }
             if let cleanupWarning {
@@ -1870,8 +1918,11 @@ public struct PostEditorView: View {
         return now
     }
 
-    nonisolated static func pastScheduleMessage(for date: Date) -> String {
-        "This time has already passed. WordPress will publish the post now, dated \(date.formatted(date: .abbreviated, time: .shortened))."
+    // In the site's zone, as the Publish Date picker shows it (2026-12-09 #16).
+    nonisolated static func pastScheduleMessage(for date: Date, timeZone: TimeZone = .current) -> String {
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        style.timeZone = timeZone
+        return "This time has already passed. WordPress will publish the post now, dated \(date.formatted(style))."
     }
 
     nonisolated static func toastMessage(forStatus status: PostStatus, isLocal: Bool = false, isPublishedRemote: Bool = false) -> String {

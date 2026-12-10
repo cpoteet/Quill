@@ -12,7 +12,7 @@ on 2026-09-13, and by round-tripping a real draft through the REST API.
 `post_content` carries the markers and a self-closing delimiter:
 
 ```html
-<p>Body text.<sup data-fn="ID" class="fn" id="ID-link"><a href="#ID">1</a></sup></p>
+<p>Body text.<sup data-fn="ID" class="fn"><a href="#ID" id="ID-link">1</a></sup></p>
 <!-- wp:footnotes /-->
 ```
 

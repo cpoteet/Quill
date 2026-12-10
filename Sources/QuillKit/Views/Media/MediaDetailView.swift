@@ -108,18 +108,24 @@ struct MediaDetailView: View {
         }
     }
 
-    private func formattedDate(_ iso: String) -> String {
+    // `date` is the site's wall time with no offset. It was read as UTC and shown in the Mac's zone,
+    // so the time was off by the Mac's offset; read and shown in one zone, it is the site's own time.
+    nonisolated static func uploadedText(_ iso: String) -> String {
         let parser = ISO8601DateFormatter()
         parser.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime,
                                 .withDashSeparatorInDate]
+        parser.timeZone = TimeZone(secondsFromGMT: 0)
         if let date = parser.date(from: iso) {
             let display = DateFormatter()
             display.dateStyle = .medium
             display.timeStyle = .short
+            display.timeZone = TimeZone(secondsFromGMT: 0)
             return display.string(from: date)
         }
         return iso
     }
+
+    private func formattedDate(_ iso: String) -> String { Self.uploadedText(iso) }
 }
 
 // MARK: - Editable field

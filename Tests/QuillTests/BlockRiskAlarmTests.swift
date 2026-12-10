@@ -99,4 +99,15 @@ import Testing
         #expect(next?.stage == .unacknowledged)
         #expect(next?.names == ["verse"])
     }
+
+    // 2026-12-09 #27: the "Can't save yet" line is cleared once the alarm stops blocking; a real
+    // save error is not.
+    @Test func onlyTheAlarmsOwnSaveLineCountsAsAlarmBlocked() {
+        let blocked = EditorBanner(message: "Can't save yet. " + PostEditorView.alarmBlockedSaveReason, source: .save)
+        let publish = EditorBanner(message: "Can't publish yet. " + PostEditorView.alarmBlockedSaveReason, source: .save)
+        let network = EditorBanner(message: "Couldn't save: the network connection was lost.", source: .save)
+        #expect(PostEditorView.isAlarmBlockedSaveBanner(blocked))
+        #expect(PostEditorView.isAlarmBlockedSaveBanner(publish))
+        #expect(!PostEditorView.isAlarmBlockedSaveBanner(network))
+    }
 }

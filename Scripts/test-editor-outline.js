@@ -102,7 +102,7 @@ const TABLE = block('table', '<figure class="wp-block-table"><table><tbody><tr><
 const GROUP = inner => block('group', `<div class="wp-block-group">${inner}</div>`)
 
 const ID = 'fn-11111111-2222-4333-8444-555555555555'
-const marker = id => `<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup>`
+const marker = id => `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup>`
 const FOOTNOTES = '<!-- wp:footnotes /-->'
 const META = (...ids) => JSON.stringify(ids.map((id, i) => ({ id, content: `Note ${i + 1}` })))
 

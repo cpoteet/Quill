@@ -430,6 +430,7 @@ describe('wrapUnsupportedBlocks', () => {
   // other one is supported end to end and must come through the wrap untouched.
   const HOLDS_UNMODELED = new Set([
     'unsupported-blocks.html', 'group-unsupported-children.html', 'settings-media-text.html', 'settings-spacer.html', 'settings-script-handlers.html', 'freeform-custom-html.html', 'settings-columns-dynamic.html',
+    'settings-classic-wrapper.html',
   ])
 
   test('leaves every fully supported fixture untouched', () => {
@@ -509,9 +510,24 @@ describe('wrapUnsupportedBlocks', () => {
     assert.equal(wrap(src), src)
   })
 
-  test('a styled wrapper around blocks is not kept as an empty Custom HTML block', () => {
+  // Not an empty Custom HTML block, and not dropped either (2026-12-09 #15): each half is kept verbatim.
+  test('a styled wrapper around blocks is kept as its own opener and closer, byte for byte', () => {
     const src = '<div class="x">\n<!-- wp:paragraph -->\n<p>Inside.</p>\n<!-- /wp:paragraph -->\n</div>'
-    assert.deepEqual(wrappedSources(wrap(src)), [])
+    assert.deepEqual(wrappedSources(wrap(src)), [['HTML wrapper: start', '<div class="x">'], ['HTML wrapper: end', '</div>']])
+  })
+
+  // Kept only in pairs: one half alone would save a stray </div> or an unclosed <div>.
+  test('a wrapper whose opener shares a slice with prose is dropped whole, never half kept', () => {
+    const P = '<!-- wp:paragraph -->\n<p>Inside.</p>\n<!-- /wp:paragraph -->'
+    assert.deepEqual(wrappedSources(wrap('<p>Intro</p><div class="x">\n' + P + '\n</div>')).filter(([l]) => l.startsWith('HTML wrapper')), [])
+    assert.deepEqual(wrappedSources(wrap('<div class="x">\n' + P + '\n</div><p>Outro</p>')).filter(([l]) => l.startsWith('HTML wrapper')), [])
+    assert.deepEqual(wrappedSources(wrap('</div>\n' + P + '\n<div class="x">')), [])
+  })
+
+  test('nested wrappers in their own slices are all kept', () => {
+    const P = '<!-- wp:paragraph -->\n<p>Inside.</p>\n<!-- /wp:paragraph -->'
+    const src = '<div class="a">\n<section class="b">\n' + P + '\n</section>\n</div>'
+    assert.deepEqual(wrappedSources(wrap(src)), [['HTML wrapper: start', '<div class="a">\n<section class="b">'], ['HTML wrapper: end', '</section>\n</div>']])
   })
 
   test('an empty styled div that closes in its own slice is still kept', () => {

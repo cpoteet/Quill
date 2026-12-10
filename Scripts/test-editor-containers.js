@@ -1201,7 +1201,7 @@ describe('insert menu', () => {
 
   test('a separator is refused inside a footnote', () => {
     const id = 'fn-11111111-2222-4333-8444-555555555555'
-    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
+    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
       JSON.stringify([{ id, content: 'A note.' }]))
     let found = null
     editor.state.doc.descendants((node, pos) => {
@@ -1243,7 +1243,7 @@ describe('insert menu', () => {
 
     test(`${item} is refused inside a footnote`, () => {
       const id = 'fn-11111111-2222-4333-8444-555555555555'
-      win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
+      win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
         JSON.stringify([{ id, content: 'A note.' }]))
       let found = null
       editor.state.doc.descendants((node, pos) => {
@@ -1380,7 +1380,7 @@ describe('table size picker', () => {
 
   test('it refuses inside a footnote', () => {
     const id = 'fn-11111111-2222-4333-8444-555555555555'
-    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
+    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
       JSON.stringify([{ id, content: 'A note.' }]))
     let found = null
     editor.state.doc.descendants((node, pos) => {
@@ -2410,6 +2410,8 @@ describe('delete block control', () => {
       editor.state.doc.descendants(n => { if (n.type.name === names[label]) found = true })
       assert.ok(found, `${label} was never inserted`)
       press('deleteBlock')
+      // Innermost first: the first ✕ takes one of the two columns (2026-12-09 #21).
+      if (label === 'columns') press('deleteBlock')
       let still = false
       editor.state.doc.descendants(n => { if (n.type.name === names[label]) still = true })
       assert.equal(still, false)
@@ -2602,6 +2604,8 @@ describe('delete block control', () => {
     })
     assert.equal(hasTable, false)
     assert.equal(hasColumns, true)
+    // Then the caret's column, the innermost container left (2026-12-09 #21), then the block.
+    press('deleteBlock')
     press('deleteBlock')
     let stillColumns = false
     editor.state.doc.descendants(n => { if (n.type.name === 'columnsBlock') stillColumns = true })
@@ -4144,5 +4148,241 @@ describe('WordPress 7.2 supports on elements Quill draws itself', () => {
   test('tabs with an unstyled Tab List gain nothing on their buttons', () => {
     win.setContent(fixture('settings-tabs.html'))
     assert.doesNotMatch(save(), /<button (class|style)/)
+  })
+})
+
+// 2026-12-09 #11, #25: with a block selected, the toolbar's Table and Embed inserts replaced it, and a
+// new embed or gallery was left selected with nothing after it, so the next key or insert replaced it.
+describe('inserting while a block is selected', () => {
+  const para = t => `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`
+  const top = () => Array.from({ length: editor.state.doc.childCount }, (_, i) => editor.state.doc.child(i).type.name)
+  const selectFirst = type => {
+    let at = null
+    editor.state.doc.descendants((n, pos) => { if (at === null && n.type.name === type) at = pos })
+    editor.commands.setNodeSelection(at)
+    assert.equal(editor.state.selection.node?.type.name, type)
+  }
+  const embed = url => {
+    win.document.getElementById('embed-url-input').value = url
+    win.document.getElementById('embed-insert-btn').click()
+  }
+  const shapes = {
+    image: '<!-- wp:image -->\n<figure class="wp-block-image"><img src="http://x/a.jpg" alt=""/></figure>\n<!-- /wp:image -->',
+    horizontalRule: '<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->',
+    gutenbergPassthrough: '<!-- wp:html -->\n<div class="x">card</div>\n<!-- /wp:html -->',
+    galleryBlock: fs.readFileSync(path.resolve(__dirname, 'fixtures/gallery-block.html'), 'utf8'),
+  }
+  for (const [type, html] of Object.entries(shapes)) {
+    test(`a table inserted with a ${type} selected goes after it`, () => {
+      win.setContent([para('Before'), html, para('After')].join('\n\n'), '')
+      selectFirst(type)
+      win.insertTable(2, 2)
+      const names = top()
+      assert.ok(names.includes(type), names.join(','))
+      assert.ok(names.indexOf('table') === names.indexOf(type) + 1, names.join(','))
+    })
+    test(`an embed inserted with a ${type} selected goes after it`, () => {
+      win.setContent([para('Before'), html, para('After')].join('\n\n'), '')
+      selectFirst(type)
+      embed('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+      const names = top()
+      assert.ok(names.includes(type), names.join(','))
+      assert.equal(names.indexOf('embedBlock'), names.indexOf(type) + 1, names.join(','))
+    })
+  }
+
+  test('after an embed insert the caret is in a paragraph after it, so typing never replaces it', () => {
+    win.setContent([para('Before'), para('After')].join('\n\n'), '')
+    editor.commands.setTextSelection(3)
+    embed('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    const { selection } = editor.state
+    assert.equal(selection.node, undefined)
+    assert.equal(selection.$from.parent.type.name, 'paragraph')
+    assert.equal(selection.$from.parent.content.size, 0)
+    assert.equal(editor.state.doc.resolve(selection.$from.before()).nodeBefore?.type.name, 'embedBlock')
+    embed('https://vimeo.com/76979871')
+    assert.equal(top().filter(n => n === 'embedBlock').length, 2, top().join(','))
+  })
+
+  test('after a gallery insert at the end of the post the caret is in a paragraph after it', () => {
+    win.setContent(para(''), '')
+    editor.commands.setTextSelection(1)
+    win.insertGallery(JSON.stringify({ images: [{ id: 1, url: 'http://x/a.jpg', alt: '' }] }))
+    const { selection } = editor.state
+    assert.equal(selection.node, undefined)
+    assert.equal(selection.$from.parent.type.name, 'paragraph')
+    assert.equal(editor.state.doc.resolve(selection.$from.before()).nodeBefore?.type.name, 'galleryBlock')
+  })
+
+  test('Paste as Markdown over a selected separator still replaces it, as a paste does', () => {
+    win.setContent([para('Before'), shapes.horizontalRule, para('After')].join('\n\n'), '')
+    selectFirst('horizontalRule')
+    win.insertMarkdown('Pasted text')
+    assert.ok(!top().includes('horizontalRule'), top().join(','))
+  })
+})
+
+// 2026-12-09 #24: a range delete that crossed a Group's edge was fitted across it, so the Group
+// dissolved into the line before it, or the line after it was pulled inside. Each side is deleted up
+// to the container's edge instead, and the container stays whole.
+const _rangeDepthOf = ($p, type) => { for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === type) return d; return -1 }
+describe('a range delete across an isolating container edge', () => {
+  const P = t => `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`
+  const G = inner => `<!-- wp:group {"layout":{"type":"constrained"}} -->\n<div class="wp-block-group">${inner}</div>\n<!-- /wp:group -->`
+  const shape = () => {
+    const walk = n => n.isText ? JSON.stringify(n.text) : n.type.name + '(' + n.content.content.map(walk).join(',') + ')'
+    return editor.state.doc.content.content.map(walk).join(' | ')
+  }
+  const at = (word, offset) => {
+    let pos = null
+    editor.state.doc.descendants((n, p) => { if (pos === null && n.isText && n.text.includes(word)) pos = p + n.text.indexOf(word) + offset })
+    return pos
+  }
+  const press = k => editor.view.dom.dispatchEvent(new win.KeyboardEvent('keydown', {
+    key: k, code: k, keyCode: { Backspace: 8, Delete: 46 }[k], which: { Backspace: 8, Delete: 46 }[k], bubbles: true, cancelable: true,
+  }))
+  const select = (html, a, b) => { win.setContent(html); editor.commands.setTextSelection({ from: at(...a), to: at(...b) }) }
+
+  for (const key of ['Backspace', 'Delete']) {
+    test(`${key} from the line above into a Group leaves the Group with the rest of its line`, () => {
+      select(P('After more.') + G(P('Inside group.')) + P('After group.'), ['After more.', 7], ['Inside group.', 8])
+      press(key)
+      assert.equal(shape(), 'paragraph("After m") | groupBlock(paragraph("roup.")) | paragraph("After group.")')
+      assert.equal(editor.state.selection.empty, true)
+    })
+
+    test(`${key} from inside a Group to the line after it leaves that line outside`, () => {
+      select(P('Above.') + G(P('Inside group.')) + P('After group.'), ['Inside group.', 8], ['After group.', 0])
+      press(key)
+      assert.equal(shape(), 'paragraph("Above.") | groupBlock(paragraph("Inside g")) | paragraph("After group.")')
+    })
+
+    test(`${key} over whole blocks on both sides deletes them and keeps the Group`, () => {
+      select(P('one') + P('two') + G(P('three') + P('four')) + P('five'), ['one', 1], ['four', 2])
+      press(key)
+      assert.equal(shape(), 'paragraph("o") | groupBlock(paragraph("ur")) | paragraph("five")')
+    })
+  }
+
+  test('a range from a line into a column leaves the Columns block whole', () => {
+    win.setContent(P('Above.'))
+    editor.commands.setTextSelection(3)
+    win.insertColumns(2)
+    editor.commands.insertContent('Column text')
+    select(win.getContent(), ['Above.', 3], ['Column text', 4])
+    press('Backspace')
+    assert.match(shape(), /^paragraph\("Abo"\) \| columnsBlock\(columnBlock\(paragraph\("mn text"\)\),columnBlock\(paragraph\(\)\)\)/)
+    editor.state.doc.check()
+  })
+
+  // The other containers keep ProseMirror's range delete; whatever it does, the document stays valid.
+  for (const [label, html, endWord] of [
+    ['a table cell', P('Above.') + '<!-- wp:table -->\n<figure class="wp-block-table"><table><tbody><tr><td>Cell one</td><td>Cell two</td></tr></tbody></table></figure>\n<!-- /wp:table -->', 'Cell one'],
+    ['a tab panel', P('Above.') + '\n\n' + fs.readFileSync(path.resolve(__dirname, 'fixtures/settings-tabs.html'), 'utf8'), null],
+    ['an accordion panel', P('Above.') + '\n\n' + fs.readFileSync(path.resolve(__dirname, 'fixtures/accordion-block.html'), 'utf8'), null],
+  ]) {
+    test(`a range from a line into ${label} leaves a valid document`, () => {
+      win.setContent(html)
+      let to = null
+      editor.state.doc.descendants((n, p) => {
+        if (to !== null || !n.isText) return
+        const $p = editor.state.doc.resolve(p)
+        const inside = ['tableCell', 'tabPanel', 'accordionPanel'].some(t => _rangeDepthOf($p, t) !== -1)
+        if (inside && (!endWord || n.text.includes(endWord))) to = p + 2
+      })
+      assert.ok(to !== null, 'no text inside the container')
+      editor.commands.setTextSelection({ from: at('Above.', 3), to })
+      press('Backspace')
+      editor.state.doc.check()
+    })
+  }
+
+  test('a range from a line into the footnotes list leaves a valid document', () => {
+    win.setContent(P('Body<sup data-fn="fn-1" class="fn"><a href="#fn-1" id="fn-1-link">1</a></sup> text.') + '\n\n<!-- wp:footnotes /-->', JSON.stringify([{ id: 'fn-1', content: 'The note.' }]))
+    editor.commands.setTextSelection({ from: at('text.', 2), to: at('The note.', 4) })
+    press('Backspace')
+    editor.state.doc.check()
+  })
+
+  // The same range typed over, pasted over or cut fitted across the edge too.
+  const groupRange = () => select(P('After more.') + G(P('Inside group.')) + P('After group.'), ['After more.', 7], ['Inside group.', 8])
+  const clipboardEvent = (type, data) => {
+    const ev = new win.Event(type, { bubbles: true, cancelable: true })
+    const store = { ...data }
+    Object.defineProperty(ev, 'clipboardData', { value: {
+      getData: t => store[t] || '', setData: (t, v) => { store[t] = v }, clearData: () => {}, types: Object.keys(store), files: [],
+    } })
+    return { ev, store }
+  }
+
+  test('typing over a range into a Group keeps the Group', () => {
+    groupRange()
+    const { from, to } = editor.state.selection
+    const handled = editor.view.someProp('handleTextInput', f => f(editor.view, from, to, 'Z'))
+    assert.equal(handled, true)
+    assert.equal(shape(), 'paragraph("After mZ") | groupBlock(paragraph("roup.")) | paragraph("After group.")')
+  })
+
+  test('pasting over a range into a Group keeps the Group', () => {
+    groupRange()
+    editor.view.dom.dispatchEvent(clipboardEvent('paste', { 'text/plain': 'Z' }).ev)
+    assert.equal(shape(), 'paragraph("After mZ") | groupBlock(paragraph("roup.")) | paragraph("After group.")')
+  })
+
+  test('cutting a range into a Group keeps the Group, and copies the selection', async () => {
+    groupRange()
+    const { ev, store } = clipboardEvent('cut', {})
+    editor.view.dom.dispatchEvent(ev)
+    await new Promise(r => setTimeout(r, 10))
+    assert.equal(shape(), 'paragraph("After m") | groupBlock(paragraph("roup.")) | paragraph("After group.")')
+    assert.match(store['text/plain'] || '', /ore\.[\s\S]*Inside g/)
+  })
+
+  test('a range inside one Group, or outside every Group, still joins as before', () => {
+    select(G(P('alpha') + P('beta')), ['alpha', 2], ['beta', 2])
+    press('Backspace')
+    assert.equal(shape(), 'groupBlock(paragraph("alta"))')
+    select(P('alpha') + P('beta') + G(P('x')), ['alpha', 2], ['beta', 2])
+    press('Backspace')
+    assert.equal(shape(), 'paragraph("alta") | groupBlock(paragraph("x"))')
+  })
+})
+
+// 2026-12-09 #21: the plan says the delete gesture removes the innermost block first; in Columns
+// that is the caret's column, and the whole block only once one column is left.
+describe('the delete gesture in Columns, innermost first', () => {
+  const columnCount = () => { let n = 0; editor.state.doc.descendants(node => { if (node.type.name === 'columnBlock') n++ }); return n }
+  const hasColumns = () => { let f = false; editor.state.doc.descendants(node => { if (node.type.name === 'columnsBlock') f = true }); return f }
+  const shiftCmdBackspace = () => editor.view.dom.dispatchEvent(new win.KeyboardEvent('keydown', {
+    key: 'Backspace', code: 'Backspace', keyCode: 8, which: 8, bubbles: true, cancelable: true,
+    metaKey: true, shiftKey: true,
+  }))
+
+  test('⇧⌘⌫ in a column of three removes that column, then the next, then the whole block', () => {
+    editor.commands.setContent('<p>x</p>', { emitUpdate: false })
+    editor.commands.setTextSelection(1)
+    win.insertColumns(3)
+    assert.equal(columnCount(), 3)
+    assert.match(win.document.querySelector('#block-controls [data-cmd="deleteBlock"]').title, /Delete column/)
+    shiftCmdBackspace()
+    assert.equal(columnCount(), 2)
+    assert.ok(hasColumns())
+    shiftCmdBackspace()
+    assert.equal(columnCount(), 1)
+    assert.match(win.document.querySelector('#block-controls [data-cmd="deleteBlock"]').title, /Delete columns/)
+    shiftCmdBackspace()
+    assert.equal(hasColumns(), false)
+  })
+
+  test('a table inside a column is still removed before its column', () => {
+    editor.commands.setContent('<p>x</p>', { emitUpdate: false })
+    editor.commands.setTextSelection(1)
+    win.insertColumns(2)
+    editor.chain().focus().insertTable({ rows: 2, cols: 2 }).run()
+    shiftCmdBackspace()
+    let table = false
+    editor.state.doc.descendants(n => { if (n.type.name === 'table') table = true })
+    assert.equal(table, false)
+    assert.equal(columnCount(), 2)
   })
 })

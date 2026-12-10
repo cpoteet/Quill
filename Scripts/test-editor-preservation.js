@@ -310,7 +310,7 @@ describe('Custom HTML insert and edit', () => {
 
   test('inserting in a footnote does nothing', () => {
     const id = 'fn-1'
-    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
+    win.setContent(`<!-- wp:paragraph -->\n<p>Body<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
       JSON.stringify([{ id, content: 'A note.' }]))
     let inNote = null
     editor.state.doc.descendants((node, pos) => { if (inNote === null && node.type.name === 'footnoteItem') inNote = pos + 2 })
@@ -1098,4 +1098,144 @@ describe('undoing a code-view parse takes its alarm back', () => {
     assert.ok(editor.state.doc.eq(parsed))
     assert.deepEqual(last(), [])
   })
+})
+
+// 2026-12-09 #22: a second code-view session showed text made from the squashed document, so the
+// lost block was missing from it and the exit read as a repair, cleared the banner, and the next
+// save deleted the block. A loss stays raised until the document holds the block again.
+describe('a code-view session made from the squashed document keeps the loss raised', () => {
+  const posted = []
+  const last = () => posted.length ? Array.from(posted.at(-1).names) : null
+  const para = t => `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`
+  const broken = '<!-- wp:heading -->\n<p>Not a heading</p>\n<!-- /wp:heading -->'
+  const healthy = '<!-- wp:heading -->\n<h2 class="wp-block-heading">Real heading</h2>\n<!-- /wp:heading -->'
+  const button = () => win.document.getElementById('btn-code-view')
+  function codeViewSession(edit) {
+    button().click()
+    const area = win.document.getElementById('code-editor')
+    area.value = edit(area.value)
+    area.dispatchEvent(new win.Event('input'))
+    button().click()
+  }
+
+  before(() => {
+    win.webkit = win.webkit || {}
+    win.webkit.messageHandlers = Object.assign({}, win.webkit.messageHandlers, {
+      blocksAtRisk: { postMessage: m => posted.push(m) },
+    })
+  })
+
+  test('a second session that adds a paragraph keeps the banner', async () => {
+    posted.length = 0
+    win.setContent(para('Keep me'))
+    codeViewSession(() => [para('Keep me'), broken, para('After')].join('\n\n'))
+    assert.deepEqual(last(), ['heading'])
+    await new Promise(r => setTimeout(r, 600))
+    codeViewSession(text => {
+      assert.doesNotMatch(text, /wp:heading/, 'the second session shows the squashed document')
+      return text + '\n\n' + para('Session two.')
+    })
+    assert.deepEqual(last(), ['heading'])
+  })
+
+  test('a post loaded with the loss keeps it after a visual edit and a code-view edit', () => {
+    posted.length = 0
+    win.setContent([para('Keep me'), broken].join('\n\n'))
+    assert.deepEqual(last(), ['heading'])
+    editor.commands.insertContentAt(1, 'x')
+    codeViewSession(text => text + '\n\n' + para('More'))
+    assert.deepEqual(last(), ['heading'])
+  })
+
+  test('a healthy heading beside the lost one does not read as the lost one come back', () => {
+    posted.length = 0
+    win.setContent([healthy, para('Keep me'), broken].join('\n\n'))
+    assert.deepEqual(last(), ['heading'])
+    editor.commands.insertContentAt(1, 'x')
+    codeViewSession(text => {
+      assert.match(text, /wp:heading/, 'the healthy heading is still in the squashed text')
+      return text + '\n\n' + para('More')
+    })
+    assert.deepEqual(last(), ['heading'])
+  })
+
+  test('a healthy heading added after the loss does not read as the lost one come back', () => {
+    posted.length = 0
+    win.setContent([para('Keep me'), broken].join('\n\n'))
+    assert.deepEqual(last(), ['heading'])
+    editor.chain().setTextSelection(1).insertContentAt(0, { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'New' }] }).run()
+    codeViewSession(text => text + '\n\n' + para('More'))
+    assert.deepEqual(last(), ['heading'])
+  })
+
+  test('putting the heading back in a later session clears it', () => {
+    posted.length = 0
+    win.setContent([para('Keep me'), broken].join('\n\n'))
+    editor.commands.insertContentAt(1, 'x')
+    codeViewSession(text => text + '\n\n' + '<!-- wp:heading -->\n<h2 class="wp-block-heading">Back</h2>\n<!-- /wp:heading -->')
+    assert.deepEqual(last(), [])
+  })
+
+  test('deleting the broken block from the real source still clears it', () => {
+    posted.length = 0
+    win.setContent([para('Keep me'), broken].join('\n\n'))
+    assert.deepEqual(last(), ['heading'])
+    codeViewSession(text => {
+      assert.match(text, /wp:heading/, 'an unedited post shows its real source')
+      return para('Keep me')
+    })
+    assert.deepEqual(last(), [])
+  })
+
+  test('after Save anyway has saved the loss, a code-view edit no longer carries it', () => {
+    posted.length = 0
+    win.setContent([para('Keep me'), broken].join('\n\n'))
+    editor.commands.insertContentAt(1, 'x')
+    win.blockLossSaved()
+    codeViewSession(text => text + '\n\n' + para('More'))
+    assert.deepEqual(last(), [])
+  })
+
+  test('undoing back past the parse that raised it clears it, and the carry with it', async () => {
+    posted.length = 0
+    win.setContent(para('Start'))
+    codeViewSession(() => [para('Start'), broken].join('\n\n'))
+    assert.deepEqual(last(), ['heading'])
+    editor.commands.undo()
+    assert.deepEqual(last(), [])
+    await new Promise(r => setTimeout(r, 600))
+    codeViewSession(text => text + '\n\n' + para('Clean'))
+    assert.deepEqual(last(), [], 'an undone loss must not come back on a clean exit')
+  })
+
+  test('the names keep their order across sessions', async () => {
+    posted.length = 0
+    win.setContent(para('Keep me'))
+    codeViewSession(() => [broken, para('a'), '<!-- wp:list -->\n<p>not a list</p>\n<!-- /wp:list -->'].join('\n\n'))
+    const first = last()
+    assert.equal(first.length, 2)
+    await new Promise(r => setTimeout(r, 600))
+    codeViewSession(text => '<!-- wp:list -->\n<p>still not</p>\n<!-- /wp:list -->\n\n' + text)
+    assert.deepEqual(last(), first)
+  })
+})
+
+// 2026-12-09 #23: a tag left open in classic markup typed in code view spread into every later block.
+describe('an unclosed tag typed in code view stays in its own classic run', () => {
+  const P = t => `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`
+  for (const [label, classic, tag] of [['italic', '<p>Open <em>italic never closed</p>', 'em'], ['bold', '<p>Unclosed <strong>bold paragraph', 'strong']]) {
+    test(`${label}: the block after it is saved plain`, () => {
+      win.setContent(P('Start'))
+      const button = win.document.getElementById('btn-code-view')
+      button.click()
+      const area = win.document.getElementById('code-editor')
+      area.value = classic + '\n\n' + P('Separate block.') + '\n\n' + P('Closing.')
+      area.dispatchEvent(new win.Event('input'))
+      button.click()
+      const out = win.getContent()
+      assert.match(out, /<p>Separate block\.<\/p>/, out)
+      assert.match(out, /<p>Closing\.<\/p>/, out)
+      assert.match(out, new RegExp(`<${tag}>`), out)
+    })
+  }
 })

@@ -103,6 +103,8 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
     /// Whether the editor can undo and redo: the Outline list's Edit → Undo / Redo follow it.
     var onHistoryChanged: ((_ undo: Bool, _ redo: Bool) -> Void)?
     var aiEnabled: Bool = false
+    /// The connected site's address; a pasted image from elsewhere loses its attachment ID.
+    var siteURL: String = ""
     /// The Outline pane is open: its feed is re-opened when the editor (re)loads.
     var outlineOpen: Bool = false
     var syncAfterNextSetContent: Bool = false
@@ -635,6 +637,12 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
         let isDark = wv.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         wv.evaluateJavaScript("setDarkMode(\(isDark))", completionHandler: nil)
         wv.evaluateJavaScript("window.setAIEnabled?.(\(aiEnabled))", completionHandler: nil)
+        wv.evaluateJavaScript(Self.siteURLScript(siteURL), completionHandler: nil)
+    }
+
+    nonisolated static func siteURLScript(_ url: String) -> String {
+        let json = (try? JSONEncoder().encode(url)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+        return "window.setSiteURL?.(\(json))"
     }
 }
 

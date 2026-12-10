@@ -103,6 +103,7 @@ public struct PostSettingsPanel: View {
     let stats: PostStats
     let featuredImageUploading: Bool
     let onFeaturedImageDrop: (NSItemProvider) -> Void
+    let siteTimeZone: TimeZone?
 
     @State private var categorySearch = ""
     @State private var tagSearch = ""
@@ -116,7 +117,8 @@ public struct PostSettingsPanel: View {
         pages: [WPPost] = [],
         stats: PostStats = PostStats(),
         featuredImageUploading: Bool = false,
-        onFeaturedImageDrop: @escaping (NSItemProvider) -> Void = { _ in }
+        onFeaturedImageDrop: @escaping (NSItemProvider) -> Void = { _ in },
+        siteTimeZone: TimeZone? = nil
     ) {
         self._settings = settings
         self.postType = postType
@@ -127,6 +129,18 @@ public struct PostSettingsPanel: View {
         self.stats = stats
         self.featuredImageUploading = featuredImageUploading
         self.onFeaturedImageDrop = onFeaturedImageDrop
+        self.siteTimeZone = siteTimeZone
+    }
+
+    /// "Site time: Asia/Kolkata (GMT+5:30)" when the site's zone differs from the Mac's at that date.
+    nonisolated static func siteTimeNote(for date: Date, site: TimeZone?, mac: TimeZone = .current) -> String? {
+        guard let site, site.secondsFromGMT(for: date) != mac.secondsFromGMT(for: date) else { return nil }
+        let seconds = site.secondsFromGMT(for: date)
+        let sign = seconds < 0 ? "-" : "+"
+        let h = abs(seconds) / 3600, m = abs(seconds) % 3600 / 60
+        let offset = m == 0 ? "GMT\(sign)\(h)" : String(format: "GMT%@%d:%02d", sign, h, m)
+        let name = site.identifier.hasPrefix("GMT") ? "" : site.identifier + " "
+        return name.isEmpty ? "Site time: \(offset)" : "Site time: \(name)(\(offset))"
     }
 
     private var isPage: Bool { postType == "page" }
@@ -203,6 +217,14 @@ public struct PostSettingsPanel: View {
                     ), displayedComponents: [.date, .hourAndMinute]
                 )
                 .labelsHidden()
+                // Shown and edited in the site's zone, as Gutenberg does (2026-12-09 #16); the saved
+                // instant is the same whichever zone it is shown in.
+                .environment(\.timeZone, siteTimeZone ?? .current)
+                if let note = Self.siteTimeNote(for: settings.publishDate ?? Date(), site: siteTimeZone) {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 TimelineView(.everyMinute) { context in
                     if settings.scheduledDateHasPassed(now: context.date) {
                         Label {

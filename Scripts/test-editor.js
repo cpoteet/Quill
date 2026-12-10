@@ -711,6 +711,19 @@ function fmt(html) {
 }
 
 describe('formatHTML — block elements', () => {
+  // 2026-12-09 #6: every delimiter was spaced like a block of its own, so code view read at half density.
+  test('a block’s delimiters hug its element, with one blank line between blocks', () => {
+    const out = fmt('<!-- wp:paragraph --><p>A</p><!-- /wp:paragraph --><!-- wp:separator /--><!-- wp:heading --><h2>B</h2><!-- /wp:heading --><p>classic</p>')
+    assert.equal(out, '<!-- wp:paragraph -->\n<p>A</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:separator /-->\n\n<!-- wp:heading -->\n<h2>B</h2>\n<!-- /wp:heading -->\n\n<p>classic</p>')
+  })
+
+  // 2026-12-09 #5: String.trim strips U+00A0, so every code-view edit deleted a paragraph's
+  // leading &nbsp; indent. Only ASCII layout whitespace is trimmed.
+  test('leading and trailing non-breaking spaces survive; ASCII layout whitespace is trimmed', () => {
+    const out = fmt('<p>&nbsp;&nbsp;Indented&nbsp;</p><div>\n  https://example.com/x\n</div>')
+    assert.equal(out, '<p>\u00a0\u00a0Indented\u00a0</p>\n\n<div>https://example.com/x</div>')
+  })
+
   test('single paragraph renders on one line with no surrounding blank lines', () => {
     const out = fmt('<p class="wp-block-heading">Hello world</p>')
     assert.equal(out, '<p class="wp-block-heading">Hello world</p>')
@@ -1393,8 +1406,14 @@ describe('toWordPressHTML — footnotes', () => {
   test('marker anchors are numbered in document order', () => {
     const html = '<p>One<sup data-fn="fn-a" class="fn"><a href="#fn-a"></a></sup> two<sup data-fn="fn-b" class="fn"><a href="#fn-b"></a></sup></p>'
     const out = wp(html)
-    assert.match(out, /<a href="#fn-a">1<\/a>/)
-    assert.match(out, /<a href="#fn-b">2<\/a>/)
+    assert.match(out, /<a href="#fn-a" id="fn-a-link">1<\/a>/)
+    assert.match(out, /<a href="#fn-b" id="fn-b-link">2<\/a>/)
+  })
+
+  // 2026-12-09 #2: core writes the backref target on the link, after href, not on the <sup>.
+  test('the marker’s -link id goes on its link, as core writes it, and an old one on the sup moves there', () => {
+    const out = wp('<p>A<sup data-fn="fn-a" class="fn" id="fn-a-link"><a href="#fn-a">1</a></sup></p>')
+    assert.match(out, /<sup data-fn="fn-a" class="fn"><a href="#fn-a" id="fn-a-link">1<\/a><\/sup>/)
   })
 
   test('renumbering is idempotent and corrects stale numbers', () => {
@@ -1575,19 +1594,19 @@ describe('inlineFootnotes', () => {
   })
 
   test('empty meta with markers gives each marker an empty note at the delimiter', () => {
-    const html = '<p>x<sup data-fn="fn-a" class="fn" id="fn-a-link"><a href="#fn-a">1</a></sup></p><!-- wp:footnotes /-->'
+    const html = '<p>x<sup data-fn="fn-a" class="fn"><a href="#fn-a" id="fn-a-link">1</a></sup></p><!-- wp:footnotes /-->'
     assert.equal(inline(html, []), html.replace('<!-- wp:footnotes /-->', '<ol class="wp-block-footnotes"><li id="fn-a"></li></ol>'))
   })
 
   test('empty meta gives one empty note per distinct marker, in document order', () => {
-    const sup = id => `<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup>`
+    const sup = id => `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup>`
     const html = `<p>x${sup('fn-b')}${sup('fn-a')}${sup('fn-b')}</p><!-- wp:footnotes /-->`
     assert.equal(inline(html, []),
       html.replace('<!-- wp:footnotes /-->', '<ol class="wp-block-footnotes"><li id="fn-b"></li><li id="fn-a"></li></ol>'))
   })
 
   test('empty meta and markers but no delimiter changes nothing', () => {
-    const html = '<p>x<sup data-fn="fn-a" class="fn" id="fn-a-link"><a href="#fn-a">1</a></sup></p>'
+    const html = '<p>x<sup data-fn="fn-a" class="fn"><a href="#fn-a" id="fn-a-link">1</a></sup></p>'
     assert.equal(inline(html, []), html)
   })
 

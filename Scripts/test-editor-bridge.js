@@ -112,7 +112,7 @@ describe('flushContent', () => {
 
   test('the snapshot splits footnotes out: the delimiter in the HTML, the bodies in the meta', () => {
     const id = 'fn-11111111-2222-4333-8444-555555555555'
-    const marker = `<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup>`
+    const marker = `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup>`
     win.setContent(`<!-- wp:paragraph -->\n<p>Body${marker}</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
       JSON.stringify([{ id, content: 'A note.' }]))
     editor.commands.insertContentAt(1, 'x')
@@ -185,7 +185,7 @@ describe('a code-view edit saves what Quill writes', () => {
 
   test('a footnote marker deleted and restored in code view keeps its body across saves', () => {
     const id = 'fn-11111111-2222-4333-8444-555555555555'
-    const marker = `<sup data-fn="${id}" class="fn" id="${id}-link"><a href="#${id}">1</a></sup>`
+    const marker = `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">1</a></sup>`
     win.setContent(`<!-- wp:paragraph -->\n<p>Body${marker}</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:footnotes /-->`,
       JSON.stringify([{ id, content: 'A note.' }]))
     button().click()
@@ -449,6 +449,22 @@ describe('leakingTagClosers and closeLeakingTags, exactly', () => {
     const want = [P('<p>one <a href="u">link</p></a>'), '<!-- wp:separator /-->',
       group.replace('<p>in <i>group</p>', '<p>in <i>group</p></i>'), P('<p>last <s>struck</p></s>')].join('\n\n')
     assert.equal(win.closeLeakingTags(src, win.parseBlocks), want)
+  })
+
+  // 2026-12-09 #23: a tag left open in classic (undelimited) markup spread into every block after it,
+  // because only delimited blocks were closed. A classic run is closed at its own end.
+  test('a tag left open in a classic run is closed at the run’s end, before the next block', () => {
+    const src = '<p>Unclosed <strong>bold paragraph\n\n' + P('<p>Closing.</p>')
+    assert.equal(win.closeLeakingTags(src, win.parseBlocks),
+      '<p>Unclosed <strong>bold paragraph</strong>\n\n' + P('<p>Closing.</p>'))
+    const italic = '<p>Open <em>italic never closed</p>\n' + P('<p>Separate block.</p>')
+    assert.equal(win.closeLeakingTags(italic, win.parseBlocks),
+      '<p>Open <em>italic never closed</p></em>\n' + P('<p>Separate block.</p>'))
+  })
+
+  test('a classic run that closes its own tags is left alone', () => {
+    const src = '<p>Fine <b>bold</b></p>\n\n' + P('<p>next</p>')
+    assert.equal(win.closeLeakingTags(src, win.parseBlocks), src)
   })
 
   // Only leaf blocks were closed, so a tag a container's own markup left open leaked on.

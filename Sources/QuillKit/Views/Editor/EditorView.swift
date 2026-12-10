@@ -52,6 +52,7 @@ public struct EditorView: NSViewRepresentable {
     var onHistoryChanged: ((_ undo: Bool, _ redo: Bool) -> Void)?
     var outlineOpen: Bool
     var aiEnabled: Bool
+    var siteURL: String
     var hasTextSelection: Bool
 
     public init(
@@ -89,6 +90,7 @@ public struct EditorView: NSViewRepresentable {
         onHistoryChanged: ((_ undo: Bool, _ redo: Bool) -> Void)? = nil,
         outlineOpen: Bool = false,
         aiEnabled: Bool = false,
+        siteURL: String = "",
         hasTextSelection: Bool = false
     ) {
         self.handle = handle
@@ -125,6 +127,7 @@ public struct EditorView: NSViewRepresentable {
         self.onHistoryChanged = onHistoryChanged
         self.outlineOpen = outlineOpen
         self.aiEnabled = aiEnabled
+        self.siteURL = siteURL
         self.hasTextSelection = hasTextSelection
     }
 
@@ -229,6 +232,10 @@ public struct EditorView: NSViewRepresentable {
         if context.coordinator.aiEnabled != aiEnabled {
             context.coordinator.aiEnabled = aiEnabled
             nsView.evaluateJavaScript("window.setAIEnabled?.(\(aiEnabled))", completionHandler: nil)
+        }
+        if context.coordinator.siteURL != siteURL {
+            context.coordinator.siteURL = siteURL
+            nsView.evaluateJavaScript(EditorCoordinator.siteURLScript(siteURL), completionHandler: nil)
         }
         nsView.onImageFilesDropped = onImageFilesDropped
         nsView.onDropRejected = onDropRejected
