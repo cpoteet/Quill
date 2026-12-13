@@ -9,6 +9,9 @@ let height = 1080
 struct Options {
     var root: URL
     var output: URL
+    var tour = false
+    var firstFrame = 0
+    var frameCount: Int?
     var fps = 60
     var bitrate = 1_200_000
     var stills: [Double] = []
@@ -31,9 +34,12 @@ struct Options {
         output = URL(fileURLWithPath: args.removeFirst())
         while !args.isEmpty {
             let flag = args.removeFirst()
+            if flag == "--tour" { tour = true; continue }
             if flag == "--export-photos" { exportPhotos = true; continue }
             let value = args.isEmpty ? "" : args.removeFirst()
             switch flag {
+            case "--start-frame": firstFrame = Int(value) ?? 0
+            case "--frames": frameCount = Int(value)
             case "--fps": fps = Int(value) ?? fps
             case "--bitrate": bitrate = Int(value) ?? bitrate
             case "--stills": stills = value.split(separator: ",").compactMap { Double($0) }

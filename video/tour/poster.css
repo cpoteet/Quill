@@ -1,0 +1,8 @@
+#scenery {opacity:1;filter:none;transform:none}
+#light {background:linear-gradient(90deg,#051521b0,transparent 82%)}
+#question {font-size:89px;top:457px;left:105px;line-height:1.09}
+#opening-shot .signature {font-size:72px;left:98px;bottom:auto;top:282px}
+#opening-shot .signature img {width:103px}
+#question em {letter-spacing:-.024em}
+#window {box-shadow:0 25px 95px #030c1699,0 0 0 1px #fff6}
+#scenery img {transform:none;filter:none}

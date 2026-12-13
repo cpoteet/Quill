@@ -1,15 +1,14 @@
 # Quill intro video and product images
 
-The stage is an HTML page that runs Quill's real `editor.html` inside a rebuilt window. Everything on screen is a function of one time value, `window.seek(t)`, so any frame can be rendered on its own. The same stage makes two things:
+**[Edit the current 1:10 tour](tour/README.md)** for the website, GitHub README and release links. The guide maps scenes to files and covers previewing, rendering, exporting and restoring the [original Opus cut](archive/opus/).
 
-- **The intro video**: 68 seconds for the site, the GitHub README and the release pages. Design: `docs/superpowers/specs/2026-10-09-intro-video-design.md`.
-- **The site's five product images**: named moments of the video, rendered as the window alone in Light and Dark. They replace screenshots of the app. Design: `docs/superpowers/specs/2026-12-06-showcase-stage-design.md`.
+The current tour and the original 68-second tour share an HTML stage that runs Quill’s real `editor.html` inside a rebuilt window. The original timeline also drives the site’s five product images in Light and Dark. The current tour adds its own timing, photos and captions in `tour/`.
 
 Because the window is rebuilt, the images are checked against the real app: a Studio site seeded with the same content, captures of Quill on it, and a comparison view.
 
 ## The story
 
-Everything the stage shows comes from `story.js`: the trip post (its opening, two-thirds written, and the closing section the write beat types), the other posts, pages and local drafts, the media items, categories and tags, and the Evaluate and Shorter text (recorded from the real app). Bodies are WordPress block markup, with images as `{{media:<key>:id}}` and `{{media:<key>:src}}`, which `Story.resolve` fills in. The stage loads the post through the real editor once and builds every frame on that document. `Scripts/test-showcase-story.js` (in `./test.sh`) checks every body loads as real blocks and passes WordPress's validator.
+The original tour, stills and live demo draw their content from `story.js`: the trip post (its opening, two-thirds written, and the closing section the write beat types), the other posts, pages and local drafts, the media items, categories and tags, and the Evaluate and Shorter text (recorded from the real app). Bodies are WordPress block markup, with images as `{{media:<key>:id}}` and `{{media:<key>:src}}`, which `Story.resolve` fills in. The stage loads the post through the real editor once and builds every frame on that document. `Scripts/test-showcase-story.js` (in `./test.sh`) checks every body loads as real blocks and passes WordPress's validator.
 
 ## Files
 
@@ -26,25 +25,26 @@ Everything the stage shows comes from `story.js`: the trip post (its opening, tw
 - `seed/seed.mjs`: seeds the showcase Studio site from `story.js`
 - `fidelity/`: capturing the real app and comparing it with the stills (see the last section)
 
-Build the renderer once, and again after changing anything in `render/`:
+Build the renderer for the original tour and product images. Repeat this step after changing files in `render/`.
 
 ```bash
+mkdir -p out
 swiftc -O render/*.swift -o out/render
 ```
 
 Commands in this guide run from `video/`. Output goes to `out/`, which is gitignored.
 
-## Render the video
+## Render the original tour
+
+For the current website video, use the [tour rendering commands](tour/README.md#render-and-export). The commands below reproduce the earlier timeline with interface sounds.
 
 ```bash
-./out/render .. out/quill-intro-silent.mp4
-./out/render .. out/quill-intro.mp4 --mux out/quill-intro-silent.mp4 --music assets/audio.mp3
+./out/render .. out/opus-silent.mp4
+./out/render .. out/opus.mp4 --mux out/opus-silent.mp4 --music assets/audio.mp3
 ```
 
 - `--stills 9.5,20 --stills-dir out/stills`: PNG frames for review. Times include the stage's 1-second lead, as `preview.html` shows them.
-- `--music-gain` (default 0.55) and `--effects-gain` (default 2) balance the music against the UI sounds.
-
-The video render takes about 15 minutes; re-muxing audio takes seconds. The website plays the copy in `site/video/`, with `quill-intro-poster.webp` as its poster. After a new render, copy `out/quill-intro.mp4` to `site/video/quill-intro.mp4`, and replace `site/video/quill-intro-poster.webp` if the title card changed.
+- `--music-gain` (default 0.55) and `--effects-gain` (default 1) balance the music against the UI sounds.
 
 The music track is "Smooth Jazz" by atlasaudio from [Pixabay](https://pixabay.com/music/smooth-jazz-smooth-jazz-589997/). The Pixabay license doesn't allow redistributing the file on its own, so it is gitignored. The final mux needs it: download it from that page and save it as `assets/audio.mp3`.
 

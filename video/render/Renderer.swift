@@ -34,14 +34,14 @@ final class Renderer: NSObject, WKNavigationDelegate {
         self.options = options
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(FileSchemeHandler(root: options.root), forURLScheme: "quill-video")
-        webView = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height), configuration: config)
+        let stageWidth = options.tour ? 3160 : width
+        webView = WKWebView(frame: NSRect(x: 0, y: 0, width: stageWidth, height: height), configuration: config)
         webView.appearance = NSAppearance(named: .aqua)
-        if !options.stillSet.isEmpty {
-            // Stills sit on a transparent canvas; the video's stage paints its own background.
+        if options.tour || !options.stillSet.isEmpty {
             webView.setValue(false, forKey: "drawsBackground")
             webView.underPageBackgroundColor = .clear
         }
-        window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: false)
+        window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: stageWidth, height: height), styleMask: .borderless, backing: .buffered, defer: false)
         super.init()
         webView.navigationDelegate = self
         window.contentView = webView
@@ -56,7 +56,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
     func load() async {
         await withCheckedContinuation { cont in
             loaded = cont
-            webView.load(URLRequest(url: URL(string: "quill-video://app/video/index.html")!))
+            let page = options.tour ? "out/tour/index.html" : "index.html"
+            webView.load(URLRequest(url: URL(string: "quill-video://app/video/\(page)")!))
         }
     }
 
@@ -64,15 +65,59 @@ final class Renderer: NSObject, WKNavigationDelegate {
         _ = try await webView.callAsyncJavaScript("await window.seek(t); return true", arguments: ["t": t], contentWorld: .page)
     }
 
-    func snapshot(width: Int = width, height: Int = height, pixelWidth: Int? = nil) async throws -> CGImage {
+    func snapshot(x: Int = 0, width: Int = width, height: Int = height, pixelWidth: Int? = nil) async throws -> CGImage {
         let config = WKSnapshotConfiguration()
-        config.rect = NSRect(x: 0, y: 0, width: width, height: height)
+        config.rect = NSRect(x: x, y: 0, width: width, height: height)
         config.afterScreenUpdates = true
         // snapshotWidth is in points; the image comes out at that times the backing scale.
         if let pixelWidth { config.snapshotWidth = NSNumber(value: Double(pixelWidth) / window.backingScaleFactor) }
         let image = try await webView.takeSnapshot(configuration: config)
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { throw URLError(.cannotDecodeContentData) }
         return cg
+    }
+
+    var plate: CGImage?
+    var plateKey = ""
+    var layer: CGImage?
+    var freezeKey = 0
+    var camera: [CGFloat] = []
+
+    func capture(_ t: Double) async throws -> CGImage {
+        guard options.tour else {
+            try await seek(t)
+            return try await snapshot()
+        }
+        guard let data = try await webView.callAsyncJavaScript("return await window.capture(t)", arguments: ["t": t], contentWorld: .page) as? [Any] else {
+            throw StillError.staging("tour")
+        }
+        if data.isEmpty {
+            camera = []
+            return try await snapshot(pixelWidth: 1920)
+        }
+        camera = data.prefix(6).map { CGFloat(($0 as! NSNumber).doubleValue) }
+        let key = data[6] as! String
+        if key != plateKey || plate == nil {
+            plate = try await snapshot(pixelWidth: 1920)
+            plateKey = key
+        }
+        let current = (data[7] as! NSNumber).intValue
+        if current == 0 || current != freezeKey || layer == nil {
+            layer = try await snapshot(x: 1920, width: 1240, height: 1000, pixelWidth: 3100)
+            freezeKey = current
+        }
+        return plate!
+    }
+
+    func composite(_ image: CGImage, in ctx: CGContext) {
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard !camera.isEmpty, let layer else { return }
+        let x = camera[0], y = camera[1], z = camera[2]
+        let left = camera[3], top = camera[4], radius = camera[5]
+        let crop = CGRect(x: left, y: 0, width: 1920 - left + radius, height: 1080 - top)
+        ctx.addPath(CGPath(roundedRect: crop, cornerWidth: radius, cornerHeight: radius, transform: nil))
+        ctx.clip()
+        ctx.draw(layer, in: CGRect(x: x - 100*z, y: 1080 - y - 900*z, width: 1240*z, height: 1000*z))
     }
 
     func draw(_ image: CGImage, into buffer: CVPixelBuffer) {
@@ -83,21 +128,27 @@ final class Renderer: NSObject, WKNavigationDelegate {
             bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         )!
-        ctx.interpolationQuality = .high
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        composite(image, in: ctx)
     }
 
     func writeStills() async throws {
         let dir = options.stillsDir ?? options.output.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for t in options.stills {
-            try await seek(t)
-            let image = try await snapshot()
+            let frame = try await capture(t)
+            let image = camera.isEmpty ? frame : compositedStill(frame)
             let rep = NSBitmapImageRep(cgImage: image)
             let file = dir.appendingPathComponent(String(format: "t%05.2f.png", t))
             try rep.representation(using: .png, properties: [:])?.write(to: file)
             print("still \(file.lastPathComponent)")
         }
+    }
+
+    func compositedStill(_ frame: CGImage) -> CGImage {
+        let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        composite(frame, in: ctx)
+        return ctx.makeImage()!
     }
 
     func writeVideo() async throws {
@@ -129,11 +180,15 @@ final class Renderer: NSObject, WKNavigationDelegate {
         writer.startSession(atSourceTime: .zero)
 
         let duration = try await webView.callAsyncJavaScript("return window.DURATION", contentWorld: .page) as? Double ?? 60
-        let frames = Int(duration * Double(options.fps))
+        let offset = options.firstFrame
+        let total = Int(duration * Double(options.fps))
+        let frames = options.frameCount ?? (total - offset)
+        guard offset >= 0, offset < total, frames > 0, frames <= total - offset else {
+            throw StillError.staging("frame range")
+        }
         let started = Date()
         for frame in 0..<frames {
-            try await seek(Double(frame) / Double(options.fps))
-            let image = try await snapshot()
+            let image = try await capture(Double(frame + offset) / Double(options.fps))
             while !input.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 2_000_000) }
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
