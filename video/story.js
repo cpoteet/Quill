@@ -1,6 +1,6 @@
 // The showcase story: everything the intro video, the site's stills, the seeded Studio site and the
 // live demo show. Bodies are WordPress block markup; images refer to Story.media by key through
-// {{media:<key>:id}} and {{media:<key>:src}}, which Story.resolve fills in (the stage with generated
+// {{media:<key>:id}} and {{media:<key>:src}}, which Story.resolve fills in (the stage with its own
 // photos, the seed script with uploaded attachments). Design: docs/superpowers/specs/2026-12-06-showcase-stage-design.md
 //
 // A classic script: other stage scripts read `Story` by bare identifier (a top-level const is not on
@@ -35,7 +35,7 @@ const Story = (() => {
   const doc = (...blocks) => blocks.join('\n\n')
   const FOOTNOTES = '<!-- wp:footnotes /-->'
 
-  // One per Photos.library entry, in order.
+  // Each has a photo, video/photos/<key>.webp (Photos.library, in this order).
   const media = [
     ['upper-basin', 'Upper basin at first light', 'Snow-streaked peaks above a still lake at first light', 'First light on the upper basin, from the saddle above our second camp.'],
     ['creek-forest', 'Creek forest', 'Pine forest along the creek on the first morning', 'The creek trail, an hour in.'],

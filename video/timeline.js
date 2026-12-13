@@ -327,6 +327,7 @@ function setupMedia() {
     const tile = document.createElement('div')
     tile.className = 'tile'
     if (item === DROP) tile.id = 'drop-tile'
+    tile.dataset.key = item.key
     const img = document.createElement('img')
     img.src = Photos.library[item.photo]
     img.alt = ''
@@ -341,15 +342,22 @@ function setupMedia() {
   $('#featured-img').src = Photos.library[DROP.photo]
 
   // The media inspector (stills only) describes the first tile, the one the media beat selects.
-  const item = DROP
+  showMediaDetails(DROP)
+}
+
+// The size of each photo --export-photos writes, as ByteCountFormatter .file shows it, for the photos a
+// still selects: high-meadow.png is 3,216,947 bytes and frozen-tarn.png 3,131,894.
+const MEDIA_SIZES = { 'high-meadow': '3.2 MB', 'frozen-tarn': '3.1 MB' }
+
+function showMediaDetails(item) {
+  if (!MEDIA_SIZES[item.key]) throw new Error(`no file size for ${item.key}`)
   $('#mi-title').textContent = item.title
   $('#mi-alt').textContent = item.alt
   $('#mi-caption').textContent = item.caption
   $('#mi-file').textContent = `${item.key}.png`
   $('#mi-url').textContent = `https://${Story.site.host}/wp-content/uploads/2026/10/${item.key}.png`
-  // The exported high-meadow.png is 3,612,121 bytes (ByteCountFormatter .file: 3.6 MB); uploaded on the
-  // post's date, while it is written.
-  $('#mi-size').textContent = '3.6 MB'
+  $('#mi-size').textContent = MEDIA_SIZES[item.key]
+  // Uploaded on the post's date, while it is written.
   $('#mi-date').textContent = 'Oct 9, 2026 at 6:12 PM'
 }
 
@@ -651,8 +659,8 @@ window.exportPhotos = async () => {
     img.src = Photos.library[media.photo]
     await img.decode()
     const canvas = document.createElement('canvas')
-    canvas.width = 2400
-    canvas.height = 1600
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
     return { key: media.key, png: canvas.toDataURL('image/png') }
   }))
@@ -711,6 +719,11 @@ window.stageStill = async name => {
   css($('#camera'), { transform: `translate(${-cx}px, ${-cy}px)` })
   css($('#window'), { opacity: '1', visibility: 'visible' })
   stillPanes(still)
+  if (still.mediaSelected) {
+    const item = Story.media.find(m => m.key === still.mediaSelected)
+    $$('#media-grid .tile').forEach(tile => tile.classList.toggle('selected', tile.dataset.key === item.key))
+    showMediaDetails(item)
+  }
 
   const caret = stillCaret(still.caret)
   EditorDriver.showSelection(null)

@@ -9,7 +9,7 @@ const DemoModel = (() => {
   const LISTS = ['posts', 'pages', 'drafts']
   const LEAD_LIMIT = 3
 
-  // The demo's media: the generated photos, with IDs from 1000 (the stage uses 900, the seed real attachments).
+  // The demo's media: the story's photos, with IDs from 1000 (the stage uses 900, the seed real attachments).
   function defaultLookup(story) {
     return key => {
       const item = story.media.find(m => m.key === key)

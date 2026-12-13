@@ -3,7 +3,7 @@
 
 // Generates the homepage's live demo, site/demo/, from three sources:
 //   video/demo/          the demo's own page, styles and scripts
-//   video/               the stage's window (#window in index.html), stage.css, symbols/, story.js, photos.js, stills.js
+//   video/               the stage's window (#window in index.html), stage.css, symbols/, photos/, story.js, photos.js, stills.js
 //   Sources/QuillKit/Resources/   the real editor.html and the scripts it loads
 // Every generated page gets a Content-Security-Policy <meta> straight after its charset, so nothing the
 // visitor pastes or types can reach another host. site/demo/ is committed and never edited by hand;
@@ -104,6 +104,9 @@ function build(outDir) {
   for (const name of STAGE_FILES) copyIn(path.join(VIDEO, name), name)
   for (const name of fs.readdirSync(path.join(VIDEO, 'symbols')).filter(n => n.endsWith('.svg')).sort()) {
     copyIn(path.join(VIDEO, 'symbols', name), `symbols/${name}`)
+  }
+  for (const name of fs.readdirSync(path.join(VIDEO, 'photos')).filter(n => n.endsWith('.webp')).sort()) {
+    copyIn(path.join(VIDEO, 'photos', name), `photos/${name}`)
   }
 
   write('editor/editor.html', withCSP(fs.readFileSync(path.join(RESOURCES, 'editor.html'), 'utf8'), CSP_EDITOR, 'editor.html'))

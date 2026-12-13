@@ -58,15 +58,12 @@ const handlers = {
   // (After the press that asked for it, which would otherwise close it again on its way to the document.)
   insertImage: () => setTimeout(openImagePicker),
   // A pasted or dropped image: Quill uploads it and swaps in the site's URL. Here nothing is uploaded, so
-  // the image keeps its own data URL, as if the upload had finished.
-  // The editor sends every data: image in the post with each paste, and the story's own photos are data:
-  // URLs too, so those keep their media IDs.
+  // the image keeps its own data URL, as if the upload had finished, with no media ID. (The story's own
+  // photos are files on the site, not data: URLs, so the editor never sends them here.)
   uploadPastedImages: ({ images }) => {
     for (const { token, dataURL } of images) {
-      const photo = Photos.library.indexOf(dataURL)
-      const id = photo >= 0 ? 1000 + photo : 0
-      if (token != null) editorWin.resolvePastedImage(token, dataURL, id)
-      else editorWin.insertImage(dataURL, id, '', null, '')
+      if (token != null) editorWin.resolvePastedImage(token, dataURL, 0)
+      else editorWin.insertImage(dataURL, 0, '', null, '')
     }
   },
 }

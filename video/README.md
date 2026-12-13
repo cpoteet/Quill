@@ -18,7 +18,7 @@ The original tour, stills and live demo draw their content from `story.js`: the 
 - `motion.js`: easing, keyframes and typing rhythm
 - `story.js`: the showcase content (see above)
 - `stills.js`: the five product images, each a window size, panes, moment, scroll and caret
-- `photos.js`: generated landscape images for the post and the media library
+- `photos/`, `photos.js`: the twelve photos for the post and the media library, one per `story.js` media item (1536 × 1024 WebP, named by its key)
 - `symbols/`: the window's SF Symbols, exported by `swift Scripts/export-symbol-icons.swift` (don't edit by hand; add a symbol to the script's stage list)
 - `preview.html`: scrubber for reviewing in a browser (serve the repo root; the `video` entry in `.claude/launch.json` does this, at `http://localhost:8770/video/preview.html#t=<seconds>`)
 - `render/`: Swift renderer (WKWebView snapshots → AVAssetWriter, synthesized UI sounds, music mix, mux; stills; photo export)
@@ -88,7 +88,7 @@ The homepage's hero is Quill's real editor, live, in this stage's window: `site/
 
 - **Sources** are in `demo/`: `window.html` (the page; the build puts the stage's `#window` at its marker), `demo.css`, `demo.js` (the controller and the stub for the app's side of the editor's bridge), `demo-model.js` (lists, Continue Writing, publishing, AI availability), `outline-model.js` (a port of `OutlineGeometry`) and `outline-panel.js` (the Outline pane).
 - **Preview** the homepage with it through the `site` launch entry, at `http://localhost:8771/` (the page alone: `/demo/window.html`).
-- **Build** with `node Scripts/build-live-demo.js` (from the repo root). It writes all of `site/demo/` from `demo/`, the stage (`index.html`'s `#window`, `stage.css`, `symbols/`, `story.js`, `photos.js`, `stills.js`) and `editor.html` with the scripts it loads. Never edit `site/demo/`; rebuild after changing any of those, including `story.js`. `./test.sh` fails when it is stale.
+- **Build** with `node Scripts/build-live-demo.js` (from the repo root). It writes all of `site/demo/` from `demo/`, the stage (`index.html`'s `#window`, `stage.css`, `symbols/`, `photos/`, `story.js`, `photos.js`, `stills.js`) and `editor.html` with the scripts it loads. Never edit `site/demo/`; rebuild after changing any of those, including `story.js`. `./test.sh` fails when it is stale.
 - **Nothing leaves the page.** Every generated page carries a Content-Security-Policy that allows only the site itself and `data:`/`blob:`, so a pasted link or remote image is blocked, not fetched. The policy also rules out `eval`, so the demo reaches the editor only through its `window.*` functions and the DOM.
 - **Tests:** `Scripts/test-live-demo-build.js` (the copy is fresh, the policies are in place), `test-live-demo-model.js` and `test-live-demo-outline.js` (ported from `OutlineModelTests.swift`), all in `./test.sh`. There is no automated browser test; the release checklist in `docs/testing-plan.md` ("The live demo in real browsers") covers Safari, Chrome and Firefox by hand.
 - **Fidelity:** `fidelity/demo-capture.swift` captures the demo's window at 2x in WebKit after a staging script, to compare with Quill (`fidelity/capture.md`, "The live demo").
@@ -108,7 +108,7 @@ studio create --path ~/Studio/quill-showcase --name "Slow Miles"
 studio start --path ~/Studio/quill-showcase --skip-browser --skip-log-details
 ```
 
-Export the photos (12 PNGs at 2400×1600, one per media item, into `out/photos/`), then seed:
+Export the photos (12 PNGs at 1536 × 1024, one per media item, into `out/photos/`), then seed:
 
 ```bash
 ./out/render .. out/photos --export-photos

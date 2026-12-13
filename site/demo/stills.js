@@ -74,7 +74,9 @@ const STILLS = {
 // The phone close-ups: each step's still, cropped to the part its step is about. All four share one
 // crop size, 600×560, so the steps show at one size on phones.
 STILLS.editorPhone = { ...STILLS.editor, file: 'blocks-view-phone', crop: [385, 92, 600, 560] }
-STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', crop: [576, 60, 600, 560] }
+// The media crop can't reach the grid's first column, so it selects a tile it shows (mediaSelected, a
+// Story.media key), and the inspector describes that one.
+STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', crop: [576, 60, 600, 560], mediaSelected: 'frozen-tarn' }
 STILLS.claudePhone = { ...STILLS.claude, file: 'evaluate-view-phone', crop: [586, 50, 600, 560] }
 STILLS.publishedPhone = { ...STILLS.published, file: 'published-view-phone', crop: [0, 0, 600, 560] }
 
