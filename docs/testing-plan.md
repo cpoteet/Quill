@@ -99,6 +99,7 @@ The homepage's live demo (`site/demo/`, `video/README.md`, "The live demo") has 
 - [ ] Outline: drag a block, ⌘-drag (Ctrl in Chrome and Firefox off a Mac) a heading with its section, and Delete Block from the right-click menu.
 - [ ] Evaluate shows the recorded review with its note; Make Shorter on the opening paragraph, then Accept; Make Shorter is disabled on any other paragraph.
 - [ ] Post Settings → Status → Published, then Publish: the toast, the row's meta and the status icon change.
+- [ ] On a computer without Apple's fonts (Windows, or Linux Chromium with a `FONTCONFIG_FILE` that doesn't map `-apple-system` to an installed font: `video/README.md`, "The live demo"): the window and the post are in Inter and code in IBM Plex Mono, and the Network tab shows them loading from `demo/fonts/`. On a Mac, nothing loads from `demo/fonts/`.
 - [ ] Save a local draft to WordPress: it moves to the top of Posts.
 - [ ] Reset brings back the untouched post.
 - [ ] Tab from "Watch the one-minute tour" reaches "Skip the live demo"; Esc in the editor moves focus to Reset.
