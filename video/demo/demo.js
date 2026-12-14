@@ -97,6 +97,35 @@ function hideHostless(w) {
   w.document.head.appendChild(style)
 }
 
+// The editor's fonts with the demo's stand-ins (fonts/fonts.css) before the generic family, so a computer
+// without Apple's fonts gets Inter and IBM Plex Mono rather than Segoe UI and Consolas. Each rule keeps
+// editor.html's own selector and list, so a Mac shows what Quill shows. editor.html isn't edited: the app
+// loads it too.
+const FONT_CSS = `
+  body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  :where(button, input, select, textarea) { font-family: inherit; }
+  #toolbar .tb-code-text, #toolbar .tb-inline-code, .heading-menu-key, #code-editor,
+  .ProseMirror pre.wp-block-preformatted { font-family: "SF Mono", Menlo, "IBM Plex Mono", monospace; }
+  .ProseMirror code { font-family: "SF Mono", "IBM Plex Mono", monospace; }
+`
+
+// Resolves once the stand-ins' @font-face rules are in, so document.fonts.ready covers them.
+function useStandInFonts(w) {
+  const doc = w.document
+  const link = doc.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = '../fonts/fonts.css'
+  const loaded = new Promise(resolve => {
+    link.onload = resolve
+    link.onerror = resolve
+  })
+  doc.head.appendChild(link)
+  const style = doc.createElement('style')
+  style.textContent = FONT_CSS
+  doc.head.appendChild(style)
+  return loaded
+}
+
 // Esc in the editor, with nothing of the editor's or the window's open to close, hands keyboard focus to
 // the homepage's Reset button, so the editor never traps a keyboard user. Whether one of the editor's
 // menus, bars or popovers was open is read before its own handlers run, since they close it on this very
@@ -629,6 +658,7 @@ async function start() {
   editorWin = await editorReady($('#editor-frame'))
   installBridge(editorWin)
   hideHostless(editorWin)
+  const fontsIn = useStandInFonts(editorWin)
   escapeToPage(editorWin.document)
   followTheme()
   DARK.addEventListener('change', () => {
@@ -655,6 +685,9 @@ async function start() {
   render()
 
   // The hero still's scroll: its block, less its offset (video/stills.js).
+  // The stand-in fonts change line breaks, so they load before the scroll is measured.
+  await fontsIn
+  await editorWin.document.fonts.ready
   await imagesLoaded(editorWin.document)
   await nextFrame(editorWin)
   const { block, offset } = STILLS.hero.scroll

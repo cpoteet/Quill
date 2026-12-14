@@ -2,7 +2,7 @@
 'use strict'
 
 // Generates the homepage's live demo, site/demo/, from three sources:
-//   video/demo/          the demo's own page, styles and scripts
+//   video/demo/          the demo's own page, styles and scripts, and fonts/ (stand-ins for Apple's fonts)
 //   video/               the stage's window (#window in index.html), stage.css, symbols/, photos/, story.js, photos.js, stills.js
 //   Sources/QuillKit/Resources/   the real editor.html and the scripts it loads
 // Every generated page gets a Content-Security-Policy <meta> straight after its charset, so nothing the
@@ -102,6 +102,7 @@ function build(outDir) {
     if (fs.existsSync(path.join(DEMO, name))) copyIn(path.join(DEMO, name), name)
   }
   for (const name of STAGE_FILES) copyIn(path.join(VIDEO, name), name)
+  for (const name of fs.readdirSync(path.join(DEMO, 'fonts')).sort()) copyIn(path.join(DEMO, 'fonts', name), `fonts/${name}`)
   for (const name of fs.readdirSync(path.join(VIDEO, 'symbols')).filter(n => n.endsWith('.svg')).sort()) {
     copyIn(path.join(VIDEO, 'symbols', name), `symbols/${name}`)
   }

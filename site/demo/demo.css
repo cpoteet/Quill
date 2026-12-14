@@ -6,6 +6,12 @@
 
 html, body { background: transparent; margin: 0; overflow: hidden; }
 
+/* Apple's system font where the computer has it (BlinkMacSystemFont is Chrome's name for it on a Mac),
+   Inter everywhere else (fonts/fonts.css), rather than the stage's Helvetica Neue, which Windows lacks.
+   Form controls take it too: a browser gives them its own UI font (Segoe UI on Windows) otherwise. */
+:root { --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif; }
+#window :where(button, input, select, textarea) { font-family: inherit; }
+
 #window {
   left: 48px;
   top: 48px;
