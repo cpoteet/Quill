@@ -272,15 +272,21 @@ final class Renderer: NSObject, WKNavigationDelegate {
                 cwebp.waitUntilExit()
                 guard cwebp.terminationStatus == 0 else { throw StillError.encode(webp.lastPathComponent) }
                 print("still \(webp.lastPathComponent)  \(image.width)×\(image.height)")
-                // A 1-pixel-per-point twin for the site's srcset, from the same 2x snapshot.
+                // A 1-pixel-per-point twin for the site's srcset, snapshotted again at that size so WebKit
+                // draws its text there. Shrinking the 2x image instead halves every stroke, which reads as
+                // grey, uneven type on the 100% and 125% screens this twin is for.
                 if (staged?["half"] as? Bool) == true {
+                    let small = try await snapshot(width: w, height: h, pixelWidth: w)
+                    guard small.width == w, small.height == h else { throw StillError.size(name, small.width, small.height) }
+                    let smallPNG = tmp.appendingPathComponent("\(file)-1x\(appearance.suffix).png")
+                    try NSBitmapImageRep(cgImage: small).representation(using: .png, properties: [:])?.write(to: smallPNG)
                     let half = dir.appendingPathComponent("\(file)-1x\(appearance.suffix).webp")
-                    let resize = Process()
-                    resize.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-                    resize.arguments = ["cwebp", "-quiet", "-q", "90", "-alpha_q", "100", "-resize", String(w), "0", png.path, "-o", half.path]
-                    try resize.run()
-                    resize.waitUntilExit()
-                    guard resize.terminationStatus == 0 else { throw StillError.encode(half.lastPathComponent) }
+                    let encode = Process()
+                    encode.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                    encode.arguments = ["cwebp", "-quiet", "-q", "90", "-alpha_q", "100", smallPNG.path, "-o", half.path]
+                    try encode.run()
+                    encode.waitUntilExit()
+                    guard encode.terminationStatus == 0 else { throw StillError.encode(half.lastPathComponent) }
                     print("still \(half.lastPathComponent)  \(w)×\(h)")
                 }
             }

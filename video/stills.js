@@ -12,8 +12,10 @@
 //   caret      [block, offset, nth textblock] or null
 //   (a block is a top-level child's index, or 'closing+N': the Nth block of the section the write beat types)
 //   extra      'change-bar': mark the paragraph Shorter rewrote, against the post as saved before it
-//   half       also write <file>-1x(-dark).webp at 1 pixel per point, for the site's srcset (the hero, which
-//              phones and narrower windows show at well under 1 pixel per point)
+//   half       also write <file>-1x(-dark).webp, drawn again at 1 pixel per point rather than shrunk from the
+//              2x one, for the site's srcset: the hero, which phones and narrower windows show at well under
+//              1 pixel per point, and the four steps, which a screen at 100% or 125% (most Windows laptops)
+//              shows at 0.8 or 1 device pixel per point
 //   crop       [x, y, width, height] in window points: write only that region of the window, at its full
 //              size, with no margin or shadow (the phone close-ups; a window can't be narrower than the
 //              app's own 900-point minimum, so a phone gets a detail of a real-size window instead)
@@ -38,6 +40,7 @@ const STILLS = {
     moment: 15.4,
     scroll: { block: 'closing', offset: 125 },
     caret: ['closing+2', 'end', 1],
+    half: true,
   },
   claude: {
     file: 'evaluate-view',
@@ -48,6 +51,7 @@ const STILLS = {
     moment: 35.5,
     scroll: { block: 7, offset: 30 },
     caret: null,
+    half: true,
   },
   media: {
     file: 'media-view',
@@ -58,6 +62,7 @@ const STILLS = {
     moment: 23.8,
     scroll: 'top',
     caret: null,
+    half: true,
   },
   published: {
     file: 'published-view',
@@ -68,16 +73,17 @@ const STILLS = {
     moment: 53.7,
     scroll: 'top',
     caret: null,
+    half: true,
   },
 }
 
 // The phone close-ups: each step's still, cropped to the part its step is about. All four share one
-// crop size, 600×560, so the steps show at one size on phones.
-STILLS.editorPhone = { ...STILLS.editor, file: 'blocks-view-phone', crop: [385, 92, 600, 560] }
+// crop size, 600×560, so the steps show at one size on phones. Phones are 2x and up, so no 1x twin.
+STILLS.editorPhone = { ...STILLS.editor, file: 'blocks-view-phone', half: false, crop: [385, 92, 600, 560] }
 // The media crop can't reach the grid's first column, so it selects a tile it shows (mediaSelected, a
 // Story.media key), and the inspector describes that one.
-STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', crop: [576, 60, 600, 560], mediaSelected: 'frozen-tarn' }
-STILLS.claudePhone = { ...STILLS.claude, file: 'evaluate-view-phone', crop: [586, 50, 600, 560] }
-STILLS.publishedPhone = { ...STILLS.published, file: 'published-view-phone', crop: [0, 0, 600, 560] }
+STILLS.mediaPhone = { ...STILLS.media, file: 'media-view-phone', half: false, crop: [576, 60, 600, 560], mediaSelected: 'frozen-tarn' }
+STILLS.claudePhone = { ...STILLS.claude, file: 'evaluate-view-phone', half: false, crop: [586, 50, 600, 560] }
+STILLS.publishedPhone = { ...STILLS.published, file: 'published-view-phone', half: false, crop: [0, 0, 600, 560] }
 
 if (typeof module !== 'undefined') module.exports = STILLS
