@@ -49,7 +49,7 @@ Sizes are each still's `points` in `stills.js`. Move the pointer out of the wind
 
 | Still | Window | State |
 |---|---|---|
-| `hero` | 1040×680 | Posts; open **Above the Tree Line** (the showcase site's draft); editor scrolled so the Tabs block sits near the top; no caret (click nothing in the editor). |
+| `hero` | 1040×680 | Posts; open **Above the Tree Line** (the showcase site's draft); editor scrolled so the "Three days on the loop" heading sits near the top; no caret (click nothing in the editor). |
 | `editor` | 1290×710 | Drafts; open the local draft; scroll to the end, click right after "seems sensible." in the Accordion's panel (the settings row shows), scroll up until the gallery thumbnails are just below the toolbar; burst, `pick on`. |
 | `claude` | 1094×663 | Sidebar hidden; the post at "By the numbers" with the table; Evaluate finished. Needs an Evaluate run on Chris's API key, with his approval (and it gives the text Task 6 records). |
 | `offline` | 1186×652 | Drafts; the local draft. **Save it once first (⌘S):** a draft inserted into `drafts.db` shows no change bars until Quill itself has saved it. Then triple-click the first paragraph and type `Story.ai.shorter.result`; scroll so the paragraph sits about 30 points below the toolbar; pointer out; burst, `pick off`. The change bar shows beside the paragraph. |

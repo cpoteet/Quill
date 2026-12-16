@@ -28,7 +28,7 @@ const STILLS = {
     sidebar: 'posts',
     inspector: null,
     moment: 42.7,
-    scroll: { block: 4, offset: 24 },
+    scroll: { block: 3, offset: 24 },
     caret: null,
     half: true,
   },

@@ -16,7 +16,7 @@ Geometry now matches to within about 2 pt nearly everywhere: window chrome, side
 
 ## hero (`hero-editor`)
 
-- Scroll is a few points higher than the capture (the reference shows the bottom of "Three days on the loop" under the toolbar); the stage puts the Tabs block right under the toolbar on purpose.
+- The stage is scrolled higher up the post than the capture, so the whole "Three days on the loop" heading shows above the Tabs block; the reference was captured before that change and shows only the bottom of the heading.
 - Nothing else beyond the list above.
 
 ## editor (`blocks-view`)
