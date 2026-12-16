@@ -6,7 +6,8 @@
 //   video/               the stage's window (#window in index.html), stage.css, symbols/, photos/, story.js, photos.js, stills.js
 //   Sources/QuillKit/Resources/   the real editor.html and the scripts it loads
 // Every generated page gets a Content-Security-Policy <meta> straight after its charset, so nothing the
-// visitor pastes or types can reach another host. site/demo/ is committed and never edited by hand;
+// visitor pastes or types can reach another host. The editor's page also gets a color-scheme <meta>
+// (COLOR_SCHEME, below). site/demo/ is committed and never edited by hand;
 // Scripts/test-live-demo-build.js fails when it is stale. Design: docs/superpowers/plans/2026-12-07-live-demo.md
 //
 //   node Scripts/build-live-demo.js [outDir]     (default site/demo)
@@ -34,14 +35,20 @@ const EDITOR_SCRIPTS = ['tiptap-bundle.js', 'marked-bundle.js', 'editor-transfor
 const STAGE_ONLY = ['#media-preview', '#btn-back', '#upload-pill', '#drag-ghost', '#pointer']
 
 const CHARSET = '<meta charset="utf-8">'
+// The demo's editor has its own dark styles, but editor.html, which the app also loads, doesn't declare them.
+// Safari's Adaptive Dark Mode (27.3) leaves pages that declare them alone, and doesn't say whether a page's
+// declaration covers its iframes, so the editor gets its own. It also makes its scrollbar follow Dark.
+const COLOR_SCHEME = '<meta name="color-scheme" content="light dark">'
 
-function withCSP(html, csp, name) {
+// The page with its CSP, and then any other tags, on their own lines straight after the charset.
+function withCSP(html, csp, name, ...tags) {
   const at = html.indexOf(CHARSET)
   if (at < 0 || html.indexOf(CHARSET, at + 1) >= 0) throw new Error(`${name}: expected exactly one ${CHARSET}`)
   const lineStart = html.lastIndexOf('\n', at) + 1
   const indent = html.slice(lineStart, at)
   const end = at + CHARSET.length
-  return `${html.slice(0, end)}\n${indent}<meta http-equiv="Content-Security-Policy" content="${csp}">${html.slice(end)}`
+  const added = [`<meta http-equiv="Content-Security-Policy" content="${csp}">`, ...tags]
+  return html.slice(0, end) + added.map(tag => `\n${indent}${tag}`).join('') + html.slice(end)
 }
 
 // The stage's #window with the video-only parts removed and the demo's slots added.
@@ -110,7 +117,7 @@ function build(outDir) {
     copyIn(path.join(VIDEO, 'photos', name), `photos/${name}`)
   }
 
-  write('editor/editor.html', withCSP(fs.readFileSync(path.join(RESOURCES, 'editor.html'), 'utf8'), CSP_EDITOR, 'editor.html'))
+  write('editor/editor.html', withCSP(fs.readFileSync(path.join(RESOURCES, 'editor.html'), 'utf8'), CSP_EDITOR, 'editor.html', COLOR_SCHEME))
   for (const name of EDITOR_SCRIPTS) copyIn(path.join(RESOURCES, name), `editor/${name}`)
 
   return written.sort()

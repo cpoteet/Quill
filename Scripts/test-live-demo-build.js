@@ -41,13 +41,16 @@ test('site/demo matches a fresh build', () => {
   }
 })
 
-test('editor copy is the source plus one CSP line', () => {
+test('editor copy is the source plus its CSP and color-scheme lines', () => {
   const copy = fs.readFileSync(path.join(SITE_DEMO, 'editor/editor.html'), 'utf8')
   const source = fs.readFileSync(path.join(ROOT, 'Sources/QuillKit/Resources/editor.html'), 'utf8')
   const lines = copy.split('\n')
-  const without = lines.filter(line => line.trim() !== meta(CSP_EDITOR))
-  assert.equal(lines.length - without.length, 1, 'exactly one CSP line')
-  assert.equal(without.join('\n'), source)
+  const at = lines.findIndex(line => line.trim() === meta(CSP_EDITOR))
+  assert.ok(at > 0, 'has its CSP line')
+  assert.equal(lines[at + 1].trim(), '<meta name="color-scheme" content="light dark">', 'color-scheme follows the CSP')
+  assert.equal(copy.split('name="color-scheme"').length, 2, 'declared once: if editor.html gains its own, drop the build script\'s')
+  lines.splice(at, 2)
+  assert.equal(lines.join('\n'), source)
 })
 
 test('every generated html page carries its CSP', () => {

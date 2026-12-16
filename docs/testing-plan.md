@@ -40,7 +40,7 @@ This document covers how to run every test, the manual checklists to run before 
 22. **JS fixture validity sweep** — `node --test Scripts/test-fixture-validity.js` (same validator, over every fixture)
 23. **JS click seat tests** — `node --test Scripts/test-click-seat.js` (`click-seat.js` in pure Node, `_seatForPress` and real dispatched mouse events in jsdom against a stubbed view)
 24. **JS showcase story tests** — `node --test Scripts/test-showcase-story.js` (`video/story.js`, the intro video's and the site's showcase content, loaded in the editor and checked by WordPress's validator)
-25. **JS live demo build tests** — `node --test Scripts/test-live-demo-build.js` (`site/demo/` equals a fresh `node Scripts/build-live-demo.js`, the editor copy is the source plus one Content-Security-Policy line, every generated page carries its policy and no `eval(`, and the window has none of the stage's video-only parts)
+25. **JS live demo build tests** — `node --test Scripts/test-live-demo-build.js` (`site/demo/` equals a fresh `node Scripts/build-live-demo.js`, the editor copy is the source plus its Content-Security-Policy line and its `color-scheme` line, every generated page carries its policy and no `eval(`, and the window has none of the stage's video-only parts)
 26. **JS live demo model tests** — `node --test Scripts/test-live-demo-model.js` (`video/demo/demo-model.js`: the demo's lists, Continue Writing by `Masthead.leads`, opening from the masthead, the publish button, saves and toasts, the inspector, AI availability)
 27. **JS live demo outline tests** — `node --test Scripts/test-live-demo-outline.js` (`video/demo/outline-model.js`, ported test for test from `OutlineModelTests.swift`, and `outline-panel.js`'s glyphs against the editor grip's)
 
