@@ -117,6 +117,17 @@ public struct QuillApp: App {
                 .disabled(!appState.editorIsMounted)
             }
             CommandGroup(replacing: .saveItem) {
+                // Replacing .saveItem also removed the window's Close, so ⌘W is free. Clearing the
+                // selection is what ⌘-clicking the sidebar row does: the editor's onDisappear
+                // saves the post as switching to another item would.
+                Button(appState.selectedItem?.isPage == true ? "Close Page" : "Close Post") {
+                    appState.selectedItem = nil
+                }
+                .keyboardShortcut("w", modifiers: .command)
+                .disabled(appState.selectedItem == nil)
+
+                Divider()
+
                 Button("Save") {
                     appState.triggerSave = true
                 }

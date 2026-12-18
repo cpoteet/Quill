@@ -975,6 +975,7 @@ window's licence link all point at `quill.siolon.com`, which is published from
 **Menu commands**
 - [ ] File → New Post (⌘N) and New Page (⌘⇧N) each create a local draft in the right section, from any section including Media.
 - [ ] File → New Media… (⌘⌥N) opens the file picker and does not create a post.
+- [ ] File → **Close Post** (⌘W) reads Close Page with a page open and is greyed out with nothing open. On an edited post it closes to the start page, and reopening the post shows the edit, as switching to another item would.
 - [ ] Edit → **Paste as Markdown** (⌘⇧V) converts Markdown on the clipboard into real blocks (a heading stays a heading, a list stays a list). Plain ⌘V in the same spot is unaffected and still pastes normally.
 - [ ] Edit → Find… (⌘F) opens the find bar; File → Save (⌘S) and Publish (⌘⇧P) match the buttons in the editor.
 - [ ] In Media, and with no post selected, Edit → Paste as Markdown and the Find and Move submenus are greyed out; open a post afterwards → all work at the first try, and Edit → Move lists Block Up and Block Down, a divider, then Section Up and Section Down (greyed out unless a heading is selected in the focused Outline).

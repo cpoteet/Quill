@@ -60,6 +60,13 @@ public enum PostItem: Identifiable, Hashable {
         return false
     }
 
+    public var isPage: Bool {
+        switch self {
+        case .remote(let p): return p.type == "page"
+        case .local(let d): return d.type == "page"
+        }
+    }
+
     public var title: String {
         switch self {
         case .remote(let p): return p.title.rendered.isEmpty ? "Untitled" : p.title.decodedTitle

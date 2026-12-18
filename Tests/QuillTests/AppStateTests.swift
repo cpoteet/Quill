@@ -49,6 +49,13 @@ private func makeDraft(id: Int64 = 1, title: String = "Draft Title", type: Strin
         #expect(try PostItem.remote(makePost(title: "")).title == "Untitled")
     }
 
+    @Test func isPageFollowsTheItemsType() throws {
+        #expect(try PostItem.remote(makePost(type: "page")).isPage)
+        #expect(try !PostItem.remote(makePost(type: "post")).isPage)
+        #expect(PostItem.local(makeDraft(type: "page")).isPage)
+        #expect(!PostItem.local(makeDraft(type: "post")).isPage)
+    }
+
     @Test func localDraftTitleUsesDraftTitle() {
         #expect(PostItem.local(makeDraft(title: "My Draft")).title == "My Draft")
     }
