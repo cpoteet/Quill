@@ -254,6 +254,27 @@ describe('window.insertMarkdown', () => {
     assert.equal(html.slice(html.indexOf('<p>next para')), '<p>next para</p><ul><li><p>item</p></li></ul>')
   })
 
+  // <b> alone starts a paragraph, not a raw HTML block, so its leak took another route to the blocks after it.
+  test('an unclosed tag in a line of text stops at the end of its block', () => {
+    for (const [text, html] of [
+      ['x <b>open\n\nafter', '<p>x <strong>open</strong></p><p>after</p>'],
+      ['## x <b>open\n\nafter', '<h2>x <strong>open</strong></h2><p>after</p>'],
+      ['- x <b>open\n- next\n\nafter', '<ul><li><p>x <strong>open</strong></p></li><li><p>next</p></li></ul><p>after</p>'],
+      ['**x <i>open** more\n\nafter', '<p><strong>x <em>open</em></strong><em> more</em></p><p>after</p>'],
+      ['use `<b>` here\n\nafter', '<p>use <code>&lt;b&gt;</code> here</p><p>after</p>'],
+    ]) {
+      md(text)
+      assert.equal(editor.getHTML().replace(/<([uo]l|h2) [^>]*>/g, '<$1>'), html, text)
+    }
+  })
+
+  test('a tag closed in a later paragraph still covers both', () => {
+    md('<b>one\n\ntwo</b> three')
+    assert.equal(editor.getHTML(), '<p><strong>one</strong></p><p><strong>two</strong> three</p>')
+    md('<b>one\n\ntwo\n\n</b>')
+    assert.match(editor.getHTML(), /<strong>one<\/strong>.*<strong>two<\/strong>/)
+  })
+
   test('an empty line in the middle is replaced too', () => {
     editor.commands.setContent('<p>Intro</p><p></p><p>Outro</p>')
     editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 1)
@@ -393,6 +414,148 @@ describe('window.insertMarkdown', () => {
     editor.commands.focus('end')
     win.insertMarkdown('## Added')
     assert.equal(doc(), 'paragraph("existing") | heading("Added")')
+  })
+})
+
+describe('footnotes in Paste as Markdown', () => {
+  function md(text, start = '<p></p>') {
+    win.setContent(start, '[]')
+    editor.commands.focus('end')
+    return win.insertMarkdown(text)
+  }
+  function saved() {
+    win.syncContentToSwift()
+    return { content: sentToSwift.at(-1), notes: JSON.parse(win.getFootnotes()) }
+  }
+  const markerIds = content => [...content.matchAll(/data-fn="([^"]+)"/g)].map(m => m[1])
+  const noteTexts = () => saved().notes.map(n => n.content)
+
+  test('a marker and its note become a WordPress footnote, the link in the note kept', () => {
+    assert.equal(md('Using Duet[^1] today.\n\n[^1]: Not [my app](https://example.com/duet), *really*.'), 'ok')
+    assert.equal(doc(), 'paragraph("Using Duet",MARKER," today.") | footnotesList(footnoteItem("Not ","my app",", ","really","."))')
+    const { content, notes } = saved()
+    assert.deepEqual(notes.map(n => n.id), markerIds(content))
+    assert.match(notes[0].content, /^Not <a [^>]*href="https:\/\/example\.com\/duet"[^>]*>my app<\/a>, <em>really<\/em>\.$/)
+    assert.match(content, /<!-- wp:footnotes \/-->\s*$/)
+    assert.deepEqual(problems(content), [], content)
+  })
+
+  test('a note marked would read as a link definition is still a note', () => {
+    md('One[^1] two[^2] three[^3].\n\n[^1]: https://example.com\n[^2]: Ibid.\n[^3]: See "x"')
+    const notes = noteTexts()
+    assert.match(notes[0], /https:\/\/example\.com/)
+    assert.deepEqual(notes.slice(1), ['Ibid.', 'See "x"'])
+  })
+
+  test('notes are ordered by their markers, with word labels in any case', () => {
+    md('A[^Beta] b[^alpha].\n\n[^alpha]: first written\n\n[^beta]: second written')
+    assert.deepEqual(noteTexts(), ['second written', 'first written'])
+  })
+
+  test('a note directly under a line of text, or between two paragraphs, is lifted out', () => {
+    md('One[^1].\n[^1]: note\n\nTwo.')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("Two.") | footnotesList(footnoteItem("note"))')
+  })
+
+  test('a note over several lines and paragraphs becomes lines of one note', () => {
+    md('One[^1].\n\n[^1]: first\n    still first\n\n    second **para**\n\nAfter.')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("After.") | footnotesList(footnoteItem("first still first",BR,"second ","para"))')
+  })
+
+  test('a marker used twice gives each its own note', () => {
+    md('One[^1] two[^1].\n\n[^1]: note')
+    const { content, notes } = saved()
+    assert.deepEqual(notes.map(n => n.content), ['note', 'note'])
+    assert.equal(new Set(markerIds(content)).size, 2)
+  })
+
+  test('a marker with no note and a note with no marker stay as written', () => {
+    md('One[^1] two[^nope].\n\n[^1]: note\n\n[^spare]: https://example.com')
+    assert.match(doc(), /^paragraph\("One",MARKER," two\[\^nope\]\."\) \| paragraph\("\[\^spare\]: ".*https:\/\/example\.com"\) \| footnotesList\(footnoteItem\("note"\)\)$/)
+  })
+
+  test('markers in code, and escaped ones, stay literal', () => {
+    md('Real[^1], `code[^1]`, <code>html[^1]</code>, \\[^1].\n\n```\nfence[^1]\n[^1]: in fence\n```\n\n[^1]: note')
+    assert.equal(doc(), 'paragraph("Real",MARKER,", ","code[^1]",", ","html[^1]",", [^1].") | codeBlock("fence[^1]\\n[^1]: in fence") | footnotesList(footnoteItem("note"))')
+  })
+
+  test('a marker inside a note stays text, and so does the note only it names', () => {
+    md('One[^1].\n\n[^1]: see[^2]\n\n[^2]: other')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("[^2]: other") | footnotesList(footnoteItem("see[^2]"))')
+  })
+
+  test('pasted into the middle of a post, the notes go to the end', () => {
+    win.setContent('<p>Intro</p><p></p><p>Outro</p>', '[]')
+    editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 1)
+    win.insertMarkdown('Mid[^1].\n\n[^1]: note')
+    assert.equal(doc(), 'paragraph("Intro") | paragraph("Mid",MARKER,".") | paragraph("Outro") | footnotesList(footnoteItem("note"))')
+  })
+
+  test('notes join a post\'s own footnotes in marker order, and one undo removes them', () => {
+    win.setContent('<p></p><p>Old<sup data-fn="old" class="fn"><a href="#old">1</a></sup></p><!-- wp:footnotes /-->', JSON.stringify([{ id: 'old', content: 'old note' }]))
+    const before = doc()
+    editor.commands.setTextSelection(1)
+    win.insertMarkdown('New[^1].\n\n[^1]: new note')
+    assert.deepEqual(noteTexts(), ['new note', 'old note'])
+    editor.commands.undo()
+    assert.equal(doc(), before)
+    editor.commands.redo()
+    assert.deepEqual(noteTexts(), ['new note', 'old note'])
+  })
+
+  test('the same Markdown pasted twice keeps every id unique', () => {
+    md('One[^1].\n\n[^1]: note')
+    editor.commands.setTextSelection(1)
+    win.insertMarkdown('Two[^1].\n\n[^1]: note')
+    const { content, notes } = saved()
+    assert.equal(new Set(markerIds(content)).size, 2)
+    assert.deepEqual(notes.map(n => n.content), ['note', 'note'])
+  })
+
+  test('markers in headings, lists, quotes and tables keep their notes', () => {
+    md('# H[^1]\n\n- item[^2]\n\n> quote[^3]\n\n| a[^4] |\n|---|\n| b |\n\n[^1]: n1\n[^2]: n2\n[^3]: n3\n[^4]: n4')
+    assert.deepEqual(noteTexts(), ['n1', 'n2', 'n3', 'n4'])
+  })
+
+  test('text or a table pasted into a table cell keeps its notes', () => {
+    for (const text of ['x[^1]\n\ny\n\n[^1]: note', '| x[^1] |\n|---|\n| y |\n\n[^1]: note']) {
+      win.setContent('<table><tbody><tr><td></td><td>b</td></tr></tbody></table><p>after</p>', '[]')
+      let cell
+      editor.state.doc.descendants((n, pos) => { if (cell === undefined && /^table(Cell|Header)$/.test(n.type.name)) cell = pos })
+      editor.commands.setTextSelection(cell + 2)
+      win.insertMarkdown(text)
+      assert.equal((doc().match(/table\(/g) || []).length, 1, doc())
+      assert.match(doc(), /MARKER.*\| paragraph\("after"\) \| footnotesList\(footnoteItem\("note"\)\)$/)
+    }
+  })
+
+  test('an unclosed tag in a note does not reach the text after it', () => {
+    md('One[^1].\n\n[^1]: x <b>open\n\nafter')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("after") | footnotesList(footnoteItem("x ","open"))')
+    assert.match(editor.getHTML(), /<p>after<\/p>/)
+  })
+
+  test('a marker beside an image, or alone on its line, is kept', () => {
+    md('![pic](https://example.com/p.jpg)[^1]\n\n[^2]\n\n[^1]: Photo credit\n[^2]: Alone')
+    assert.equal(doc(), 'image() | paragraph(MARKER) | paragraph(MARKER) | footnotesList(footnoteItem("Photo credit"),footnoteItem("Alone"))')
+  })
+
+  test('a link definition under a note still defines its link', () => {
+    md('See [site][s][^1].\n\n[^1]: Ibid.\n[s]: https://example.com')
+    assert.equal(doc(), 'paragraph("See ","site",MARKER,".") | footnotesList(footnoteItem("Ibid."))')
+  })
+
+  test('a long document is not searched again for notes at every block', () => {
+    const [note] = win.markdownFootnoteExtensions()
+    const long = 'Short words here.\n\n' + 'x'.repeat(1000) + '\n[^1]: note'
+    assert.equal(note.start(long), undefined)
+    assert.equal(note.start('One\n[^1]: note\n\nTwo'), 3)
+  })
+
+  test('raw HTML in a note is cleaned', () => {
+    md('One[^1].\n\n[^1]: a <img src="https://example.com/a.jpg" onerror="window.__pwned = 1" alt="pic"><script>window.__pwned = 1</script> b')
+    assert.equal(win.__pwned, undefined)
+    assert.doesNotMatch(JSON.stringify(saved().notes), /onerror|script|pwned/)
   })
 })
 

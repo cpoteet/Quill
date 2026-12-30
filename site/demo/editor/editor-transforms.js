@@ -1766,6 +1766,109 @@ function dropForeignAttachmentIds(root, siteURL) {
   })
 }
 
+// Footnotes in Paste as Markdown: docs/paste.md, "Markdown footnotes".
+const MD_NOTE_START = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)/
+// What ends a note's text on the line after it, when no blank line does.
+const MD_NOTE_BREAK = /^ {0,3}(?:#{1,6}(?:\s|$)|>|[-*+]\s|\d{1,9}[.)]\s|`{3}|~{3}|\[[^\]]+\]:|([-*_])(?:[ \t]*\1){2,}[ \t]*$)/
+
+function readMarkdownNote(src) {
+  const start = MD_NOTE_START.exec(src)
+  if (!start) return null
+  const lines = src.split('\n')
+  const body = [start[2]]
+  let end = 1
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (!line.trim()) continue
+    const indented = /^(?: {4}|\t)/.test(line)
+    if (!indented && (i > end || MD_NOTE_BREAK.test(line))) break
+    while (end < i) { body.push(''); end++ }
+    body.push(indented ? line.replace(/^(?: {4}|\t)/, '') : line)
+    end = i + 1
+  }
+  const text = body.join('\n').trim()
+  return text ? { label: start[1], text, raw: lines.slice(0, end).join('\n') } : null
+}
+
+// One set per parse: it remembers which notes that Markdown defines.
+function markdownFootnoteExtensions() {
+  const escape = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+  const defined = new Set()
+  return [{
+    name: 'footnoteText',
+    level: 'block',
+    start(src) {
+      const blank = src.indexOf('\n\n')
+      return /\n {0,3}\[\^[^\]\s]+\]:/.exec(blank === -1 ? src : src.slice(0, blank))?.index
+    },
+    tokenizer(src) {
+      const note = readMarkdownNote(src)
+      if (!note) return undefined
+      defined.add(note.label.toLowerCase())
+      return { type: 'footnoteText', raw: note.raw, label: note.label, tokens: this.lexer.blockTokens(note.text, []) }
+    },
+    renderer(token) {
+      return `<section data-md-note="${escape(token.label)}">${this.parser.parse(token.tokens)}</section>\n`
+    },
+  }, {
+    name: 'footnoteMarker',
+    level: 'inline',
+    start(src) { return src.indexOf('[^') },
+    tokenizer(src) {
+      const marker = /^\[\^([^\]\s]+)\]/.exec(src)
+      // A marker in a link, an image's alt text or HTML code stays text: none can hold a footnote.
+      if (!marker || this.lexer.state.inLink || this.lexer.state.inRawBlock || !defined.has(marker[1].toLowerCase())) return undefined
+      return { type: 'footnoteMarker', raw: marker[0], label: marker[1] }
+    },
+    renderer(token) { return `<sup data-md-marker="${escape(token.label)}"></sup>` },
+  }]
+}
+
+// Returns { html, notes }: each marker as Quill's own with an id from makeId, and the HTML of each id's note.
+function liftMarkdownFootnotes(html, makeId, doc) {
+  if (!doc && typeof document !== 'undefined') doc = inertDocument()
+  const root = doc.createElement('div')
+  root.innerHTML = html
+  const bodies = new Map()
+  const spare = []
+  const key = (el, attr) => el.getAttribute(attr).toLowerCase()
+  const sections = Array.from(root.querySelectorAll('section[data-md-note]'))
+  const literal = marker => marker.replaceWith(doc.createTextNode(`[^${marker.getAttribute('data-md-marker')}]`))
+  root.querySelectorAll('section[data-md-note] sup[data-md-marker]').forEach(literal)
+  const used = new Set(Array.from(root.querySelectorAll('sup[data-md-marker]'), m => key(m, 'data-md-marker')))
+  for (const section of sections) {
+    const label = key(section, 'data-md-note')
+    if (used.has(label) && !bodies.has(label)) bodies.set(label, section)
+    else spare.push(section)
+  }
+  for (const section of spare) {
+    let first = section.firstElementChild
+    if (!first || first.tagName !== 'P') {
+      first = doc.createElement('p')
+      section.prepend(first)
+    }
+    first.prepend(`[^${section.getAttribute('data-md-note')}]: `)
+    unwrapElement(section)
+  }
+  bodies.forEach(section => section.remove())
+  const notes = new Map()
+  root.querySelectorAll('sup[data-md-marker]').forEach(marker => {
+    const section = bodies.get(key(marker, 'data-md-marker'))
+    if (!section) return literal(marker)
+    const id = makeId()
+    notes.set(id, section.innerHTML)
+    const link = doc.createElement('a')
+    link.setAttribute('href', '#' + id)
+    // The cleanup drops a paragraph with no text; the editor draws the number itself.
+    link.textContent = `[^${marker.getAttribute('data-md-marker')}]`
+    marker.removeAttribute('data-md-marker')
+    marker.setAttribute('data-fn', id)
+    marker.className = 'fn'
+    marker.append(link)
+  })
+  return { html: root.innerHTML, notes }
+}
+
 function cleanPastedHTML(html, doc, { keepEdges = false, inline = false, siteURL = '' } = {}) {
   if (!doc && typeof document !== 'undefined') doc = inertDocument()
   const root = doc.createElement('div')

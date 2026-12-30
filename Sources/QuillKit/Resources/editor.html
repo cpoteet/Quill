@@ -8399,17 +8399,51 @@
     // an ordinary ⌘V behaves exactly as it did before this function existed.
     //
     // Returns a status string; EditorCoordinator turns a non-'ok' result into a toast.
-    // A raw HTML block in Markdown that leaves a <b> or <a> open made every block after it bold or
-    // a link, as one unclosed tag does in a post (closeLeakingTags), and left the empty line the
-    // paste landed on behind. Each block of raw HTML is closed off on its own; inline tags are
-    // separate tokens that open and close across text, so only block tokens are touched.
-    // Closers only, never a DOM round trip: a blank line can split one table across two tokens.
+    // Unclosed tags in the source: docs/paste.md, "Paste as Markdown with raw HTML".
     function _closeRawHTMLBlock(token) {
       if (token.type !== 'html' || !token.block || !LEAKING_INLINE_TAG.test(token.text)) return
       const closers = leakingTagClosers(token.text)
       if (!closers) return
       const body = token.text.replace(/\s*$/, '')
       token.text = body + closers + token.text.slice(body.length)
+    }
+
+    function _markdownToHTML(text) {
+      const parser = new MarkedBundle.Marked({ gfm: true, extensions: markdownFootnoteExtensions() })
+      const tokens = parser.lexer(text)
+      const inlineTags = list => list.flatMap(t => (t.type === 'html' ? [t.raw] : t.tokens ? inlineTags(t.tokens) : []))
+      const open = []
+      parser.walkTokens(tokens, token => {
+        _closeRawHTMLBlock(token)
+        const isLine = ['paragraph', 'heading', 'text'].includes(token.type) && token.tokens
+        const isRawBlock = token.type === 'html' && token.block
+        if (!isLine && !isRawBlock) return
+        for (const tag of isLine ? inlineTags(token.tokens) : token.text.match(/<\/?[a-z]+/gi) || []) {
+          const [, closing, name] = /^<(\/?)([a-z]+)/i.exec(tag) || []
+          if (!name || !LEAKING_INLINE_TAG.test(`<${name}>`)) continue
+          const at = open.findLastIndex(o => o.name === name.toLowerCase())
+          if (!closing) open.push({ name: name.toLowerCase(), block: token, isLine })
+          else if (at !== -1) open.splice(at, 1)
+        }
+      })
+      for (const { name, block, isLine } of open.reverse()) {
+        if (isLine) block.tokens.push({ type: 'html', block: false, raw: `</${name}>`, text: `</${name}>` })
+      }
+      return parser.parser(tokens)
+    }
+
+    // FootnoteSync reads _removedFootnotes when a marker arrives; docs/paste.md, "Markdown footnotes".
+    function _offerFootnotes(notes) {
+      notes.forEach((html, id) => {
+        const list = inertDocument().createElement('div')
+        list.innerHTML = '<ol class="wp-block-footnotes"><li></li></ol>'
+        const item = list.querySelector('li')
+        item.id = id
+        // The empty paragraph makes a lone paragraph or table lines too, which _asCellLines leaves whole.
+        item.innerHTML = _asCellLines(cleanPastedHTML(html, undefined, { inline: true }) + '<p></p>')
+        const parsed = editor.schema.cached.domParser.parse(list, { preserveWhitespace: false })
+        parsed.descendants(node => { if (node.type.name === 'footnoteItem') _removedFootnotes.set(id, node) })
+      })
     }
 
     window.insertMarkdown = (text) => {
@@ -8422,9 +8456,9 @@
       if (editor.isActive('codeBlock')) return 'code-block'
       _trimSelectionOffNextBlock()
 
-      let html
+      let html, notes
       try {
-        html = MarkedBundle.marked.parse(text, { gfm: true, walkTokens: _closeRawHTMLBlock })
+        ;({ html, notes } = liftMarkdownFootnotes(_markdownToHTML(text), () => 'fn-' + crypto.randomUUID()))
       } catch {
         return 'parse-error'
       }
@@ -8432,6 +8466,7 @@
       // Raw HTML in the source, task-list checkboxes, column alignment and <p>-wrapped images: docs/paste.md.
       let clean = cleanPastedHTML(html)
       if (!clean) return 'empty'
+      _offerFootnotes(notes)
       if (_inTableCell(editor.state.selection.$from)) {
         clean = _asCellLines(clean)
         // A table on its own fills the grid from this cell, as the same table pasted as HTML does;
