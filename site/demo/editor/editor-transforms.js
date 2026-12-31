@@ -1617,6 +1617,8 @@ const FOOTNOTES_DELIMITER = /<!--\s*wp:footnotes(?:\s+\{[\s\S]*?\})?\s*\/-->/g
 // Returns { content, footnotes, found } -- the list swapped for the delimiter (or dropped
 // beside an existing one), the bodies to store in meta, and whether there was a list.
 function extractFootnotes(html, doc) {
+  // Only a numeric character reference could spell the class any other way.
+  if (!/wp-block-footnotes|&#/.test(html || '')) return { content: html || '', footnotes: [], found: false }
   doc = doc || inertDocument()
   const div = doc.createElement('div')
   div.innerHTML = html || ''
@@ -1658,6 +1660,7 @@ function extractFootnotes(html, doc) {
 // meta has none. With no markers either, the bare delimiter stays, and
 // wrapUnsupportedBlocks preserves it as a card.
 function inlineFootnotes(html, footnotes, doc) {
+  if (!(html || '').includes('wp:footnotes')) return html || ''
   doc = doc || inertDocument()
   const div = doc.createElement('div')
   div.innerHTML = html || ''

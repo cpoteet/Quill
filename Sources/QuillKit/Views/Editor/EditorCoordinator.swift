@@ -82,6 +82,7 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
     var onContentChange: (String) -> Void
     var onReady: () -> Void
     weak var webView: WKWebView?
+    weak var handle: EditorHandle?
     var onInsertImage: (() -> Void)?
     var onInsertGallery: ((GalleryEdit?) -> Void)?
     var onCustomHTML: ((CustomHTMLRequest) -> Void)?
@@ -133,6 +134,31 @@ public final class EditorCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
             name: .insertCustomHTML,
             object: nil
         )
+    }
+
+    /// Every callback captures the editor view and its post, and SwiftUI may keep this coordinator for good.
+    func releaseCallbacks() {
+        onContentChange = { _ in }
+        onReady = {}
+        onInsertImage = nil
+        onInsertGallery = nil
+        onCustomHTML = nil
+        onSearchLinks = nil
+        onRequestMediaSizes = nil
+        onRequestSyncedPatterns = nil
+        onOpenSyncedPattern = nil
+        onSelectionChanged = nil
+        onStatsChanged = nil
+        onBlocksAtRisk = nil
+        onFootnotesChange = nil
+        onTriggerGenerate = nil
+        onTriggerEvaluate = nil
+        onImagesPasted = nil
+        onGalleryUpdateDropped = nil
+        onOutlineChanged = nil
+        onOutlineCurrent = nil
+        onCodeViewChanged = nil
+        onHistoryChanged = nil
     }
 
     @objc private func handleInsertMedia(_ note: Notification) {

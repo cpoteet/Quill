@@ -248,6 +248,27 @@ struct EditorPushDecisionTests {
 
     // MARK: - Spell checking
 
+    @MainActor @Test func aClosedEditorsWebViewLivesUntilItsFlushAndNoLonger() {
+        let handle = EditorHandle()
+        weak var webView: DroppableWebView?
+        var container: EditorContainerView?
+        autoreleasepool {
+            let view = DroppableWebView(frame: .zero, configuration: WKWebViewConfiguration())
+            webView = view
+            view.onImageFilesDropped = { [view] _ in _ = view }
+            view.onDropRejected = { [view] _ in _ = view }
+            view.onAIOperation = { [view] _ in _ = view }
+            let coordinator = EditorCoordinator(onContentChange: { _ in }, onReady: {})
+            coordinator.handle = handle
+            container = EditorContainerView(view)
+            EditorView.dismantleNSView(container!, coordinator: coordinator)
+        }
+        #expect(webView != nil && handle.dismantled != nil)
+        #expect(container?.subviews.isEmpty == true)
+        autoreleasepool { handle.releaseDismantled() }
+        #expect(webView == nil, "the container, which SwiftUI may keep, must not keep the web view")
+    }
+
     @MainActor @Test func misspelledWordsReturnsOnMainActorWithoutTrapping() async {
         let words = await withCheckedContinuation { continuation in
             EditorCoordinator.misspelledWords(in: "This sentance has a speling mistake.") {

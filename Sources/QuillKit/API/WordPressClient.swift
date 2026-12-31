@@ -30,45 +30,81 @@ public struct WordPressClient: Sendable {
         return try await get(url)
     }
 
-    /// Fetches every post across all pages, following the `X-WP-TotalPages` header.
-    public func fetchAllPosts(perPage: Int = 100) async throws -> [WPPost] {
-        try await fetchAllPaginated(resource: "posts", perPage: perPage)
+    /// Fetches every post across all pages. `expectedPages` is how many the last load had.
+    public func fetchAllPosts(perPage: Int = 100, expectedPages: Int = 1) async throws -> [WPPost] {
+        try await fetchPostList(resource: "posts", perPage: perPage, expectedPages: expectedPages)
     }
 
-    /// Fetches every page across all pages, following the `X-WP-TotalPages` header.
-    public func fetchAllPages(perPage: Int = 100) async throws -> [WPPost] {
-        try await fetchAllPaginated(resource: "pages", perPage: perPage)
+    /// Fetches every page across all pages. `expectedPages` is how many the last load had.
+    public func fetchAllPages(perPage: Int = 100, expectedPages: Int = 1) async throws -> [WPPost] {
+        try await fetchPostList(resource: "pages", perPage: perPage, expectedPages: expectedPages)
     }
 
-    private func fetchAllPaginated(resource: String, perPage: Int) async throws -> [WPPost] {
-        var all: [WPPost] = []
-        var page = 1
-        var totalPages = 1
+    private func fetchPostList(resource: String, perPage: Int, expectedPages: Int) async throws -> [WPPost] {
         let fields = "id,type,title,status,date,date_gmt,modified,modified_gmt,author,slug,link,featured_media,categories,tags,parent,comment_status"
-        repeat {
-            let url = try endpoint(
-                resource,
-                query: [
-                    "per_page": "\(perPage)", "page": "\(page)", "context": "edit",
-                    "status": "publish,draft,private,future,pending",
-                    "_fields": fields,
-                ])
-            let request = authorizedRequest(url: url, method: "GET")
-            let (data, http) = try await send(request)
-            let batch: [WPPost]
-            do {
-                batch = try JSONDecoder().decode([WPPost].self, from: data)
-            } catch {
-                throw APIError.decodingError(error)
+        return try await fetchAllPaginated(
+            resource: resource,
+            query: [
+                "per_page": "\(perPage)", "context": "edit",
+                "status": "publish,draft,private,future,pending",
+                "_fields": fields,
+            ],
+            expectedPages: expectedPages)
+    }
+
+    private static let maxConcurrentPages = 4
+
+    /// Page 1 says how many pages there are; `expectedPages` go out beside it, and one past the end is dropped.
+    private func fetchAllPaginated<T: Decodable & Sendable>(
+        resource: String, query: [String: String], expectedPages: Int = 1
+    ) async throws -> [T] {
+        typealias Page = (items: [T], total: Int?)
+        var pages: [Int: Result<Page, Error>] = [:]
+        var lastPage = max(expectedPages, 1)
+        try await withThrowingTaskGroup(of: (Int, Result<Page, Error>).self) { group in
+            var next = 1
+            var running = 0
+            func startMore() {
+                while next <= lastPage, running < Self.maxConcurrentPages {
+                    let page = next
+                    group.addTask {
+                        do { return (page, .success(try await fetchListPage(resource: resource, query: query, page: page))) }
+                        catch { return (page, .failure(error)) }
+                    }
+                    next += 1
+                    running += 1
+                }
             }
-            all.append(contentsOf: batch)
-            if let header = http?.value(forHTTPHeaderField: "X-WP-TotalPages"),
-               let parsed = Int(header) {
-                totalPages = parsed
+            startMore()
+            while let (page, result) = try await group.next() {
+                running -= 1
+                pages[page] = result
+                if page == 1 { lastPage = max(try result.get().total ?? 1, 1) }
+                // Any page the list needs fails it at once; before page 1 answers, a failed one may be past the end.
+                if pages[1] != nil { for (number, answer) in pages where number <= lastPage { _ = try answer.get() } }
+                startMore()
             }
-            page += 1
-        } while page <= totalPages
-        return all
+        }
+        return try (1...lastPage).flatMap { try pages[$0]?.get().items ?? [] }
+    }
+
+    private func fetchListPage<T: Decodable>(resource: String, query: [String: String], page: Int) async throws -> (items: [T], total: Int?) {
+        let url = try endpoint(resource, query: query.merging(["page": "\(page)"]) { $1 })
+        let (data, http) = try await send(authorizedRequest(url: url, method: "GET"))
+        do {
+            return (try JSONDecoder().decode([T].self, from: data),
+                    http?.value(forHTTPHeaderField: "X-WP-TotalPages").flatMap(Int.init))
+        } catch {
+            throw APIError.decodingError(error)
+        }
+    }
+
+    /// The server version alone, for the conflict check: WordPress skips rendering the post for it.
+    public func fetchModified(id: Int, type: String) async throws -> String {
+        struct Version: Decodable { let modified: String }
+        let version: Version = try await get(endpoint("\(type == "page" ? "pages" : "posts")/\(id)",
+                                                      query: ["context": "edit", "_fields": "modified"]))
+        return version.modified
     }
 
     public func fetchPost(id: Int) async throws -> WPPost {
@@ -320,30 +356,11 @@ public struct WordPressClient: Sendable {
     // MARK: - Taxonomies
 
     public func fetchAllCategories() async throws -> [WPCategory] {
-        try await fetchAllPaginatedTaxonomy(resource: "categories")
+        try await fetchAllPaginated(resource: "categories", query: ["per_page": "100", "_fields": "id,name,slug,count,parent"])
     }
 
     public func fetchAllTags() async throws -> [WPTag] {
-        try await fetchAllPaginatedTaxonomy(resource: "tags")
-    }
-
-    private func fetchAllPaginatedTaxonomy<T: Decodable>(resource: String) async throws -> [T] {
-        var all: [T] = []
-        var page = 1
-        var totalPages = 1
-        repeat {
-            let url = try endpoint(resource, query: ["per_page": "100", "page": "\(page)"])
-            let request = authorizedRequest(url: url, method: "GET")
-            let (data, http) = try await send(request)
-            let batch: [T]
-            do { batch = try JSONDecoder().decode([T].self, from: data) }
-            catch { throw APIError.decodingError(error) }
-            all.append(contentsOf: batch)
-            if let header = http?.value(forHTTPHeaderField: "X-WP-TotalPages"),
-               let parsed = Int(header) { totalPages = parsed }
-            page += 1
-        } while page <= totalPages
-        return all
+        try await fetchAllPaginated(resource: "tags", query: ["per_page": "100", "_fields": "id,name,slug,count"])
     }
 
     public func createTag(name: String) async throws -> WPTag {

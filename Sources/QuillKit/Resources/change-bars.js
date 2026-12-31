@@ -11,14 +11,18 @@ function _changeBarEntries(doc, trailingAfter, keyOf) {
 // longest common subsequence of the keys, then same-HTML pairs as moves, then each edit paired
 // with a removal between the same two matches. Used when nothing better is known (no history).
 function _originsByKey(before, after) {
-  const rows = before.length + 1
-  const cols = after.length + 1
+  // The walk below pairs equal heads as it meets them, so the common start needs no table.
+  let same = 0
+  while (same < before.length && same < after.length && before[same].key === after[same].key) same++
+  const rows = before.length - same + 1
+  const cols = after.length - same + 1
   const lengths = new Uint32Array(rows * cols)
-  for (let i = before.length - 1; i >= 0; i--) {
-    for (let j = after.length - 1; j >= 0; j--) {
-      lengths[i * cols + j] = before[i].key === after[j].key
-        ? lengths[(i + 1) * cols + j + 1] + 1
-        : Math.max(lengths[(i + 1) * cols + j], lengths[i * cols + j + 1])
+  const at = (i, j) => (i - same) * cols + (j - same)
+  for (let i = before.length - 1; i >= same; i--) {
+    for (let j = after.length - 1; j >= same; j--) {
+      lengths[at(i, j)] = before[i].key === after[j].key
+        ? lengths[at(i + 1, j + 1)] + 1
+        : Math.max(lengths[at(i + 1, j)], lengths[at(i, j + 1)])
     }
   }
   const origin = after.map(() => -1)
@@ -33,7 +37,7 @@ function _originsByKey(before, after) {
       runs.push([])
       i++
       j++
-    } else if (j < after.length && (i === before.length || lengths[i * cols + j + 1] >= lengths[(i + 1) * cols + j])) {
+    } else if (j < after.length && (i === before.length || lengths[at(i, j + 1)] >= lengths[at(i + 1, j)])) {
       runs[runs.length - 1].push({ added: j })
       j++
     } else {
@@ -65,6 +69,8 @@ function _originsByKey(before, after) {
 // The largest set of blocks still in their saved order, counting a block the author moved as
 // worth less than all the others together, so the blocks the author moved are the ones left out.
 function _keptInOrder(origin, flagged) {
+  let last = -1
+  if (origin.every(i => i < 0 || (i > last && ((last = i), true)))) return origin.map(i => i >= 0)
   const weightOf = j => (flagged[j] ? 1 : origin.length + 1)
   const best = origin.map(() => 0)
   const prev = origin.map(() => -1)
@@ -216,9 +222,31 @@ function _entriesFromVersions(doc, seen) {
   return next
 }
 
+// An edit inside one block, such as typing, only shifts the blocks after it; null for any other step.
+function _followEditInsideBlock(entries, map, doc, seen) {
+  if (doc.childCount !== entries.length) return null
+  const ranges = []
+  map.forEach((from, to, newFrom, newTo) => ranges.push({ from, to, shift: newTo - newFrom - (to - from) }))
+  if (ranges.length !== 1) return null
+  const { from, to, shift } = ranges[0]
+  let after = entries.findIndex(entry => entry.pos >= from)
+  if (after < 0) after = entries.length
+  if (after === 0 || (after < entries.length && entries[after].pos <= to)) return null
+  const next = shift ? entries.map((entry, i) => (i < after ? entry : { ...entry, pos: entry.pos + shift })) : entries
+  let offset = 0
+  for (let i = 0; i < next.length; i++) {
+    if (next[i].pos !== offset) return null
+    offset += doc.child(i).nodeSize
+  }
+  seen.set(doc.child(after - 1), next[after - 1])
+  return next
+}
+
 // A block keeps its entry while its start survives. One replaced in place (made a heading,
 // wrapped in a list) keeps it too, when no surviving block starts where it began.
 function _followStep(entries, map, doc, seen) {
+  const inside = _followEditInsideBlock(entries, map, doc, seen)
+  if (inside) return inside
   const starts = new Map()
   doc.forEach((node, offset) => starts.set(offset, node))
   const claims = new Map()
@@ -235,10 +263,15 @@ function _followStep(entries, map, doc, seen) {
   // Enter at the start of a block leaves its start on a new empty block in front; the entry
   // belongs to the text, which is the brand-new block right after it. Undoing that joins the
   // text back into the new block, and the text's entry takes the merged block back.
+  const claimed = new Set(claims.values())
   for (const entry of entries) {
-    if ([...claims.values()].includes(entry)) continue
+    if (claimed.has(entry)) continue
     const at = map.map(entry.pos, -1) - 1
-    if (starts.get(at)?.isTextblock && (!claims.has(at) || claims.get(at).origin === null)) claims.set(at, entry)
+    if (starts.get(at)?.isTextblock && (!claims.has(at) || claims.get(at).origin === null)) {
+      claimed.delete(claims.get(at))
+      claimed.add(entry)
+      claims.set(at, entry)
+    }
   }
   const offsets = [...starts.keys()]
   offsets.forEach((offset, k) => {

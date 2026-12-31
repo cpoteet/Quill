@@ -5,8 +5,15 @@ import WebKit
 @MainActor
 public final class EditorHandle {
     weak var coordinator: EditorCoordinator?
+    /// A closed editor, kept until its owner has flushed the last typing out of it.
+    var dismantled: (webView: DroppableWebView, coordinator: EditorCoordinator)?
 
     public init() {}
+
+    func releaseDismantled() {
+        dismantled?.coordinator.releaseCallbacks()
+        dismantled = nil
+    }
 
     func flushPendingContent() async {
         await coordinator?.flushPendingContent()
@@ -15,6 +22,20 @@ public final class EditorHandle {
     func insertImage(url: String, mediaId: Int, alt: String, width: Int?) {
         coordinator?.insertImage(url: url, mediaId: mediaId, alt: alt, width: width)
     }
+}
+
+/// What SwiftUI hosts: it sometimes keeps a removed host for good, and then keeps this, not a web process.
+public final class EditorContainerView: NSView {
+    private(set) weak var webView: DroppableWebView?
+
+    init(_ webView: DroppableWebView) {
+        self.webView = webView
+        super.init(frame: .zero)
+        webView.autoresizingMask = [.width, .height]
+        addSubview(webView)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 }
 
 public struct EditorView: NSViewRepresentable {
@@ -136,7 +157,7 @@ public struct EditorView: NSViewRepresentable {
         return EditorCoordinator(onContentChange: onContentChange, onReady: { ready?() })
     }
 
-    public func makeNSView(context: Context) -> DroppableWebView {
+    public func makeNSView(context: Context) -> EditorContainerView {
         let config = WKWebViewConfiguration()
         config.userContentController.add(context.coordinator, name: "contentChanged")
         config.userContentController.add(context.coordinator, name: "editorReady")
@@ -170,6 +191,7 @@ public struct EditorView: NSViewRepresentable {
         webView.hasTextSelection = hasTextSelection
         context.coordinator.webView = webView
         handle?.coordinator = context.coordinator
+        context.coordinator.handle = handle
         let onCreate = onWebViewCreated
         Task { @MainActor in onCreate?(webView) }
         context.coordinator.onInsertImage = onInsertImage
@@ -193,10 +215,11 @@ public struct EditorView: NSViewRepresentable {
         context.coordinator.onHistoryChanged = onHistoryChanged
         context.coordinator.outlineOpen = outlineOpen
         loadEditorHTML(in: webView)
-        return webView
+        return EditorContainerView(webView)
     }
 
-    public func updateNSView(_ nsView: DroppableWebView, context: Context) {
+    public func updateNSView(_ container: EditorContainerView, context: Context) {
+        guard let nsView = container.webView else { return }
         let ready = onEditorReady
         context.coordinator.onContentChange = onContentChange
         context.coordinator.onReady = { ready?() }
@@ -244,8 +267,14 @@ public struct EditorView: NSViewRepresentable {
         nsView.hasTextSelection = hasTextSelection
     }
 
-    public static func dismantleNSView(_ nsView: DroppableWebView, coordinator: EditorCoordinator) {
-        nsView.configuration.userContentController.removeAllScriptMessageHandlers()
+    public static func dismantleNSView(_ container: EditorContainerView, coordinator: EditorCoordinator) {
+        guard let webView = container.webView else { return }
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+        webView.onImageFilesDropped = nil
+        webView.onDropRejected = nil
+        webView.onAIOperation = nil
+        coordinator.handle?.dismantled = (webView, coordinator)
+        webView.removeFromSuperview()
     }
 
     private func loadEditorHTML(in webView: WKWebView) {

@@ -212,6 +212,53 @@ public final class AppState: ObservableObject {
         try? save(next)
     }
 
+    private var categoryRefresh: (site: String, task: Task<Void, Never>)?
+    private var tagRefresh: (site: String, task: Task<Void, Never>)?
+
+    /// The sidebar, an opening post and Post Settings can all ask at once; they share one fetch per site.
+    @MainActor func refreshCategories(
+        cache: TaxonomyCache,
+        fetch: @escaping @MainActor (Credentials) async throws -> [WPCategory] = { try await WordPressClient(credentials: $0).fetchAllCategories() }
+    ) async {
+        await refreshOnce(\.categoryRefresh) { creds in
+            guard let categories = try? await fetch(creds), self.credentials?.siteKey == creds.siteKey else { return }
+            try? cache.saveCategories(categories)
+            self.categories = categories
+        }
+    }
+
+    @MainActor func refreshTags(
+        cache: TaxonomyCache,
+        fetch: @escaping @MainActor (Credentials) async throws -> [WPTag] = { try await WordPressClient(credentials: $0).fetchAllTags() }
+    ) async {
+        await refreshOnce(\.tagRefresh) { creds in
+            guard let tags = try? await fetch(creds), self.credentials?.siteKey == creds.siteKey else { return }
+            try? cache.saveTags(tags)
+            self.tags = tags
+        }
+    }
+
+    @MainActor func refreshTaxonomies(cache: TaxonomyCache, categories: Bool = true, tags: Bool = true) async {
+        let categoryTask = categories ? Task { @MainActor in await self.refreshCategories(cache: cache) } : nil
+        let tagTask = tags ? Task { @MainActor in await self.refreshTags(cache: cache) } : nil
+        await categoryTask?.value
+        await tagTask?.value
+    }
+
+    @MainActor private func refreshOnce(
+        _ slot: ReferenceWritableKeyPath<AppState, (site: String, task: Task<Void, Never>)?>,
+        _ work: @escaping @MainActor (Credentials) async -> Void
+    ) async {
+        guard let creds = credentials else { return }
+        if let running = self[keyPath: slot], running.site == creds.siteKey { return await running.task.value }
+        let task = Task { @MainActor in
+            await work(creds)
+            if self[keyPath: slot]?.site == creds.siteKey { self[keyPath: slot] = nil }
+        }
+        self[keyPath: slot] = (creds.siteKey, task)
+        await task.value
+    }
+
     // The open post is saved while the old site is still current, so its stash is keyed to that site.
     @MainActor public func connect(_ newCredentials: Credentials) async {
         if let current = credentials, current.siteKey != newCredentials.siteKey {

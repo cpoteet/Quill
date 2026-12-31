@@ -1241,3 +1241,67 @@ describe('every overlay hides the marks and blocks moves', () => {
     })
   }
 })
+
+describe('the short cuts agree with the full work', () => {
+  const entries = state => [...state.entries].map(({ pos, origin, moved }) => ({ pos, origin, moved }))
+  const tracked = () => editor.state.plugins.find(p => p.key.startsWith('movedBlocks$')).getState(editor.state)
+
+  test('an unedited post takes the loaded document as its baseline, with the origins a full comparison finds', () => {
+    const names = fs.readdirSync(fixturesDir).filter(name => name.endsWith('.html'))
+    assert.ok(names.length > 20)
+    for (const name of names) {
+      const html = fs.readFileSync(path.join(fixturesDir, name), 'utf8')
+      win.setContent(html, '[]')
+      win.setChangeBaseline(html, '[]')
+      const short = entries(tracked())
+      win.setChangeBaseline(html, '[]')
+      assert.deepEqual(short, entries(tracked()), name)
+      assert.deepEqual(marksAgainst(win._buildChangeBaseline(html, '[]')).changed.length, 0, name)
+    }
+  })
+
+  test('random edits follow the same blocks with and without the edit-inside-a-block path', () => {
+    let seed = 7
+    const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+    const shortCut = win._followEditInsideBlock
+    let taken = 0
+    for (let round = 0; round < 12; round++) {
+      win.setContent(post('Alpha one', 'Beta two', 'Gamma three', 'Delta four', 'Epsilon five'), '[]')
+      win.setChangeBaseline(post('Alpha one', 'Beta two', 'Gamma three', 'Delta four', 'Epsilon five'), '[]')
+      for (let step = 0; step < 25; step++) {
+        const { state } = editor
+        const size = state.doc.content.size
+        const from = random(size + 1)
+        const to = Math.min(size, from + random(12))
+        const tr = state.tr
+        try {
+          switch (random(6)) {
+            case 0: case 1: tr.insertText('xy', win._tiptapEditor.state.selection.constructor.near(state.doc.resolve(from)).from); break
+            case 2: tr.delete(from, to); break
+            case 3: tr.split(from); break
+            case 4: tr.insert(from, state.schema.nodes.paragraph.create(null, state.schema.text('new'))); break
+            default: tr.replaceWith(from, to, state.schema.text('swap'))
+          }
+        } catch { continue }
+        if (!tr.docChanged) continue
+        const before = tracked()
+        const follow = path => {
+          win._followEditInsideBlock = path
+          const own = new Map()
+          const seen = { get: n => (own.has(n) ? own.get(n) : before.seen.get(n)), has: n => own.has(n) || before.seen.has(n), set: (n, v) => own.set(n, v) }
+          const next = entries(win.mapMovedBlocks({ ...before, seen }, tr))
+          const remembered = []
+          tr.doc.forEach(node => remembered.push([seen.get(node)?.origin, seen.get(node)?.moved]))
+          return { next, remembered }
+        }
+        const full = follow(() => null)
+        const short = follow((...args) => { const next = shortCut(...args); if (next) taken++; return next })
+        assert.deepEqual(short, full, `round ${round}, step ${step}`)
+        win._followEditInsideBlock = shortCut
+        editor.view.dispatch(tr)
+      }
+    }
+    win._followEditInsideBlock = shortCut
+    assert.ok(taken > 40, `the short cut ran only ${taken} times`)
+  })
+})

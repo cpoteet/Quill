@@ -225,6 +225,22 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 - **Detail:** `Sources/QuillKit/Views/Settings/CLAUDE.md`, "`SchedulePicker` draws its own calendar".
 - **Last checked:** macOS 27.3, 2026-12-30.
 
+### Letter-spacing takes WebKit off its fast text path
+
+- **Bug:** any non-zero `letter-spacing` on body text makes WebKit measure it about 14 times slower: 82 ms instead of 6 to lay out a 500-block post.
+- **Code:** `.ProseMirror` in `editor.html` sets none; `test-editor.js` fails if it returns.
+- **Test:** in Safari's console on a long page of plain paragraphs, time `document.body.offsetHeight` after `innerHTML` is set again, with and without `letter-spacing: -0.003em`. If they match, the spacing could come back.
+- **Detail:** `docs/editor-gotchas.md`, "Body text has no letter-spacing".
+- **Last checked:** macOS 27.3, 2026-12-30.
+
+### SwiftUI sometimes keeps a removed representable's host view for good
+
+- **Bug:** after a section switch or ⌘W, some `AppKitPlatformViewHost`s of the removed editor stay in memory with the `NSView` they hosted, about a third of them and not the same ones each run.
+- **Code:** `EditorContainerView` (`EditorView.swift`) is what SwiftUI hosts; `dismantleNSView` takes the web view out of it.
+- **Test:** return the web view itself from `makeNSView`, go to Media and back 16 times, and count `com.apple.WebKit.WebContent` processes. If none are left over in several runs, the container can go.
+- **Detail:** `docs/swift-gotchas.md`, "A closed editor's web view is freed by hand".
+- **Last checked:** macOS 27.3, 2026-12-30.
+
 ## Retired
 
 - **Custom sidebar-width save** (`sidebarWidth` defaults key, written from `onGeometryChange` in `ContentView`) — removed 2026-10-25 on macOS 27.0, once `id: "main"` gave SwiftUI's own split-view key a stable name. Without it a dragged sidebar came back at its width after a quit, a rebuild and a reboot.

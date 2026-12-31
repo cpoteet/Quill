@@ -38,12 +38,22 @@ public struct PostSettings: Equatable {
 
     // date_gmt comes with or without a zone suffix depending on the WordPress version; either is UTC.
     static func parseWPDate(_ iso: String) -> Date? {
-        if let date = ISO8601DateFormatter().date(from: iso) { return date }
+        zonedDateFormatter.date(from: iso) ?? utcDateFormatter.date(from: iso)
+    }
+
+    nonisolated(unsafe) private static let zonedDateFormatter = ISO8601DateFormatter()
+    private static let utcDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        return formatter.date(from: iso)
+        return formatter
+    }()
+
+    /// A name typed before the site's list arrived stays pending even once the list has that tag, so both go.
+    mutating func removeTag(named name: String, from tags: [WPTag]) {
+        if let tag = tags.first(where: { $0.name == name }) { tagIDs.remove(tag.id) }
+        newTagNames.removeAll { $0 == name }
     }
 
     // Manages the same publishDate/status invariant as statusDidChange(), but
@@ -353,11 +363,7 @@ public struct PostSettingsPanel: View {
     }
 
     private func removeTagName(_ name: String) {
-        if let tag = tags.first(where: { $0.name == name }) {
-            settings.tagIDs.remove(tag.id)
-        } else {
-            settings.newTagNames.removeAll { $0 == name }
-        }
+        settings.removeTag(named: name, from: tags)
     }
 
     private var tagsSection: some View {

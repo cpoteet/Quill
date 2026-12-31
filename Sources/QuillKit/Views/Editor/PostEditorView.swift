@@ -7,6 +7,19 @@ enum InspectorPane {
     case outline
 }
 
+extension InspectorPane? {
+    /// For `.inspector(isPresented:)`, which only ever closes the pane.
+    var isOpen: Bool {
+        get { self != nil }
+        set { if !newValue { self = nil } }
+    }
+}
+
+/// SwiftUI owns the web view. View state that held it too kept closed editors' web processes alive.
+final class WeakWebView {
+    weak var view: WKWebView?
+}
+
 public struct PostEditorView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var services: AppServices
@@ -87,8 +100,9 @@ public struct PostEditorView: View {
     @State private var isAISheetOpen: Bool = false
     @State private var showAIReplaceAlert: Bool = false
     @State private var hasTextSelection: Bool = false
-    @State private var editorWebView: WKWebView? = nil
-    @State private var resultPanel: AIResultPanel = AIResultPanel()
+    @State private var webViewReference = WeakWebView()
+    private var editorWebView: WKWebView? { webViewReference.view }
+    @State private var resultPanel = AIResultPanel()
     @State private var aiResultShowing = false
 
     // Evaluation state
@@ -188,7 +202,7 @@ public struct PostEditorView: View {
                     },
                     onFootnotesChange: { footnotesMeta = $0 },
                     onWebViewCreated: { webView in
-                        editorWebView = webView
+                        webViewReference.view = webView
                     },
                     onAIOperation: { operation in
                         // Kept, not replaced: a post switch cancels the running request through aiTask.
@@ -385,10 +399,7 @@ public struct PostEditorView: View {
         .onChange(of: outlineLoadToken) { requestOutline() }
         .background(SplitItemCollapseFix(behavior: .inspector).frame(width: 0, height: 0))
         .background(SplitItemSizePin().frame(width: 0, height: 0))
-        .inspector(isPresented: Binding(
-            get: { inspectorPane != nil },
-            set: { if !$0 { inspectorPane = nil } }
-        )) {
+        .inspector(isPresented: $inspectorPane.isOpen) {
             inspectorContent
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 400)
                 .background(InspectorTitlebarFix().frame(width: 0, height: 0))
@@ -480,7 +491,12 @@ public struct PostEditorView: View {
             evaluationTask?.cancel()
             aiTask?.cancel()
             if appState.persistOpenPost?.owner == quitToken { appState.persistOpenPost = nil }
-            Task { await persistOpenPost() }
+            Task {
+                await persistOpenPost()
+                editorHandle.releaseDismantled()
+                // The flush reschedules it, and 30 seconds on it would stash this copy over a newer one.
+                autosaveTask?.cancel()
+            }
             // The editor's text fields (the title, Post Settings' filters) left their typing on the
             // window's undo manager, so in Media Edit → Undo Typing acted on a field no longer
             // on screen (2026-12-09 #14). Their actions go with them.
@@ -805,19 +821,8 @@ public struct PostEditorView: View {
     // Terms made in wp-admin reached Quill only once the 24-hour cache went stale or the site changed
     // (2026-12-09 #18). The cached lists show at once; this refetch replaces them when it returns.
     private func refreshTaxonomies() async {
-        guard postType != "page", let creds = appState.credentials else { return }
-        let client = WordPressClient(credentials: creds)
-        let categories = try? await client.fetchAllCategories()
-        let tags = try? await client.fetchAllTags()
-        guard appState.credentials?.siteKey == creds.siteKey else { return }
-        if let categories {
-            try? services.taxonomyCache.saveCategories(categories)
-            appState.categories = categories
-        }
-        if let tags {
-            try? services.taxonomyCache.saveTags(tags)
-            appState.tags = tags
-        }
+        guard postType != "page" else { return }
+        await appState.refreshTaxonomies(cache: services.taxonomyCache)
     }
 
     private func uploadFeaturedImage(_ provider: NSItemProvider) {
@@ -957,25 +962,13 @@ public struct PostEditorView: View {
             lastSavedServerModified = loadedPost.modified
             applyRemotePost(loadedPost)
 
-            // Refresh taxonomy cache if the post references tags/categories we don't have locally
-            if let creds = appState.credentials, post.type != "page" {
-                let knownTagIDs = Set(appState.tags.map(\.id))
-                let knownCatIDs = Set(appState.categories.map(\.id))
-                let missingTags = !Set(loadedPost.tags).subtracting(knownTagIDs).isEmpty
-                let missingCats = !Set(loadedPost.categories).subtracting(knownCatIDs).isEmpty
-                if missingTags || missingCats {
-                    let client = WordPressClient(credentials: creds)
-                    if missingTags, let allTags = try? await client.fetchAllTags() {
-                        try? services.taxonomyCache.saveTags(allTags)
-                        appState.tags = allTags
-                    }
-                    if missingCats, let allCats = try? await client.fetchAllCategories() {
-                        try? services.taxonomyCache.saveCategories(allCats)
-                        appState.categories = allCats
-                    }
-                }
+            // The post opens without waiting for a term made since the lists were cached.
+            if !Set(loadedPost.tags).isSubset(of: appState.tags.map(\.id)) {
+                Task { await appState.refreshTags(cache: services.taxonomyCache) }
             }
-            guard !Task.isCancelled, loadedItem == requestedItem else { return }
+            if !Set(loadedPost.categories).isSubset(of: appState.categories.map(\.id)) {
+                Task { await appState.refreshCategories(cache: services.taxonomyCache) }
+            }
 
             // Restore from stash if one exists (stash content differs from WP → isDirty stays true)
             if let snap = try? services.autosaveStore.load(site: loadedSite, postID: post.id) {
@@ -1043,7 +1036,7 @@ public struct PostEditorView: View {
         outlineCurrent = -1
         outlineAwaitedRev = nil
         // The List goes with the rows, so it no longer holds focus.
-        appState.outlineHasFocus = false
+        if appState.outlineHasFocus { appState.outlineHasFocus = false }
     }
 
     /// Opens or closes the editor's side of the outline. Opening always posts a fresh snapshot,
@@ -1475,11 +1468,7 @@ public struct PostEditorView: View {
             switch item {
             case .remote(let post):
                 if !force {
-                    let current =
-                        post.type == "page"
-                        ? try await client.fetchPage(id: post.id)
-                        : try await client.fetchPost(id: post.id)
-                    if current.modified != baseline {
+                    if try await client.fetchModified(id: post.id, type: post.type) != baseline {
                         if stillOnPost() {
                             conflictFromPreview = false
                             showConflictAlert = true
@@ -1976,12 +1965,9 @@ public struct PostEditorView: View {
                                   status: post.status, footnotes: footnotesMeta)
         do {
             if !force {
-                let current =
-                    post.type == "page"
-                    ? try await client.fetchPage(id: post.id)
-                    : try await client.fetchPost(id: post.id)
+                let modified = try await client.fetchModified(id: post.id, type: post.type)
                 guard loadedItem?.id == previewedItemID else { return }
-                if current.modified != lastSavedServerModified {
+                if modified != lastSavedServerModified {
                     conflictFromPreview = true
                     showConflictAlert = true
                     return
@@ -1999,10 +1985,8 @@ public struct PostEditorView: View {
                 return
             }
             NSWorkspace.shared.open(url)
-            if let fresh = try? await (post.type == "page"
-                ? client.fetchPage(id: post.id)
-                : client.fetchPost(id: post.id)), loadedItem?.id == previewedItemID {
-                lastSavedServerModified = fresh.modified
+            if let modified = try? await client.fetchModified(id: post.id, type: post.type), loadedItem?.id == previewedItemID {
+                lastSavedServerModified = modified
             }
         } catch {
             reportError("Couldn't open the preview: \(error.localizedDescription)", from: .preview, about: previewedItemID)

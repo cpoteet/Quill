@@ -113,6 +113,17 @@ import Testing
 
     // MARK: - Settings after a save
 
+    @Test func aPendingTagTheSiteTurnsOutToHaveCanStillBeRemoved() {
+        var settings = PostSettings()
+        settings.newTagNames = ["Swift", "Mac"]
+        settings.tagIDs = [2]
+        let tags = [WPTag(id: 1, name: "Swift", slug: "swift", count: 0), WPTag(id: 2, name: "Design", slug: "design", count: 0)]
+        settings.removeTag(named: "Swift", from: tags)
+        #expect(settings.newTagNames == ["Mac"] && settings.tagIDs == [2])
+        settings.removeTag(named: "Design", from: tags)
+        #expect(settings.tagIDs.isEmpty)
+    }
+
     @Test func publishingShowsTheSlugWordPressAssigned() {
         var sent = PostSettings()
         sent.status = .publish

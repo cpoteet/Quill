@@ -26,6 +26,8 @@ Entries shown as a title only have their full text in `docs/swift-gotchas.md`, o
 - `requestMediaSizes` falls back from the `mediaItems` cache to `fetchMediaItem`, asynchronously; keep both
 - **Every message the page posts needs both a registration in `EditorView` and a `case` in `EditorCoordinator`** — a `window.webkit.messageHandlers.<name>` that is never registered (`userContentController.add`) or never handled silently goes nowhere, and every jsdom suite still passes because they stub all handlers. `EditorCoordinatorTests.everyHandlerThePagePostsToIsRegisteredAndHandled` scans `Resources/*.html` and `*.js` and fails on either gap.
 - `evaluationTask` must be cancelled on post switch and view disappear
+- A closed editor's web view is freed by hand, or its web process stays until quit
+- `onDisappear` cancels `autosaveTask` again after its flush
 - An AI-generated post sets `contentSyncPending` so `syncContentToSwift` reports the content back
 - Confirmation dialogs are native `.alert`s, and the roles carry the styling
 - **`PostPayload.encode(to:)` is hand-written, so a new payload field is silently not sent** — the side-door decode that puts `core/footnotes` bodies in `meta` forced a custom encoder; adding a property to `PostPayload` does nothing until it is also written there, and the failure is a field quietly missing from the REST request rather than a compile error. `everyOtherFieldStillEncodesAlongsideMeta` in `Tests/QuillTests/PostPayloadTests.swift` is the guard to extend.

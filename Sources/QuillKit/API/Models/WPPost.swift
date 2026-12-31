@@ -153,6 +153,9 @@ public struct RenderedString: Codable, Hashable, Sendable {
 }
 
 extension String {
+    private static let decimalEntity = try! NSRegularExpression(pattern: "&#(\\d+);")
+    private static let hexEntity = try! NSRegularExpression(pattern: "&#x([0-9a-fA-F]+);")
+
     func decodingHTMLEntities() -> String {
         guard contains("&") else { return self }
         var result = self
@@ -164,9 +167,9 @@ extension String {
             ("&rsquo;", "\u{2019}"), ("&ldquo;", "\u{201C}"),
             ("&rdquo;", "\u{201D}"),
         ]
-        if let regex = try? NSRegularExpression(pattern: "&#(\\d+);") {
+        if contains("&#") {
             let nsRange = NSRange(result.startIndex..., in: result)
-            let matches = regex.matches(in: result, range: nsRange).reversed()
+            let matches = Self.decimalEntity.matches(in: result, range: nsRange).reversed()
             for match in matches {
                 if let range = Range(match.range(at: 1), in: result),
                    let code = UInt32(result[range]),
@@ -176,9 +179,9 @@ extension String {
                 }
             }
         }
-        if let regex = try? NSRegularExpression(pattern: "&#x([0-9a-fA-F]+);") {
+        if result.contains("&#x") {
             let nsRange = NSRange(result.startIndex..., in: result)
-            let matches = regex.matches(in: result, range: nsRange).reversed()
+            let matches = Self.hexEntity.matches(in: result, range: nsRange).reversed()
             for match in matches {
                 if let range = Range(match.range(at: 1), in: result),
                    let code = UInt32(result[range], radix: 16),

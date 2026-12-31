@@ -91,6 +91,7 @@ Cross-cutting gotchas, full text in `docs/gotchas.md`. Titles that belong to one
 ## Docs
 
 - `docs/testing-plan.md` — how to run each suite, test-suite gotchas, manual release checklists (no per-test listing)
+- `docs/performance-audit-2026-12-30.md` — measured costs, what caused them, what was checked and left alone, and how to measure again
 - `docs/platform-workarounds.md` — every Apple/WebKit workaround with a test for whether it is still needed; work through it after each macOS release. A new workaround gets an entry here as well as its gotcha
 - `docs/editor-gotchas.md` — the `editor.html` gotchas, indexed in `Sources/QuillKit/Resources/CLAUDE.md`
 - `docs/gutenberg-html-output.md` — what `toWordPressHTML()` writes for each element

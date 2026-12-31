@@ -56,6 +56,12 @@ const marker = id => `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}
 const META = id => JSON.stringify([{ id, content: 'A <em>note</em>.' }])
 
 describe('the transform helpers reach the editor as globals', () => {
+  test('a list whose class is written with character references is still taken out', () => {
+    const out = win.extractFootnotes('<p>A</p><ol class="wp-block&#45;footnotes"><li id="n1">Note</li></ol>')
+    assert.equal(out.found, true)
+    assert.deepEqual([...out.footnotes].map(note => note.id), ['n1'])
+  })
+
   test('extractFootnotes and inlineFootnotes are callable in the page', () => {
     assert.equal(typeof win.extractFootnotes, 'function')
     assert.equal(typeof win.inlineFootnotes, 'function')

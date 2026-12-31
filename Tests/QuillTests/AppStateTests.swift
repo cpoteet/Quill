@@ -1070,3 +1070,40 @@ private func makeMedia(id: Int, alt: String = "") throws -> WPMedia {
         #expect(state.aiSettings?.models == [])
     }
 }
+
+@MainActor @Suite struct AppStateTaxonomyRefreshTests {
+    private func connected(to site: String) -> AppState {
+        let state = AppState()
+        state.credentials = Credentials(siteURL: URL(string: site)!, username: "u", appPassword: "p")
+        return state
+    }
+
+    @Test func overlappingRefreshesShareOneFetch() async throws {
+        let state = connected(to: "https://a.test")
+        let cache = TaxonomyCache(db: try AppDatabase.inMemory())
+        var fetches = 0
+        let fetch: @MainActor (Credentials) async throws -> [WPTag] = { _ in
+            fetches += 1
+            try await Task.sleep(for: .milliseconds(30))
+            return [WPTag(id: 1, name: "Swift", slug: "swift", count: 0)]
+        }
+        let calls = (0..<3).map { _ in Task { @MainActor in await state.refreshTags(cache: cache, fetch: fetch) } }
+        for call in calls { await call.value }
+        #expect(fetches == 1)
+        #expect(state.tags.map(\.name) == ["Swift"])
+        #expect(try cache.loadTags().map(\.id) == [1])
+        await state.refreshTags(cache: cache, fetch: fetch)
+        #expect(fetches == 2, "a finished fetch must not be reused")
+    }
+
+    @Test func aResultForTheLastSiteIsDropped() async throws {
+        let state = connected(to: "https://a.test")
+        let cache = TaxonomyCache(db: try AppDatabase.inMemory())
+        await state.refreshTags(cache: cache) { _ in
+            state.credentials = Credentials(siteURL: URL(string: "https://b.test")!, username: "u", appPassword: "p")
+            return [WPTag(id: 1, name: "Swift", slug: "swift", count: 0)]
+        }
+        #expect(state.tags.isEmpty)
+        #expect(try cache.loadTags().isEmpty)
+    }
+}

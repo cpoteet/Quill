@@ -354,6 +354,7 @@ import Testing
 
     @Test func decodesHexEntities() {
         #expect("A&#x26;B".decodingHTMLEntities() == "A&B")
+        #expect("A&#38;#x26;B".decodingHTMLEntities() == "A&B")
     }
 
     @Test func decodesNamedEntities() {

@@ -15,6 +15,8 @@ Entries shown as a title only have their full text in `docs/swift-gotchas.md`, o
 - The sidebar toggle is Quill's own `SidebarToggleButton`, and Refresh/+ appear only once the column is fully on screen
 - **Removing the system sidebar toggle also removes the system's View → Show/Hide Sidebar, so Quill adds its own (⌃⌘S)** — the column's visibility is `AppState.sidebarVisibility`, shared by `ContentView`'s split view, `SidebarToggleButton` and the View menu item in `QuillApp`. Keep it in `AppState`: a `@State` in `ContentView` can't be reached from `commands`.
 - `.navigationSplitViewColumnWidth` goes on `SidebarView` in `ContentView`, not inside `SidebarView`'s body
+- The list never waits for the taxonomies, and its pages are fetched together
+- **A list row is `SidebarRow`, a view of its own** — with the background and context menu built in the `ForEach` closure, every selection change rebuilt them for the whole list.
 - **Taxonomy cache `clearAll()` is gated on site URL change** — `SidebarView.loadAllSections()` compares a stored `UserDefaults` site URL before calling `clearAll()`. Normal launches serve from the 24-hour SQLite cache; only a site URL change triggers a fresh fetch. Do NOT call `clearAll()` unconditionally — it defeats the cache on every launch.
 - `SplitItemCollapseFix(behavior: .sidebar)` sets the sidebar item's `collapseBehavior` to `.useConstraints`; without it a drag-collapse followed by dragging the sidebar back out grows the window
 - `.task(id:)` reruns on every view remount, so `lastLoadedCredentials` and `hasCheckedForUpdate` guard the launch loads

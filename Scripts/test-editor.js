@@ -2201,3 +2201,11 @@ describe('cleanPastedHTML drops another site\'s attachment IDs', () => {
     assert.deepEqual(imgs(cleanPastedHTML(gallery, document)).map(i => i.class), ['wp-image-12', 'alignleft wp-image-13'])
   })
 })
+
+// WebKit lays spaced text out about 14 times slower: docs/editor-gotchas.md, "Body text has no letter-spacing".
+test('the editor body sets no letter-spacing', () => {
+  const css = fs.readFileSync(path.resolve(__dirname, '../Sources/QuillKit/Resources/editor.html'), 'utf8')
+  const rules = [...css.matchAll(/^ *\.ProseMirror(?: p)? \{([^}]*)\}/gm)]
+  assert.ok(rules.length >= 2)
+  for (const [rule] of rules) assert.doesNotMatch(rule, /letter-spacing\s*:/)
+})

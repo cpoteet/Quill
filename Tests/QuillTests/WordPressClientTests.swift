@@ -271,6 +271,86 @@ private let minimalPayload = PostPayload(title: "T", content: "C", status: "draf
         #expect(fields.contains("author"))
     }
 
+    /// Answers a list request as WordPress does: `pages` pages of one post each, and a 400 past the end.
+    private func servePages(_ pages: Int, failing: Int? = nil) -> RequestedPages {
+        let requested = RequestedPages()
+        MockURLProtocol.requestHandler = { request in
+            let page = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "page" }?.value.flatMap(Int.init) ?? 1
+            requested.append(page)
+            let ok = page <= pages && page != failing
+            let body = ok ? "[\(minimalPostJSON.replacingOccurrences(of: "\"id\":1,", with: "\"id\":\(page),"))]"
+                : #"{"code":"rest_post_invalid_page_number","message":"Past the end."}"#
+            return (HTTPURLResponse(url: request.url!, statusCode: ok ? 200 : page > pages ? 400 : 500, httpVersion: nil,
+                                    headerFields: ["X-WP-TotalPages": "\(pages)"])!, Data(body.utf8))
+        }
+        return requested
+    }
+
+    private final class RequestedPages: @unchecked Sendable {
+        private let lock = NSLock()
+        private var pages: [Int] = []
+        var sorted: [Int] { lock.withLock { pages.sorted() } }
+        func append(_ page: Int) { lock.withLock { pages.append(page) } }
+    }
+
+    @Test(arguments: [1, 3, 7, 9]) func everyPageArrivesInOrderWhateverWasExpected(expected: Int) async throws {
+        let requested = servePages(7)
+        #expect(try await client.fetchAllPosts(expectedPages: expected).map(\.id) == Array(1...7))
+        #expect(requested.sorted.prefix(7) == [1, 2, 3, 4, 5, 6, 7])
+    }
+
+    @Test func aPagePastTheEndOfAShrunkListIsDropped() async throws {
+        _ = servePages(1)
+        #expect(try await client.fetchAllPosts(expectedPages: 3).map(\.id) == [1])
+    }
+
+    @Test func aFailedPageFailsTheWholeList() async throws {
+        _ = servePages(3, failing: 2)
+        await #expect(throws: APIError.self) { try await client.fetchAllPosts(expectedPages: 3) }
+    }
+
+    @Test func aFailedPageStopsTheRestFromBeingRequested() async throws {
+        let requested = servePages(60, failing: 2)
+        await #expect(throws: APIError.self) { try await client.fetchAllPosts() }
+        #expect(requested.sorted.count < 20)
+    }
+
+    @Test func termListsAskOnlyForTheFieldsTheyDecode() async throws {
+        var capturedRequest: URLRequest?
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest = request
+            return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data("[]".utf8))
+        }
+        _ = try await client.fetchAllTags()
+        #expect(capturedRequest?.url?.query?.contains("_fields=id,name,slug,count") == true)
+        _ = try await client.fetchAllCategories()
+        #expect(capturedRequest?.url?.query?.contains("_fields=id,name,slug,count,parent") == true)
+    }
+
+    @Test(arguments: [("post", "/posts/9"), ("page", "/pages/9")])
+    func theConflictCheckReadsTheVersionAlone(type: String, path: String) async throws {
+        var capturedRequest: URLRequest?
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest = request
+            return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+                    Data(#"{"modified":"2026-12-30T10:00:00"}"#.utf8))
+        }
+        #expect(try await client.fetchModified(id: 9, type: type) == "2026-12-30T10:00:00")
+        #expect(capturedRequest?.url?.path.hasSuffix(path) == true)
+        #expect(capturedRequest?.url?.query?.contains("_fields=modified") == true)
+    }
+
+    @Test func thePageCountIsRememberedPerList() {
+        let defaults = UserDefaults(suiteName: "ListPageCountTests")!
+        defer { defaults.removePersistentDomain(forName: "ListPageCountTests") }
+        #expect(ListPageCount.last(for: "a posts", defaults: defaults) == 1)
+        ListPageCount.record(items: 152, for: "a posts", defaults: defaults)
+        ListPageCount.record(items: 0, for: "a pages", defaults: defaults)
+        #expect(ListPageCount.last(for: "a posts", defaults: defaults) == 2)
+        #expect(ListPageCount.last(for: "a pages", defaults: defaults) == 1)
+    }
+
     @Test func createPostUsesPostMethodWithJsonContentType() async throws {
         var capturedRequest: URLRequest?
         MockURLProtocol.requestHandler = { request in

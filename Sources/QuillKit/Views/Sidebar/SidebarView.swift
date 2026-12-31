@@ -211,32 +211,24 @@ public struct SidebarView: View {
     }
 
     private var postList: some View {
-        List(selection: itemSelection) {
+        let items = appState.filteredItems
+        let selectedID = appState.selectedItem?.id
+        let timeZone = appState.siteTimeZone ?? .current
+        return List(selection: itemSelection) {
             if let update = appState.updateAvailable {
                 updateRow(update)
             }
             if let error = appState.sectionListError {
                 SidebarErrorRow(failure: error)
             }
-            ForEach(appState.filteredItems) { item in
-                PostListRow(item: item, timeZone: appState.siteTimeZone ?? .current)
+            ForEach(items) { item in
+                SidebarRow(item: item, isSelected: item.id == selectedID, timeZone: timeZone, itemPendingDelete: $itemPendingDelete)
                     .tag(item.id)
-                    .listRowBackground(ListSelectionBackground(isSelected: appState.selectedItem?.id == item.id, cornerRadius: 8))
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            itemPendingDelete = item
-                        } label: {
-                            switch item {
-                            case .remote: Label("Move to Trash", systemImage: "trash")
-                            case .local: Label("Delete Draft", systemImage: "trash")
-                            }
-                        }
-                    }
             }
         }
         .listStyle(.sidebar)
         .overlay {
-            if appState.filteredItems.isEmpty && appState.hasLoadedList && !appState.isLoadingList
+            if items.isEmpty && appState.hasLoadedList && !appState.isLoadingList
                 && appState.sectionListError == nil {
                 SectionEmptyState(section: appState.selectedSection,
                                   statusFilter: appState.statusFilter,
@@ -281,6 +273,13 @@ public struct SidebarView: View {
         appState.listError = nil
 
         let client = WordPressClient(credentials: creds)
+        let postsKey = "\(creds.siteKey) posts"
+        let pagesKey = "\(creds.siteKey) pages"
+        let postPages = ListPageCount.last(for: postsKey)
+        let pagePages = ListPageCount.last(for: pagesKey)
+        // Called on the client directly: a main-actor wrapper would wait for the window's first layout.
+        async let posts = client.fetchAllPosts(expectedPages: postPages)
+        async let pages = client.fetchAllPages(expectedPages: pagePages)
         // Clear taxonomy cache only when the WordPress site URL changes.
         // Clearing unconditionally on every launch defeats the 24-hour TTL.
         let siteKey = "TaxonomyCacheLastSiteURL"
@@ -290,17 +289,17 @@ public struct SidebarView: View {
             UserDefaults.standard.set(currentSite, forKey: siteKey)
         }
         try? services.autosaveStore.adoptUnsited(site: creds.siteKey)
-        appState.categories = []
-        appState.tags = []
+        async let terms: Void = loadTaxonomies()
         appState.localDrafts = (try? services.draftStore.fetchAll()) ?? []
         do {
-            async let posts = client.fetchAllPosts()
-            async let pages = client.fetchAllPages()
             appState.posts = try await posts
             appState.pages = try await pages
-            await loadTaxonomiesIfNeeded(client: client)
+            ListPageCount.record(items: appState.posts.count, for: postsKey)
+            ListPageCount.record(items: appState.pages.count, for: pagesKey)
             appState.hasLoadedList = true
             appState.isLoadingList = false
+            await terms
+            guard !Task.isCancelled else { return }
             appState.lastLoadedCredentials = creds
         } catch is CancellationError {
             appState.isLoadingList = false
@@ -330,17 +329,17 @@ public struct SidebarView: View {
         do {
             switch appState.selectedSection {
             case .posts:
-                appState.posts = try await client.fetchAllPosts()
+                appState.posts = try await client.fetchAllPosts(expectedPages: ListPageCount.last(for: "\(creds.siteKey) posts"))
             case .pages:
-                appState.pages = try await client.fetchAllPages()
+                appState.pages = try await client.fetchAllPages(expectedPages: ListPageCount.last(for: "\(creds.siteKey) pages"))
             case .localDrafts:
                 appState.localDrafts = (try? services.draftStore.fetchAll()) ?? []
             case .media:
                 appState.mediaRefreshToken += 1
             }
-            await loadTaxonomiesIfNeeded(client: client)
             appState.hasLoadedList = true
             appState.isLoadingList = false
+            await loadTaxonomies()
         } catch is CancellationError {
             appState.isLoadingList = false
         } catch {
@@ -389,23 +388,54 @@ public struct SidebarView: View {
         }
     }
 
-    private func loadTaxonomiesIfNeeded(client: WordPressClient) async {
-        if (try? services.taxonomyCache.isCategoryStale()) != false {
-            if let cats = try? await client.fetchAllCategories() {
-                try? services.taxonomyCache.saveCategories(cats)
-                appState.categories = cats
+    /// Shows the cached terms at once, however old, and refetches the lists past their 24 hours.
+    private func loadTaxonomies() async {
+        let cache = services.taxonomyCache
+        appState.categories = (try? cache.loadCategories()) ?? []
+        appState.tags = (try? cache.loadTags()) ?? []
+        await appState.refreshTaxonomies(cache: cache,
+                                         categories: (try? cache.isCategoryStale()) != false,
+                                         tags: (try? cache.isTagStale()) != false)
+    }
+}
+
+/// A view of its own, so a selection change rebuilds the two rows it touches rather than the whole list.
+private struct SidebarRow: View {
+    let item: PostItem
+    let isSelected: Bool
+    let timeZone: TimeZone
+    @Binding var itemPendingDelete: PostItem?
+
+    var body: some View {
+        PostListRow(item: item, timeZone: timeZone)
+            .listRowBackground(ListSelectionBackground(isSelected: isSelected, cornerRadius: 8))
+            .contextMenu {
+                Button(role: .destructive) {
+                    itemPendingDelete = item
+                } label: {
+                    switch item {
+                    case .remote: Label("Move to Trash", systemImage: "trash")
+                    case .local: Label("Delete Draft", systemImage: "trash")
+                    }
+                }
             }
-        } else {
-            appState.categories = (try? services.taxonomyCache.loadCategories()) ?? []
-        }
-        if (try? services.taxonomyCache.isTagStale()) != false {
-            if let tags = try? await client.fetchAllTags() {
-                try? services.taxonomyCache.saveTags(tags)
-                appState.tags = tags
-            }
-        } else {
-            appState.tags = (try? services.taxonomyCache.loadTags()) ?? []
-        }
+    }
+}
+
+/// How many REST pages each list took last time, so the next load can ask for them together.
+enum ListPageCount {
+    private static let defaultsKey = "ListPageCounts"
+
+    static func last(for key: String, defaults: UserDefaults = .standard) -> Int {
+        max((defaults.dictionary(forKey: defaultsKey) as? [String: Int])?[key] ?? 1, 1)
+    }
+
+    static func record(items: Int, perPage: Int = 100, for key: String, defaults: UserDefaults = .standard) {
+        var counts = defaults.dictionary(forKey: defaultsKey) as? [String: Int] ?? [:]
+        let pages = max((items + perPage - 1) / perPage, 1)
+        guard counts[key] != pages else { return }
+        counts[key] = pages
+        defaults.set(counts, forKey: defaultsKey)
     }
 }
 

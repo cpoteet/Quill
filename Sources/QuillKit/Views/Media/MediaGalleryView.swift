@@ -212,8 +212,8 @@ struct MediaGalleryView: NSViewRepresentable {
         }
         collectionView.onActivate = { media in context.coordinator.parent.onActivate(media) }
         collectionView.onSpace = { context.coordinator.parent.onSpace() }
-        context.coordinator.menuTarget.handler = { action, media in
-            context.coordinator.parent.onContextAction(action, media)
+        context.coordinator.menuTarget.handler = { [weak coordinator = context.coordinator] action, media in
+            coordinator?.parent.onContextAction(action, media)
         }
         collectionView.onContextMenu = { [weak coordinator = context.coordinator] media in
             guard let coordinator else { return nil }

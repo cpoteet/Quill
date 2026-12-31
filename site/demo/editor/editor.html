@@ -625,7 +625,7 @@
       outline: none;
       font-size: 16.5px;
       line-height: 1.66;
-      letter-spacing: -0.003em;
+      /* No letter-spacing here: docs/editor-gotchas.md, "Body text has no letter-spacing". */
       caret-color: var(--caret);
       padding-bottom: 48vh;
     }
@@ -3918,6 +3918,27 @@
       }
     }
 
+    // Whether a block, or anything in it, passes `test`. A node never changes, so each is walked once.
+    function _blockHas(test) {
+      const known = new WeakMap()
+      return block => {
+        let has = known.get(block)
+        if (has === undefined) {
+          has = test(block)
+          block.descendants(node => { has = has || test(node); return !has })
+          known.set(block, has)
+        }
+        return has
+      }
+    }
+
+    function _someBlock(doc, has) {
+      for (let i = 0; i < doc.childCount; i++) if (has(doc.child(i))) return true
+      return false
+    }
+
+    const _holdsFootnotes = _blockHas(node => node.type.name === 'footnotesList' || node.type.name === 'footnoteMarker')
+
     // Where a node of the old document is now, or null once a transaction deleted it.
     function _mappedPos(transactions, pos) {
       for (const t of transactions) {
@@ -3983,6 +4004,7 @@
             key: new PluginKey('footnoteSync'),
             appendTransaction(transactions, oldState, newState) {
               if (!transactions.some(tr => tr.docChanged)) return null
+              if (!_someBlock(newState.doc, _holdsFootnotes)) return null
 
               const markers = []
               const lists = []
@@ -4576,10 +4598,15 @@
       })
     }
 
+    const _isInlineCode = node => node.isText && node.marks.some(m => m.type.name === 'code')
+    const _isEmptyHintedTitle = node => HINTED_TITLES.has(node.type.name) && node.content.size === 0
+    const _CHROME_BLOCKS = new Set(['detailsBlock', 'tabsBlock', 'codeBlock', 'preformatted'])
+    const _hasChrome = _blockHas(node => _CHROME_BLOCKS.has(node.type.name) || _isInlineCode(node) || _isEmptyHintedTitle(node))
+
     function _chromeDecorations(state) {
       const decos = []
       const head = state.selection.head
-      state.doc.descendants((node, pos) => {
+      const decorate = (node, pos) => {
         const name = node.type.name
         if (name === 'detailsBlock') {
           decos.push(Decoration.node(pos, pos + node.nodeSize, { open: '' }))
@@ -4592,13 +4619,17 @@
         if (name === 'codeBlock' || name === 'preformatted') {
           decos.push(Decoration.node(pos, pos + node.nodeSize, { spellcheck: 'false' }))
         }
-        if (node.isText && node.marks.some(m => m.type.name === 'code')) {
+        if (_isInlineCode(node)) {
           decos.push(Decoration.inline(pos, pos + node.nodeSize, { spellcheck: 'false' }, { inclusiveEnd: true }))
         }
-        if (HINTED_TITLES.has(name) && node.content.size === 0) {
+        if (_isEmptyHintedTitle(node)) {
           decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'is-untitled' }))
         }
-        return true
+      }
+      state.doc.forEach((block, offset) => {
+        if (!_hasChrome(block)) return
+        decorate(block, offset)
+        block.descendants((node, pos) => { decorate(node, offset + 1 + pos) })
       })
       return decos
     }
@@ -8021,15 +8052,32 @@
 
     // Only a block that matches nothing in the baseline pays for the reload.
     function _changeKeyOf(baseline) {
-      const saved = new Set()
-      baseline.forEach(node => saved.add(_blockKey(node)))
+      let saved = null
       return node => {
+        if (!saved) {
+          saved = new Set()
+          baseline.forEach(block => saved.add(_blockKey(block)))
+        }
         const key = _blockKey(node)
         return saved.has(key) ? key : _reloadedBlockKey(node)
       }
     }
     window._changeKeyOf = _changeKeyOf
 
+    // The keys the first edit's comparison needs, worked out in short slices once a post has opened.
+    function _warmBlockKeys(doc) {
+      let next = 0
+      const slice = () => {
+        if (_changeBaseline !== doc) return
+        const until = performance.now() + 4
+        while (next < doc.childCount && performance.now() < until) _blockKey(doc.child(next++))
+        if (next < doc.childCount) setTimeout(slice, 16)
+      }
+      setTimeout(slice, 200)
+    }
+
+    // What setContent last loaded, and the document it made.
+    let _loadedPost = null
     let _changeBaseline = null
     let _changeBaselineKeyOf = null
     let _bodyDirty = false
@@ -8052,17 +8100,26 @@
     window.setChangeBaseline = (html, footnotesJSON) => {
       let meta = { reset: true }
       try {
-        _changeBaseline = _buildChangeBaseline(html || '', footnotesJSON)
+        const doc = editor.state.doc
+        const unedited = _loadedPost?.doc === doc && _loadedPost.html === (html || '') && _loadedPost.footnotes === (footnotesJSON || '[]')
+        _changeBaseline = unedited ? doc : _buildChangeBaseline(html || '', footnotesJSON)
         _changeBaselineKeyOf = _changeKeyOf(_changeBaseline)
         // Each block starts out as the saved block the saved HTML pairs it with.
-        const doc = editor.state.doc
-        const { origins } = changedBlocks(_changeBaseline, doc, TRAILING_PARAGRAPH_AFTER, _changeBaselineKeyOf)
+        let origins
+        if (unedited) {
+          const generated = generatedTrailingIndex(doc, TRAILING_PARAGRAPH_AFTER)
+          origins = Array.from({ length: doc.childCount }, (_, i) => (i === generated ? null : i))
+          _warmBlockKeys(doc)
+        } else {
+          ({ origins } = changedBlocks(_changeBaseline, doc, TRAILING_PARAGRAPH_AFTER, _changeBaselineKeyOf))
+        }
         const init = []
         doc.forEach((_node, offset, index) => init.push({ pos: offset, origin: origins[index] ?? null, moved: false }))
         meta = { init }
       } catch (e) {
         _changeBaseline = null
       }
+      _loadedPost = null
       editor.view.dispatch(editor.state.tr.setMeta(movedBlocksKey, meta).setMeta('addToHistory', false))
       window._changeBars?.redraw()
     }
@@ -8126,6 +8183,7 @@
       _cancelPost()  // cancel any contentChanged the setContent may have triggered
       _postStats()
       if (_outlineOpen) { _outlineCurrentSent = null; _outlinePost(true, null, true); _outlineOnSelection() }
+      _loadedPost = { html: html || '', footnotes: _footnotes, doc: editor.state.doc }
       _toolbarIdle = true
       _historySent = null
       updateToolbar()
