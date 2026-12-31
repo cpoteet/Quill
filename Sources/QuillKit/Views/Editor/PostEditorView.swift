@@ -883,8 +883,9 @@ public struct PostEditorView: View {
               let jsString = String(data: encoded, encoding: .utf8)
         else { return }
 
-        webView.evaluateJavaScript("insertMarkdown(\(jsString))") { result, _ in
-            guard let status = result as? String, status != "ok" else { return }
+        webView.evaluateJavaScript("insertMarkdown(\(jsString))") { result, error in
+            let status = error == nil ? result as? String : "parse-error"
+            guard let status, status != "ok" else { return }
             let message: String
             switch status {
             case "footnote":    message = "Markdown can't be pasted inside a footnote."

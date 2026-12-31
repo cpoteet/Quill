@@ -1982,7 +1982,16 @@
       addKeyboardShortcuts() { return _footnoteGuarded(this.parent?.()) },
     })))
     // Tiptap 3's ListItem brings listItemBranchingDeleteKeymap, which outdents a nested branch on Delete.
-    const ListItemWithClass   = withBlockAttrs(withClassAttr(ListItem.extend({ addExtensions() { return [] } })))
+    // A bullet that opens with a nested list was lifted out of its own list: docs/block-model.md, "List items".
+    const _openWithParagraph = li => {
+      const first = firstContentNode(li)
+      if (first && (first.tagName === 'UL' || first.tagName === 'OL')) li.prepend(li.ownerDocument.createElement('p'))
+      return li
+    }
+    const ListItemWithClass   = withBlockAttrs(withClassAttr(ListItem.extend({
+      addExtensions() { return [] },
+      parseHTML() { return [{ tag: 'li', contentElement: _openWithParagraph }] },
+    })))
 
     // ── ImageNodeView ─────────────────────────────────
     class ImageNodeView {

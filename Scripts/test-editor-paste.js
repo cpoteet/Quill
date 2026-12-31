@@ -211,6 +211,61 @@ describe('window.insertMarkdown', () => {
     assert.equal(doc(), 'blockquote(paragraph("quoted")) | codeBlock("code line") | horizontalRule() | paragraph()')
   })
 
+  // A listItem must open with a paragraph: the first one threw, and a later one split the list.
+  describe('a list item that opens with another block', () => {
+    const items = (...list) => `bulletList(${list.map(i => `listItem(${i})`).join(',')})`
+    const cases = {
+      'a heading becomes the item\'s text': ['- ## Head\n- b', items('paragraph("Head")', 'paragraph("b")')],
+      'a heading in a later item stays in the list': ['- a\n- ## Head\n- c', items('paragraph("a")', 'paragraph("Head")', 'paragraph("c")')],
+      'text under a heading stays in its item': ['- ### Step\n  do it\n- ### Two\n  more', items('paragraph("Step"),paragraph("do it")', 'paragraph("Two"),paragraph("more")')],
+      'a stray indented dash makes the line above it a heading': ['- a\n  -\n- b', items('paragraph("a")', 'paragraph("b")')],
+      'a quote becomes the item\'s text': ['- a\n- > q', items('paragraph("a")', 'paragraph("q")')],
+      'a heading in a quote becomes the item\'s text': ['- > ## q', items('paragraph("q")')],
+      'a code block stays a code block': ['- a\n- ```\n  x\n  y\n  ```', items('paragraph("a")', 'paragraph(),codeBlock("x\ny")').replace(/\n/g, '\\n')],
+      'a nested list keeps its level': ['- - b', items('paragraph(),bulletList(listItem(paragraph("b")))')],
+    }
+    for (const [name, [source, expected]] of Object.entries(cases)) {
+      test(name, () => {
+        assert.equal(md(source), 'ok')
+        assert.equal(doc(), expected)
+        assert.deepEqual(problems(win.getContent()), [])
+      })
+    }
+
+    const pasteHTML = html => {
+      editor.commands.setContent('<p></p>')
+      editor.commands.focus('end')
+      paste({ 'text/html': html, 'text/plain': 'x' })
+      assert.deepEqual(problems(win.getContent()), [])
+      return doc()
+    }
+
+    test('a video alone in a bullet goes between two valid lists, which keep their numbers', () => {
+      pasteHTML('<ol><li>a</li><li><video src="https://example.com/v.mp4"></video></li><li>c</li></ol>')
+      const blocks = []
+      editor.state.doc.forEach(n => blocks.push(n.type.name))
+      assert.deepEqual(blocks.slice(0, 3), ['orderedList', 'gutenbergPassthrough', 'orderedList'])
+      assert.equal(editor.state.doc.child(0).childCount, 1)
+      assert.equal(editor.state.doc.child(2).attrs.start, 2)
+    })
+
+    test('a quote of bare text keeps its citation apart from what follows', () => {
+      assert.equal(pasteHTML('<ul><li>a</li><li><blockquote>Quote<cite>Author</cite></blockquote>more</li></ul>'),
+        items('paragraph("a")', 'paragraph("Quote"),paragraph("Author"),paragraph("more")'))
+    })
+
+    test('non-breaking spaces after a heading are kept', () => {
+      assert.equal(pasteHTML('<ul><li><h3>Step</h3>&nbsp;&nbsp;Indented</li></ul>'), items('paragraph("Step"),paragraph("\u00a0\u00a0Indented")'))
+    })
+
+    test('an ordinary paste keeps the list whole too', () => {
+      editor.commands.setContent('<p></p>')
+      editor.commands.focus('end')
+      paste({ 'text/html': '<ul><li><h3>One</h3><p>first</p></li><li><h3>Two</h3></li></ul>', 'text/plain': 'One first Two' })
+      assert.equal(doc(), items('paragraph("One"),paragraph("first")', 'paragraph("Two")'))
+    })
+  })
+
   test('emits no blank paragraphs between blocks', () => {
     md('para one\n\npara two\n\npara three')
     assert.equal(doc(), 'paragraph("para one") | paragraph("para two") | paragraph("para three")')

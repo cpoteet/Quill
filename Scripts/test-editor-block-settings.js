@@ -1656,8 +1656,8 @@ describe('the whole settings fixture corpus', () => {
   const dir = path.resolve(__dirname, 'fixtures')
   const names = fs.readdirSync(dir).filter(n => n.startsWith('settings-') && n.endsWith('.html'))
 
-  test('the corpus is the forty-four settings fixtures', () => {
-    assert.equal(names.length, 44)
+  test('the corpus is the forty-five settings fixtures', () => {
+    assert.equal(names.length, 45)
   })
 
   // A fixture whose own markup is broken saves repaired; its .saved sibling is what Quill writes.

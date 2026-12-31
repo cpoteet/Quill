@@ -935,6 +935,59 @@ describe('a group with no block comments stays a card', () => {
 })
 
 // Issue 22.
+describe('a list with a bullet Quill cannot open', () => {
+  const item = body => `<!-- wp:list-item -->\n<li>${body}</li>\n<!-- /wp:list-item -->`
+  const list = (...bodies) => `<!-- wp:list -->\n<ul class="wp-block-list">${bodies.map(item).join('\n\n')}</ul>\n<!-- /wp:list -->`
+  const INTRO = '<!-- wp:paragraph -->\n<p>Intro</p>\n<!-- /wp:paragraph -->\n\n'
+  const editIntro = src => {
+    win.setContent(src)
+    editor.view.dispatch(editor.state.tr.insertText('X', 2))
+    return win.getContent()
+  }
+  const blocks = () => { const out = []; editor.state.doc.forEach(n => out.push(n.type.name)); return out }
+
+  for (const [name, body] of Object.entries({
+    'a heading': '<h3>Head</h3>text',
+    'a quote': '<blockquote><p>q</p></blockquote>',
+    'code': '<pre><code>x</code></pre>',
+    'an image alone': '<img src="https://example.com/a.png" alt="z"/>',
+    'a video': 'text <video src="https://example.com/v.mp4"></video>',
+    'an embed frame': '<iframe src="https://example.com"></iframe>',
+  })) {
+    test(`${name}: an edit elsewhere leaves the list byte for byte`, () => {
+      const src = list('a', body, 'c')
+      assert.ok(editIntro(INTRO + src).includes(src), win.getContent())
+      assert.equal(blocks()[1], 'gutenbergPassthrough')
+    })
+  }
+
+  test('a list outside any block is kept as Custom HTML', () => {
+    const src = '<ul>\n<li>a</li>\n<li><h3>Head</h3>text</li>\n</ul>'
+    assert.ok(editIntro('<p>Intro</p>\n' + src).includes(`<!-- wp:html -->\n${src}\n<!-- /wp:html -->`), win.getContent())
+  })
+
+  test('a bullet that opens with a nested list stays editable and in place', () => {
+    const src = list('a', list('nested'), 'c')
+    assert.ok(editIntro(INTRO + src).includes(src), win.getContent())
+    assert.equal(blocks()[1], 'bulletList')
+  })
+
+  test('a non-breaking space before a nested list is left alone', () => {
+    const src = list('a', '&nbsp;' + list('nested'))
+    assert.ok(editIntro(INTRO + src).includes(src), win.getContent())
+  })
+
+  test('a bullet with text and a video block stays editable', () => {
+    editIntro(INTRO + list('<p>text</p><figure class="wp-block-video"><video controls src="https://example.com/v.mp4"></video></figure>'))
+    assert.equal(blocks()[1], 'bulletList')
+  })
+
+  test('a bullet with text before its heading, or an empty line before code, stays editable', () => {
+    editIntro(INTRO + list('text<h3>Head</h3>', '<p></p><pre class="wp-block-code"><code>x</code></pre>'))
+    assert.equal(blocks()[1], 'bulletList')
+  })
+})
+
 describe('a class-only card is separated like any other block', () => {
   const GROUP = '<div class="wp-block-group"><p>Undelimited group.</p><video src="https://example.com/a.mp4" controls=""></video></div>'
   const SRC = '<!-- wp:block {"ref":968} /-->\n\n' + GROUP + '\n\n' +

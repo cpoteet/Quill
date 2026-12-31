@@ -430,7 +430,7 @@ describe('wrapUnsupportedBlocks', () => {
   // other one is supported end to end and must come through the wrap untouched.
   const HOLDS_UNMODELED = new Set([
     'unsupported-blocks.html', 'group-unsupported-children.html', 'settings-media-text.html', 'settings-spacer.html', 'settings-script-handlers.html', 'freeform-custom-html.html', 'settings-columns-dynamic.html',
-    'settings-classic-wrapper.html',
+    'settings-classic-wrapper.html', 'settings-list-item-blocks.html',
   ])
 
   test('leaves every fully supported fixture untouched', () => {

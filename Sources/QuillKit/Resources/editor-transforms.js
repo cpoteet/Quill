@@ -459,11 +459,45 @@ function pullquoteFitsNode(block, doc) {
   return kids.every((el, i) => el.tagName === 'P' || (el.tagName === 'CITE' && i === kids.length - 1))
 }
 
+// Whitespace HTML collapses; a non-breaking space is content.
+function isLayoutWhitespace(text) {
+  return !/[^ \t\n\r\f]/.test(text)
+}
+
+function firstContentNode(el) {
+  return Array.from(el.childNodes).find(n => n.nodeType === 1 || (n.nodeType === 3 && !isLayoutWhitespace(n.data)))
+}
+
+// Which bullets the listItem node can hold: docs/block-model.md, "List items".
+function listItemsFitNode(root) {
+  return Array.from(root.querySelectorAll('li')).every(li => {
+    if (li.closest('ol.wp-block-footnotes')) return true
+    if (Array.from(li.querySelectorAll('iframe, video, audio, object, embed')).some(el => !el.closest('[class*="wp-block-"]:not(ul, ol, li)'))) return false
+    let first = li
+    while (first && first.nodeType === 1 && !LIST_ITEM_STOP_TAGS.has(first.tagName)) {
+      first = firstContentNode(first)
+    }
+    if (!first || first.nodeType === 3) return true
+    if (first.tagName !== 'IMG') return !LIST_ITEM_CLOSED_TAGS.has(first.tagName)
+    const own = li.cloneNode(true)
+    own.querySelectorAll('ul, ol').forEach(list => list.remove())
+    return !isLayoutWhitespace(own.textContent)
+  })
+}
+
+const LIST_ITEM_CLOSED_TAGS = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TABLE', 'FIGURE', 'HR', 'DETAILS'])
+const LIST_ITEM_STOP_TAGS = new Set([...LIST_ITEM_CLOSED_TAGS, 'IMG', 'UL', 'OL', 'BR'])
+
 // A nested block with no element of its own (a self-closing dynamic block such as Archives) gives
 // the class-based card nothing to parse, so inside an open container it was lost on load.
 function holdsBlockItCannotOpen(block, doc) {
   if (block.blockName === 'core/group' && !groupFullySupported(block, doc)) return true
   if (block.blockName === 'core/pullquote' && !pullquoteFitsNode(block, doc)) return true
+  if (block.blockName === 'core/list' || block.blockName === 'core/list-item') {
+    const probe = doc.createElement('div')
+    probe.innerHTML = block.innerHTML
+    if (!listItemsFitNode(probe)) return true
+  }
   return block.innerBlocks.some(inner =>
     (!!inner.blockName && savesNoMarkup(inner.innerHTML, doc)) || holdsBlockItCannotOpen(inner, doc))
 }
@@ -522,7 +556,7 @@ const FREEFORM_GROUPING_TAGS = new Set(['DIV', 'SECTION', 'ARTICLE', 'ASIDE', 'H
 // Kept as Custom HTML, as Gutenberg's Convert to Blocks does: docs/block-model.md.
 function freeformElementsToKeep(parent, into) {
   for (const el of Array.from(parent.children)) {
-    if (FREEFORM_PROSE_TAGS.has(el.tagName)) continue
+    if (FREEFORM_PROSE_TAGS.has(el.tagName) && (!/^(?:UL|OL|BLOCKQUOTE)$/.test(el.tagName) || listItemsFitNode(el))) continue
     if (Array.from(el.classList).some(c => c.startsWith('wp-block-'))) continue
     if (FREEFORM_GROUPING_TAGS.has(el.tagName) && el.attributes.length === 0) freeformElementsToKeep(el, into)
     else into.push(el)
@@ -1909,6 +1943,7 @@ function cleanPastedHTML(html, doc, { keepEdges = false, inline = false, siteURL
   if (!inline) wrapLooseRootRuns(root, doc)
   hoistBlockImages(root, doc)
   removeEmptyPastedBlocks(root)
+  if (!inline) openListItemsWithParagraph(root, doc)
   return keepEdges ? root.innerHTML : root.innerHTML.trim()
 }
 
@@ -2448,6 +2483,63 @@ function removeEmptyPastedBlocks(root) {
   Array.from(root.childNodes).forEach(node => {
     const betweenBlocks = isBlock(node.previousSibling) || isBlock(node.nextSibling)
     if ((node.nodeName === 'BR' || (node.nodeType === 3 && !node.data.trim())) && betweenBlocks) node.remove()
+  })
+}
+
+// Core reads a bullet with no text as empty, so one holding only media saves as an invalid block.
+function isTextlessMediaItem(li, media) {
+  if (media.tagName !== 'HR' && (media.tagName !== 'FIGURE' || media.querySelector('table'))) return false
+  const rest = li.cloneNode(true)
+  firstContentNode(rest).remove()
+  rest.querySelectorAll('ul, ol').forEach(list => list.remove())
+  return !rest.textContent.trim()
+}
+
+function splitListAtMedia(li, media) {
+  let top = li
+  while (top.parentElement.closest('li')) top = top.parentElement.closest('li')
+  const list = top.parentElement
+  const rest = list.cloneNode(false)
+  while (top.nextSibling) rest.append(top.nextSibling)
+  const delimiters = [media.previousSibling, media.nextSibling].map(n => (n && n.nodeType === 8 ? n : ''))
+  const last = delimiters[1] || media
+  list.after(delimiters[0], media, delimiters[1])
+  if (!firstContentNode(li)) {
+    const parent = li.parentElement
+    li.remove()
+    if (parent !== list && !parent.querySelector('li')) parent.remove()
+  }
+  if (rest.tagName === 'OL') rest.setAttribute('start', (Number(list.getAttribute('start')) || 1) + list.children.length)
+  if (rest.querySelector('li')) last.after(rest)
+  if (!list.querySelector('li')) list.remove()
+}
+
+// ProseMirror rejects a list item that opens with another block, or splits the list there: docs/paste.md, "Structure".
+function openListItemsWithParagraph(root, doc) {
+  const isBlock = n => n.nodeType === 1 && PASTE_BLOCK_TAGS.has(n.tagName)
+  const toParagraph = el => {
+    const p = doc.createElement('p')
+    p.append(...el.childNodes)
+    el.replaceWith(p)
+    return p
+  }
+  root.querySelectorAll('li').forEach(li => {
+    if (li.closest('ol.wp-block-footnotes')) return
+    let first = firstContentNode(li)
+    while (first && first.tagName === 'BLOCKQUOTE') {
+      first.querySelectorAll(':scope > cite').forEach(toParagraph)
+      if (!Array.from(first.childNodes).some(isBlock)) break
+      unwrapElement(first)
+      first = firstContentNode(li)
+    }
+    if (first && isTextlessMediaItem(li, first)) {
+      splitListAtMedia(li, first)
+      first = firstContentNode(li)
+    }
+    if (!first || first.tagName === 'P' || !isBlock(first)) return
+    if (!/^(?:H[1-6]|BLOCKQUOTE)$/.test(first.tagName)) return li.prepend(doc.createElement('p'))
+    const next = toParagraph(first).nextSibling
+    if (next && next.nodeType === 3) next.data = next.data.replace(/^[ \t\n\r\f]+/, '')
   })
 }
 
