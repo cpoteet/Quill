@@ -277,6 +277,13 @@ describe('window.insertMarkdown', () => {
       })
     })
 
+    test('media alone in a bullet with no list around it keeps what follows', () => {
+      const EMBED = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
+      for (const [html, media] of [['<li><hr></li><p>after</p>', 'horizontalRule'], [`<div><li>${EMBED}</li></div><p>after</p>`, 'embedBlock']]) {
+        assert.equal(pasteHTML(html), `${media}() | paragraph("after")`)
+      }
+    })
+
     test('a quote of bare text keeps its citation apart from what follows', () => {
       assert.equal(pasteHTML('<ul><li>a</li><li><blockquote>Quote<cite>Author</cite></blockquote>more</li></ul>'),
         items('paragraph("a")', 'paragraph("Quote"),paragraph("Author"),paragraph("more")'))

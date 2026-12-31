@@ -2499,6 +2499,10 @@ function splitListAtMedia(li, media) {
   let top = li
   while (top.parentElement.closest('li')) top = top.parentElement.closest('li')
   const list = top.parentElement
+  if (!/^[UO]L$/.test(list.tagName)) {
+    if (li === top) unwrapElement(li)
+    return
+  }
   const rest = list.cloneNode(false)
   while (top.nextSibling) rest.append(top.nextSibling)
   const delimiters = [media.previousSibling, media.nextSibling].map(n => (n && n.nodeType === 8 ? n : ''))
