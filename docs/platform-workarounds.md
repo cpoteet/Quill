@@ -220,7 +220,7 @@ Run every test with real clicks, with Quill frontmost. Background computer-use c
 ### The system calendar ignores a click on a gray day
 
 - **Bug:** in `NSDatePicker`'s calendar, including the pop-up behind SwiftUI's `DatePicker`, clicking a gray day of the next or previous month shows that month but keeps the old date selected. A second click is needed to pick the day.
-- **Code:** `Views/Settings/SchedulePicker.swift`: `MonthCalendar` replaces the pop-up, and `DateField` turns AppKit's own off, which SwiftUI can't.
+- **Code:** `Views/Settings/SchedulePicker.swift`: `MonthCalendar` replaces the pop-up.
 - **Test:** put a plain SwiftUI `DatePicker` in a window, open its calendar and click a gray day once. The field must change to that day. Quill's calendar was also chosen for its looks, so ask before removing it even if this is fixed.
 - **Detail:** `Sources/QuillKit/Views/Settings/CLAUDE.md`, "`SchedulePicker` draws its own calendar".
 - **Last checked:** macOS 27.3, 2026-12-30.

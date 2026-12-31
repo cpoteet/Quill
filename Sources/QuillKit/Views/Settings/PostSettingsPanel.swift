@@ -58,9 +58,9 @@ public struct PostSettings: Equatable {
 
     // Manages the same publishDate/status invariant as statusDidChange(), but
     // driven by the Schedule toggle in the UI rather than the status picker.
-    public mutating func setScheduled(_ enabled: Bool) {
+    public mutating func setScheduled(_ enabled: Bool, timeZone: TimeZone = .current) {
         if enabled {
-            if publishDate == nil { publishDate = Date().addingTimeInterval(3600) }
+            if publishDate == nil { publishDate = Self.suggestedPublishDate(timeZone: timeZone) }
             status = .future
         } else {
             publishDate = nil
@@ -69,14 +69,22 @@ public struct PostSettings: Equatable {
     }
 
     /// Keeps publishDate consistent with the chosen status: entering "future"
-    /// seeds a default date one hour out; every other status (including
+    /// seeds `suggestedPublishDate`; every other status (including
     /// "private", which WordPress cannot schedule) clears it.
-    public mutating func statusDidChange() {
+    public mutating func statusDidChange(timeZone: TimeZone = .current) {
         if status == .future {
-            if publishDate == nil { publishDate = Date().addingTimeInterval(3600) }
+            if publishDate == nil { publishDate = Self.suggestedPublishDate(timeZone: timeZone) }
         } else {
             publishDate = nil
         }
+    }
+
+    /// The first half hour on the site's clock at least an hour away.
+    static func suggestedPublishDate(now: Date = Date(), timeZone: TimeZone) -> Date {
+        let earliest = now.addingTimeInterval(3600)
+        let offset = TimeInterval(timeZone.secondsFromGMT(for: earliest))
+        let local = earliest.timeIntervalSinceReferenceDate + offset
+        return Date(timeIntervalSinceReferenceDate: (local / 1800).rounded(.up) * 1800 - offset)
     }
 
     // WordPress publishes a "future" post immediately when its date is under a minute away.
@@ -160,7 +168,7 @@ public struct PostSettingsPanel: View {
             VStack(alignment: .leading, spacing: 20) {
                 if isLocalDraft { localDraftNote }
                 statusSection
-                if settings.status != .private { publishDateSection }
+                if settings.status != .private { scheduleSection }
                 if isPage { parentSection }
                 if !isPage { categoriesSection }
                 if !isPage { tagsSection }
@@ -201,20 +209,19 @@ public struct PostSettingsPanel: View {
             }
             .labelsHidden()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .onChange(of: settings.status) { settings.statusDidChange() }
+            .onChange(of: settings.status) { settings.statusDidChange(timeZone: siteTimeZone ?? .current) }
         }
     }
 
-    // MARK: - Publish Date
+    // MARK: - Schedule
 
-    private var publishDateSection: some View {
+    private var scheduleSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionLabel("Publish Date")
             Toggle(
                 "Schedule",
                 isOn: Binding(
                     get: { settings.publishDate != nil },
-                    set: { settings.setScheduled($0) }
+                    set: { settings.setScheduled($0, timeZone: siteTimeZone ?? .current) }
                 )
             )
             .toggleStyle(.switch)
