@@ -81,6 +81,7 @@ onto it" — its children are still replayed.
 - A leaf block in `DELETABLE_BLOCKS` needs `_deletableTarget`, not the ancestor walk
 - A toolbar icon's SVG is copied into the user guide
 - Row 2's dividers are marked from JS, not CSS
+- Row 2 lies over the top of the post, so nothing may assume the top of `#editor-wrap` is visible
 - Row 2 must not show or hide while a press in the editor is held
 - The inline image popover writes what core's popover writes, and is tested against core itself
 - Every `#toolbar-row2` group must carry `class="tb-group"`, and an icon-only group `tb-group-icons` too

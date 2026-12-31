@@ -1869,3 +1869,163 @@ describe('the second toolbar row waits for the mouse button to come up', () => {
     assert.ok(row().classList.contains('visible'))
   })
 })
+
+describe('the second toolbar row lies over the post instead of moving it', () => {
+  const ROW_HEIGHT = 35
+  const WRAP_TOP = 42
+  const row = () => win.document.getElementById('toolbar-row2')
+  const wrap = () => win.document.getElementById('editor-wrap')
+  const mouse = (type, buttons, target = editor.view.dom) =>
+    target.dispatchEvent(new win.MouseEvent(type, { bubbles: true, button: 0, buttons }))
+  const scrolled = rect => ({ ...rect, top: rect.top + 200 - wrap().scrollTop, bottom: rect.bottom + 200 - wrap().scrollTop })
+  let heading, cell, rule, caret
+
+  before(() => {
+    Object.defineProperty(row(), 'offsetHeight', {
+      configurable: true, get: () => row().classList.contains('visible') ? ROW_HEIGHT : 0,
+    })
+    wrap().getBoundingClientRect = () => ({ top: WRAP_TOP, bottom: 600, left: 0, right: 700, width: 700, height: 558 })
+    editor.view.coordsAtPos = () => scrolled(caret)
+  })
+  after(() => {
+    delete row().offsetHeight
+    delete wrap().getBoundingClientRect
+    delete editor.view.coordsAtPos
+  })
+
+  function load() {
+    caret = { top: 300, bottom: 320, left: 0, right: 0 }
+    win.setContent('<h3 class="wp-block-heading">Heading</h3><figure class="wp-block-table"><table><tbody><tr><td>a</td></tr></tbody></table></figure><hr class="wp-block-separator has-alpha-channel-opacity"/>')
+    heading = cell = rule = null
+    editor.state.doc.descendants((node, pos) => {
+      if (heading === null && node.type.name === 'heading') heading = pos
+      if (cell === null && node.type.name === 'tableCell') cell = pos
+      if (rule === null && node.type.name === 'horizontalRule') rule = pos
+    })
+    editor.commands.setTextSelection(heading + 1)
+    wrap().scrollTop = 200
+  }
+
+  test('it is out of the page flow, under the find bar and outside the scroller', () => {
+    const layer = row().parentElement
+    const order = el => parseInt(win.getComputedStyle(el).order, 10) || 0
+    assert.equal(win.getComputedStyle(row()).position, 'absolute')
+    assert.equal(win.getComputedStyle(layer).height, '0px')
+    assert.equal(wrap().contains(row()), false)
+    assert.ok(order(layer) > order(win.document.getElementById('find-bar')))
+    assert.equal(order(layer), order(wrap()))
+    assert.ok(layer.compareDocumentPosition(wrap()) & win.Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  test('showing it leaves the scroll position alone when the caret is clear of it', () => {
+    load()
+    editor.commands.setTextSelection(cell + 2)
+    assert.ok(row().classList.contains('visible'))
+    assert.equal(wrap().scrollTop, 200)
+  })
+
+  test('showing it over the caret scrolls the caret just below it', () => {
+    load()
+    caret = { top: 50, bottom: 70, left: 0, right: 0 }
+    editor.commands.setTextSelection(cell + 2)
+    assert.equal(wrap().scrollTop, 200 - (WRAP_TOP + ROW_HEIGHT + 5 - 50))
+  })
+
+  test('a caret already scrolled out of view is not brought back', () => {
+    load()
+    caret = { top: 10, bottom: 30, left: 0, right: 0 }
+    editor.commands.setTextSelection(cell + 2)
+    assert.equal(wrap().scrollTop, 200)
+  })
+
+  test('a selected block is revealed only when the row hides all of it', () => {
+    for (const [bottom, expected] of [[60, 200 - (WRAP_TOP + ROW_HEIGHT + 5 - 50)], [200, 200]]) {
+      load()
+      editor.view.nodeDOM(rule).getBoundingClientRect = () => scrolled({ top: 50, bottom, left: 0, right: 700 })
+      editor.commands.setNodeSelection(rule)
+      assert.equal(wrap().scrollTop, expected, `block ending at ${bottom}`)
+    }
+  })
+
+  test('a press never scrolls until it is released', () => {
+    load()
+    editor.commands.setTextSelection(cell + 2)
+    mouse('mousedown', 1)
+    caret = { top: 50, bottom: 70, left: 0, right: 0 }
+    editor.commands.setTextSelection(cell + 3)
+    assert.equal(wrap().scrollTop, 200)
+    mouse('mouseup', 0)
+    assert.equal(wrap().scrollTop, 200 - (WRAP_TOP + ROW_HEIGHT + 5 - 50))
+  })
+
+  test('it lets the pointer through while a press in the editor is held', () => {
+    load()
+    editor.commands.setTextSelection(cell + 2)
+    mouse('mousedown', 1)
+    assert.equal(win.getComputedStyle(row()).pointerEvents, 'none')
+    mouse('mouseup', 0)
+    assert.notEqual(win.getComputedStyle(row()).pointerEvents, 'none')
+  })
+
+  test('ProseMirror keeps the caret below it only while it shows', () => {
+    load()
+    const top = name => editor.view.someProp(name).top
+    assert.equal(top('scrollThreshold'), 0)
+    assert.equal(top('scrollMargin'), 5)
+    editor.commands.setTextSelection(cell + 2)
+    assert.equal(top('scrollThreshold'), ROW_HEIGHT)
+    assert.equal(top('scrollMargin'), ROW_HEIGHT + 5)
+  })
+
+  test('ProseMirror does not scroll for it while a press is held', () => {
+    load()
+    editor.commands.setTextSelection(cell + 2)
+    mouse('mousedown', 1)
+    assert.equal(editor.view.someProp('scrollThreshold').top, 0)
+    assert.equal(editor.view.someProp('scrollMargin').top, 5)
+    mouse('mouseup', 0)
+    assert.equal(editor.view.someProp('scrollThreshold').top, ROW_HEIGHT)
+  })
+
+  test('a block revealed from the outline does not leave the caret behind it', () => {
+    load()
+    const table = editor.view.nodeDOM(editor.state.doc.child(0).nodeSize)
+    table.scrollIntoView = () => {
+      wrap().scrollTop = 200
+      caret = { top: 50, bottom: 70, left: 0, right: 0 }
+    }
+    win.revealTopLevel(1, true)
+    assert.ok(row().classList.contains('visible'))
+    assert.equal(wrap().scrollTop, 200 - (WRAP_TOP + ROW_HEIGHT + 5 - 50))
+  })
+
+  test('opening and closing the find bar moves the image toolbar with its image', () => {
+    win.setContent('<figure class="wp-block-image"><img src="a.png" alt=""/></figure><p>text</p>')
+    editor.commands.setNodeSelection(0)
+    const bar = win.document.getElementById('image-toolbar')
+    let bottom = 200
+    bar._activeNodeView.wrapper.getBoundingClientRect = () => ({ top: 100, bottom, left: 0, right: 400 })
+    bottom = 235
+    win.openFindBar()
+    assert.equal(bar.style.top, '241px')
+    bottom = 200
+    win.document.getElementById('find-close').click()
+    assert.equal(bar.style.top, '206px')
+  })
+
+  test('code view hides it, a click there does not bring it back, and leaving does', () => {
+    load()
+    editor.commands.setTextSelection(cell + 2)
+    const toggle = () => win.document.getElementById('btn-code-view').click()
+    toggle()
+    const code = win.document.getElementById('code-editor')
+    assert.equal(code.style.display, 'block')
+    assert.equal(row().classList.contains('visible'), false)
+    mouse('mousedown', 1, code)
+    mouse('mouseup', 0, code)
+    assert.equal(row().classList.contains('visible'), false, 'a click in the code brought it back')
+    toggle()
+    assert.equal(code.style.display, 'none')
+    assert.ok(row().classList.contains('visible'))
+  })
+})
