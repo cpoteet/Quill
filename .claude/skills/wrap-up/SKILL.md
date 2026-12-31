@@ -13,11 +13,14 @@ Standard end-of-session checklist for the Quill project. Ensures work is committ
 
 ## Cost discipline
 
-This checklist usually runs over a multi-day branch, so the diff can be large. Cost comes from what sits in the main conversation, because everything there is re-billed on every later turn. Three rules govern every step below:
+This checklist usually runs over a multi-day branch, so the diff can be large. Cost comes from what sits in the main conversation, because everything there is re-billed on every later turn. Four rules govern every step below:
 
 1. **The main conversation never reads a large file whole.** `site/docs.html` (~680), the `Scripts/test-*.js` suites (up to ~2,600) and `editor.html` (~6,200) are reached by `grep -n` for the relevant section, then `Read` with `offset`/`limit`. A whole-file read there costs its size on *every subsequent turn* of the run, not once. Subagents are different: their context is discarded when they return, so each brief says what that subagent may read whole. Don't cap a subagent's reads to save usage when the cap would make it miss something.
 2. **Broad file sweeps go to a subagent.** When a step needs to survey many files (the test-coverage audit), dispatch a subagent with a self-contained brief and take back only its summary. The files never enter the main conversation, so they are never re-billed.
 3. **Review the diff once.** The diff is analyzed in Step 6 and nowhere else. Do not re-read source files in later steps to "double-check" — that is the single largest source of waste in this checklist.
+4. **Every subagent has a time limit, and none runs alone when it could run beside another.** Put this in each brief: "Run `date` first. After <limit> minutes start nothing new: finish or remove what is half done, then report, listing what you didn't reach." Limits: 15 minutes for the test audit, 10 for a reviewer, 10 for a doc pass. When you dispatch, also start `sleep <limit + 5 minutes>` with `run_in_background`; if it ends before a report arrives, message that subagent to stop and report, and tell the user. Pass what it didn't reach on to the user in the final summary instead of starting another round.
+
+The generated `*-bundle.js` files are minified, and a dependency update puts about 1 MB of them in the diff. Every diff of `Sources/` below excludes them; keep the exclusion in each brief.
 
 ---
 
@@ -55,17 +58,21 @@ If `git status --short` above shows uncommitted changes, get a Codex review of t
 
 From the `git log` output already in context, summarize what changed, one bullet per distinct feature or fix. Do not re-run git commands for this.
 
-### Step 3 — Test-coverage audit *(lanes B, C — dispatch a subagent)*
+### Step 3 — Test-coverage audit *(lanes B, C — dispatch subagents)*
 
-Dispatch **one subagent** with a self-contained brief. Do not do this sweep in the main thread — it requires reading multiple test files that would then sit in context for the rest of the run.
+**Dispatch the Step 6 reviewers in the same message as this audit.** They only read `Sources/` and the audit only writes tests, so neither waits for the other.
 
-The brief must include: the value of `$BASE` and this instruction:
+Dispatch **one subagent**, or **two** when the diff changes both `Resources/` and Swift files: one for the editor JS and the `Scripts/` suites, one for Swift and `Tests/QuillTests/`. Give each a self-contained brief. Do not do this sweep in the main thread — it requires reading multiple test files that would then sit in context for the rest of the run.
 
-> Run `git diff "<BASE>" HEAD -- Sources/` and read the whole diff. For every changed function or logic path under `Sources/QuillKit/` — the Swift sources and every file in `Resources/` (`editor.html`, `editor-transforms.js`, `block-descriptors.js`, `block-settings.js`, `block-parser.js`) — locate the corresponding tests. The suites are every file `test.sh` runs (`grep -o 'Scripts/test-[^ ]*\.js' test.sh`) plus `Tests/QuillTests/`; a change can be covered by a suite whose name doesn't match it, so search all of them. Grep by function and fixture name first; read a test file whole when grepping doesn't show you whether the behavior is covered. Read them and judge whether they cover the changed behavior *structurally* — asserting output shape and ordering, not merely that a string appears somewhere. Write new or strengthened tests where coverage is missing or shallow. Changes to `editor.html`'s embedded JS are usually paired with `editor-transforms.js` — check both. Tests written in the same session as the feature they cover are themselves suspect; evaluate them as you would any pre-existing test. Report back only: which tests you added or changed, and which changed paths you judged already covered.
+The brief must include: the value of `$BASE`, the paths it covers, the time limit from rule 4, and this instruction:
+
+> Run `git diff "<BASE>" HEAD -- <area paths> ':(exclude)Sources/QuillKit/Resources/*-bundle.js'` and read the whole diff. Take the changes in order of risk: what gets saved to WordPress, then data loss, then everything else. For every changed function or logic path under `Sources/QuillKit/` — the Swift sources and every file in `Resources/` (`editor.html`, `editor-transforms.js`, `block-descriptors.js`, `block-settings.js`, `block-parser.js`) — locate the corresponding tests. The suites are every file `test.sh` runs (`grep -o 'Scripts/test-[^ ]*\.js' test.sh`) plus `Tests/QuillTests/`; a change can be covered by a suite whose name doesn't match it, so search all of them. Grep by function and fixture name first; read a test file whole when grepping doesn't show you whether the behavior is covered. Read them and judge whether they cover the changed behavior *structurally* — asserting output shape and ordering, not merely that a string appears somewhere. Write a test only where changed logic has none, or where the existing one would still pass with the change broken. Don't polish tests that already do their job. Judge coverage by reading: no mutation testing, no scratch copies of the repo, no bulk comparisons with `BASE`, no repeating a suite to look for flakiness. Run only the suites you touched, once they are written; the main thread runs `./test.sh`. If a test exposes a product bug, report it and leave the product code alone. Don't commit. Changes to `editor.html`'s embedded JS are usually paired with `editor-transforms.js` — check both. Tests written in the same session as the feature they cover are themselves suspect; evaluate them as you would any pre-existing test. Report back only: which tests you added or changed, which changed paths you judged already covered, and any product bugs you found.
 
 Take back the summary. Do not re-read the test files yourself.
 
 ### Step 4 — Run all tests *(lanes B, C)*
+
+Run this once the audit has reported, even if reviewers are still working.
 
 ```bash
 ./test.sh
@@ -77,12 +84,12 @@ If `./test.sh` reports failures: show them clearly and **stop**. Do not continue
 
 ### Step 6 — Single review pass *(lanes B, C)*
 
-Quill's own review, dispatched as subagents. Not `/code-review` or `/security-review`: they review the current or pending diff, and by now Step 1 has committed and pushed everything, so neither has a reliable view of the `BASE..HEAD` range.
+Quill's own review, dispatched as subagents together with the Step 3 audit; here you collect their findings. Not `/code-review` or `/security-review`: they review the current or pending diff, and by now Step 1 has committed and pushed everything, so neither has a reliable view of the `BASE..HEAD` range.
 
 **Size the review, and check for sensitive paths:**
 
 ```bash
-git diff --shortstat "$BASE" HEAD -- Sources/
+git diff --shortstat "$BASE" HEAD -- Sources/ ':(exclude)Sources/QuillKit/Resources/*-bundle.js'
 git diff --name-only "$BASE" HEAD | grep -E 'Sources/QuillKit/(Auth|API|AI)/|editor\.html|CredentialsStore|WordPressClient|AnthropicClient'
 ```
 
@@ -90,9 +97,9 @@ git diff --name-only "$BASE" HEAD | grep -E 'Sources/QuillKit/(Auth|API|AI)/|edi
 - **Over ~1,500:** dispatch three reviewers in parallel, one per area: editor JS (`Sources/QuillKit/Resources/`); Swift views and app code (`Views/`, `App/`, `Storage/`, `DesignSystem.swift`); and services (`API/`, `Auth/`, `AI/`). Each reviews only its area, but gets the full changed-file list.
 - **If the grep returns anything,** include the security section in the brief of every reviewer whose area it touches. Otherwise leave it out and say so.
 
-Each brief: the value of `$BASE`, the reviewer's area paths, the output of `git diff --name-only "$BASE" HEAD`, and this instruction (with the security section when it applies):
+Each brief: the value of `$BASE`, the reviewer's area paths, the output of `git diff --name-only "$BASE" HEAD`, the time limit from rule 4, and this instruction (with the security section when it applies):
 
-> Review the changes in `git diff "<BASE>" HEAD -- <area paths>`. Read the whole diff, and open the surrounding code wherever the diff alone doesn't show what a change does.
+> Review the changes in `git diff "<BASE>" HEAD -- <area paths> ':(exclude)Sources/QuillKit/Resources/*-bundle.js'`. Edit nothing, and ignore changes to test files: another subagent is writing them. Read the whole diff, and open the surrounding code wherever the diff alone doesn't show what a change does.
 >
 > **Ground yourself in Quill's known failure modes first.** Read the Gotchas list in the root `CLAUDE.md`, the gotcha titles in `docs/gotchas.md`, and the `CLAUDE.md` in every directory your diff touches (`Resources/CLAUDE.md` indexes `docs/editor-gotchas.md`; `API/`, `Views/Sidebar/`, `Views/Media/` and `Views/Editor/` index `docs/swift-gotchas.md`). For each gotcha that applies to a changed file, open its full text and check the diff against it. The ones that fail silently with every test green matter most — a new `Resources/` file with no `cp` line in `build.sh`, a top-level `const` read across the script boundary, a carried attribute replayed onto the live contenteditable, `uploadStatus` written outside `dropTask`, synchronous image work on the main actor.
 >
@@ -118,7 +125,7 @@ All doc updates happen here, **after** review, so that a fix from Step 7 doesn't
 
 Dispatch **two subagents** in parallel: one for `CLAUDE.md`, one for the user guide. `docs/testing-plan.md` is not part of the wrap-up: it lists no individual tests and no counts.
 
-**8a — CLAUDE.md.** Brief: the change summary from Step 2 and this instruction:
+**8a — CLAUDE.md.** Brief: the change summary from Step 2, the time limit from rule 4, and this instruction:
 
 > Update `CLAUDE.md` to match the changes since the last wrap-up. Reach every section via `grep -n` and read only that range with offset/limit — never read these files whole.
 >
@@ -128,11 +135,11 @@ Dispatch **two subagents** in parallel: one for `CLAUDE.md`, one for the user gu
 
 For substantial architectural change, run `claude-md-management:revise-claude-md` instead of the `CLAUDE.md` portion above.
 
-**8b — User guide (`site/docs.html`).** Dispatch it on every lane B or C run; the subagent decides whether anything user-visible changed, not the main thread. Brief: the value of `$BASE`, the change summary from Step 2, and this instruction:
+**8b — User guide (`site/docs.html`).** Dispatch it on every lane B or C run; the subagent decides whether anything user-visible changed, not the main thread. Brief: the value of `$BASE`, the change summary from Step 2, the time limit from rule 4, and this instruction:
 
 > `site/docs.html` is Quill's user guide, published on the site. It has no Markdown source; edit it directly. Read `site/CLAUDE.md` first: it sets the bar for what goes in the guide, and every edit you make must meet it.
 >
-> 1. Run `git diff "<BASE>" HEAD -- Sources/` and read the whole diff. List every user-visible change in it: new or removed features, button and menu labels, toolbar icons, keyboard shortcuts, alert and sheet wording, block names, settings, defaults, and what gets saved to WordPress. If there are none, report that with a one-line reason per changed file and stop.
+> 1. Run `git diff "<BASE>" HEAD -- Sources/ ':(exclude)Sources/QuillKit/Resources/*-bundle.js'` and read the whole diff. List every user-visible change in it: new or removed features, button and menu labels, toolbar icons, keyboard shortcuts, alert and sheet wording, block names, settings, defaults, and what gets saved to WordPress. If there are none, report that with a one-line reason per changed file and stop.
 > 2. Otherwise read `site/docs.html` whole. Check every section against your list, not only the sections that look related — the same fact is often stated in several places (Keyboard Shortcuts, the toolbar tables, the block lists in Block Editor Compatibility).
 > 3. For each changed label, shortcut, and block name, `grep -n` the old and new spellings across the whole file and fix every hit.
 > 4. Correct anything that no longer matches, and delete content for things that no longer exist. Add text for a change only if it passes the bar in `site/CLAUDE.md`. Most changes on your list are fixes that make Quill behave as a writer already expects, and need no text at all; a session with many changes and no guide additions is normal.
@@ -172,10 +179,10 @@ Confirm the build succeeds. If it fails, report the error and stop.
 | 0 | Set `BASE` from `wrap-up-last`, scope the diff, pick a lane, announce it | all | — |
 | 1 | Codex review of uncommitted changes, then commit & push | all | — |
 | 2 | Summarize the commits since `BASE` | all | — |
-| 3 | Test-coverage audit (**subagent**) | B, C | — |
+| 3 | Test-coverage audit (**one or two subagents**, 15 min), dispatched together with the Step 6 reviewers | B, C | — |
 | 4 | Run `./test.sh` | B, C | — |
 | 5 | Report failures | B, C | Tests fail |
-| 6 | Review subagent(s) over `BASE..HEAD` — one, or three by area above ~1,500 lines; gotcha check, scenario walkthrough, security section when sensitive paths changed | B, C | — |
+| 6 | Collect the review subagent(s) (10 min) over `BASE..HEAD` — one, or three by area above ~1,500 lines; gotcha check, scenario walkthrough, security section when sensitive paths changed | B, C | — |
 | 7 | Fix issues, re-run `./test.sh` | B, C | — |
 | 8 | Doc pass (**two subagents**): 8a CLAUDE.md; 8b whole-guide review of site/docs.html | B, C | — |
 | 9 | Codex review, commit & push, then `git tag -f wrap-up-last HEAD` | all | Run stopped early (skip the tag) |
