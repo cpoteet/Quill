@@ -35,7 +35,7 @@ public final class DraftStore: @unchecked Sendable {
     }
 
     public func fetchAll() throws -> [LocalDraft] {
-        try db.db.prepare(db.drafts.order(db.draftUpdatedAt.desc)).map { row in
+        try db.db.prepareRowIterator(db.drafts.order(db.draftUpdatedAt.desc)).map { row in
             LocalDraft(
                 id: row[db.draftID],
                 title: row[db.draftTitle],

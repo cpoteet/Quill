@@ -6,7 +6,7 @@
     "@wordpress/block-serialization-default-parser": "6.0.0",
     "@wordpress/blocks": "17.0.0",
     "@wordpress/format-library": "6.0.0",
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.3.0"
   },
   "overrides": {
     "@wordpress/a11y": "5.0.0",

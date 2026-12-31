@@ -56,7 +56,7 @@ public final class AutosaveStore: @unchecked Sendable {
 
     public func stashTimes(site: String) throws -> [StashTime] {
         let query = db.autosaves.select(db.autosavePostID, db.autosaveSavedAt).filter(db.autosaveSite == site)
-        return try db.db.prepare(query).map {
+        return try db.db.prepareRowIterator(query).map {
             StashTime(postID: $0[db.autosavePostID], savedAt: Date(timeIntervalSince1970: $0[db.autosaveSavedAt]))
         }
     }

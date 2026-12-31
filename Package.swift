@@ -8,7 +8,7 @@ let package = Package(
         .executable(name: "Quill", targets: ["Quill"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/stephencelis/SQLite.swift.git", from: "0.15.3"),
+        .package(url: "https://github.com/jberkel/SQLite.swift.git", from: "0.18.0"),
     ],
     targets: [
         .executableTarget(

@@ -207,10 +207,12 @@ describe('the seat is applied on the press, after ProseMirror places the caret',
       : top === PRESS_Y ? { pos: 5, inside: -1 } : Math.abs(top - PRESS_Y) <= 4 ? { pos: 6, inside: -1 }
       : { pos: top < 140 ? 3 : 7, inside: -1 }
     view().coordsAtPos = pos => (pos <= 3 ? LINES.p1 : LINES.p2)
+    view().dom.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
     view().nodeDOM = () => ({ getBoundingClientRect: () => ({ left: 0, right: 800 }) })
   }
   function restoreGeometry() {
     for (const name of ['posAtCoords', 'coordsAtPos', 'nodeDOM']) delete view()[name]
+    delete view().dom.getBoundingClientRect
   }
   async function pressAndRelease(init = {}, moves = []) {
     const target = view().dom.firstChild
