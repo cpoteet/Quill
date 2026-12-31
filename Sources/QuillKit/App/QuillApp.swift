@@ -17,6 +17,7 @@ public struct QuillApp: App {
     @NSApplicationDelegateAdaptor(QuillAppDelegate.self) private var appDelegate
     @StateObject private var appState = AppState()
     @StateObject private var appServices = AppServices()
+    @StateObject private var auxiliaryWindow = AuxiliaryWindowMonitor()
 
     private static var aboutWindow: NSWindow?
 
@@ -37,6 +38,7 @@ public struct QuillApp: App {
             let hosting = NSHostingController(rootView: AboutView())
             let window = NSWindow(contentViewController: hosting)
             window.title = "About Quill"
+            window.identifier = AuxiliaryWindowMonitor.aboutIdentifier
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.setContentSize(hosting.view.fittingSize)
@@ -48,9 +50,12 @@ public struct QuillApp: App {
     }
 
     private static var frontAuxiliaryWindow: NSWindow? {
-        guard let window = NSApp.keyWindow else { return nil }
-        let isSettings = window.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
-        return isSettings || window === aboutWindow ? window : nil
+        AuxiliaryWindowMonitor.isAuxiliary(NSApp.keyWindow) ? NSApp.keyWindow : nil
+    }
+
+    private var closeMenuTitle: String {
+        if auxiliaryWindow.isFront { return "Close Window" }
+        return appState.selectedItem?.isPage == true ? "Close Page" : "Close Post"
     }
 
     public var body: some Scene {
@@ -126,7 +131,7 @@ public struct QuillApp: App {
                 // Replacing .saveItem also removed the window's Close, so ⌘W is free. Clearing the
                 // selection is what ⌘-clicking the sidebar row does: the editor's onDisappear
                 // saves the post as switching to another item would.
-                Button(appState.selectedItem?.isPage == true ? "Close Page" : "Close Post") {
+                Button(closeMenuTitle) {
                     if let window = Self.frontAuxiliaryWindow {
                         window.performClose(nil)
                     } else {
@@ -134,7 +139,7 @@ public struct QuillApp: App {
                     }
                 }
                 .keyboardShortcut("w", modifiers: .command)
-                .disabled(appState.selectedItem == nil)
+                .disabled(appState.selectedItem == nil && !auxiliaryWindow.isFront)
 
                 Divider()
 
