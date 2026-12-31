@@ -249,6 +249,34 @@ describe('window.insertMarkdown', () => {
       assert.equal(editor.state.doc.child(2).attrs.start, 2)
     })
 
+    describe('media alone in a bullet leaves the list without losing its neighbours', () => {
+      const VIDEO = '<video src="https://example.com/v.mp4"></video>'
+      const TABLE = '<table><tbody><tr><td>x</td></tr></tbody></table>'
+      const p = text => `paragraph("${text}")`
+      for (const [name, [html, expected]] of Object.entries({
+        'first bullet': [`<ul><li>${VIDEO}</li><li>b</li></ul>`, `gutenbergPassthrough() | ${items(p('b'))}`],
+        'last bullet': [`<ul><li>a</li><li>${VIDEO}</li></ul>`, `${items(p('a'))} | gutenbergPassthrough() | paragraph()`],
+        'only bullet': [`<ul><li>${VIDEO}</li></ul>`, 'gutenbergPassthrough() | paragraph()'],
+        'a nested bullet splits the outer list': [`<ul><li>a<ul><li>b</li><li>${VIDEO}</li><li>c</li></ul></li><li>d</li></ul>`,
+          `${items(`${p('a')},${items(p('b'), p('c'))}`)} | gutenbergPassthrough() | ${items(p('d'))}`],
+        'the only nested bullet takes its list with it': [`<ul><li>a<ul><li>${VIDEO}</li></ul></li><li>d</li></ul>`,
+          `${items(p('a'))} | gutenbergPassthrough() | ${items(p('d'))}`],
+        'a bullet with a nested list keeps the nested list': [`<ul><li>a</li><li>${VIDEO}<ul><li>n</li></ul></li><li>c</li></ul>`,
+          `${items(p('a'), `paragraph(),${items(p('n'))}`)} | gutenbergPassthrough() | ${items(p('c'))}`],
+        'a rule': ['<ul><li>a</li><li><hr></li><li>c</li></ul>', `${items(p('a'))} | horizontalRule() | ${items(p('c'))}`],
+        'media with text stays in its bullet': [`<ul><li>a</li><li>${VIDEO}more</li></ul>`, items(p('a'), `paragraph(),gutenbergPassthrough(),${p('more')}`)],
+        'a table stays in its bullet, even an empty one': [`<ul><li>${TABLE}</li><li>${TABLE.replace('x', '')}</li></ul>`,
+          items(`paragraph(),table(tableRow(tableCell(${p('x')})))`, 'paragraph(),table(tableRow(tableCell(paragraph())))')],
+      })) {
+        test(name, () => assert.equal(pasteHTML(html), expected))
+      }
+
+      test('the rest of a numbered list counts on from the list\'s own start', () => {
+        pasteHTML(`<ol start="5"><li>a</li><li>b</li><li>${VIDEO}</li><li>c</li></ol>`)
+        assert.deepEqual([0, 2].map(i => editor.state.doc.child(i).attrs.start), [5, 7])
+      })
+    })
+
     test('a quote of bare text keeps its citation apart from what follows', () => {
       assert.equal(pasteHTML('<ul><li>a</li><li><blockquote>Quote<cite>Author</cite></blockquote>more</li></ul>'),
         items('paragraph("a")', 'paragraph("Quote"),paragraph("Author"),paragraph("more")'))
@@ -316,6 +344,7 @@ describe('window.insertMarkdown', () => {
       ['## x <b>open\n\nafter', '<h2>x <strong>open</strong></h2><p>after</p>'],
       ['- x <b>open\n- next\n\nafter', '<ul><li><p>x <strong>open</strong></p></li><li><p>next</p></li></ul><p>after</p>'],
       ['**x <i>open** more\n\nafter', '<p><strong>x <em>open</em></strong><em> more</em></p><p>after</p>'],
+      ['x <b>one <i>two</b> three\n\nafter', '<p>x <strong>one <em>two</em></strong><em> three</em></p><p>after</p>'],
       ['use `<b>` here\n\nafter', '<p>use <code>&lt;b&gt;</code> here</p><p>after</p>'],
     ]) {
       md(text)
@@ -328,6 +357,19 @@ describe('window.insertMarkdown', () => {
     assert.equal(editor.getHTML(), '<p><strong>one</strong></p><p><strong>two</strong> three</p>')
     md('<b>one\n\ntwo\n\n</b>')
     assert.match(editor.getHTML(), /<strong>one<\/strong>.*<strong>two<\/strong>/)
+  })
+
+  test('a failed conversion reports itself and leaves the post alone', () => {
+    const lift = win.liftMarkdownFootnotes
+    win.liftMarkdownFootnotes = () => { throw new Error('unreadable') }
+    editor.commands.setContent('<p>kept</p>')
+    editor.commands.focus('end')
+    try {
+      assert.equal(win.insertMarkdown('One\n\nTwo'), 'parse-error')
+    } finally {
+      win.liftMarkdownFootnotes = lift
+    }
+    assert.equal(doc(), 'paragraph("kept")')
   })
 
   test('an empty line in the middle is replaced too', () => {
@@ -510,6 +552,65 @@ describe('footnotes in Paste as Markdown', () => {
   test('a note directly under a line of text, or between two paragraphs, is lifted out', () => {
     md('One[^1].\n[^1]: note\n\nTwo.')
     assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("Two.") | footnotesList(footnoteItem("note"))')
+  })
+
+  test('a block right under a note ends it, with no blank line between them', () => {
+    const NOTE = 'footnotesList(footnoteItem("note"))'
+    for (const [under, block] of [
+      ['# Head', 'heading("Head")'],
+      ['> quote', 'blockquote(paragraph("quote"))'],
+      ['- item', 'bulletList(listItem(paragraph("item")))'],
+      ['1. item', 'orderedList(listItem(paragraph("item")))'],
+      ['```\ncode\n```', 'codeBlock("code")'],
+      ['~~~\ncode\n~~~', 'codeBlock("code")'],
+      ['* * *\n\nafter', 'horizontalRule() | paragraph("after")'],
+    ]) {
+      md(`One[^1].\n\n[^1]: note\n${under}`)
+      assert.equal(doc(), `paragraph("One",MARKER,".") | ${block} | ${NOTE}`, under)
+    }
+  })
+
+  test('a plain line right under a note carries it on', () => {
+    md('One[^1].\n\n[^1]: note\ncarried on\n\nafter')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("after") | footnotesList(footnoteItem("note carried on"))')
+  })
+
+  test('a tab indents a note\'s later paragraphs as four spaces do', () => {
+    md('One[^1].\n\n[^1]: one\n\n\ttwo\n\nafter')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("after") | footnotesList(footnoteItem("one",BR,"two"))')
+  })
+
+  test('a note may be indented three spaces; four make it code', () => {
+    md('One[^1].\n\n   [^1]: note')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | footnotesList(footnoteItem("note"))')
+    md('One[^1].\n\n    [^1]: note')
+    assert.equal(doc(), 'paragraph("One[^1].") | codeBlock("[^1]: note")')
+  })
+
+  test('a note with no text is not a note', () => {
+    md('One[^1].\n\n[^1]:\n\nafter')
+    assert.equal(doc(), 'paragraph("One[^1].") | paragraph("[^1]:") | paragraph("after")')
+  })
+
+  test('a second note with the same label stays as written', () => {
+    md('One[^1].\n\n[^1]: first\n\n[^1]: second')
+    assert.equal(doc(), 'paragraph("One",MARKER,".") | paragraph("[^1]: second") | footnotesList(footnoteItem("first"))')
+  })
+
+  test('a marker in a link or an image\'s alt text stays text', () => {
+    md('A[^1] [link[^1]](https://example.com)\n\n![alt[^1]](https://example.com/a.png)\n\n[^1]: note')
+    assert.equal(doc(), 'paragraph("A",MARKER," ","link[^1]") | image() | footnotesList(footnoteItem("note"))')
+    assert.equal(editor.state.doc.child(1).attrs.alt, 'alt[^1]')
+  })
+
+  test('a label with quotes, angle brackets or an entity is written back as typed', () => {
+    md('A[^a"b<c&amp;d].\n\n[^a"b<c&amp;d]: used\n\n[^x"y<z&amp;w]: spare')
+    assert.equal(doc(), 'paragraph("A",MARKER,".") | paragraph("[^x\\"y<z&amp;w]: spare") | footnotesList(footnoteItem("used"))')
+  })
+
+  test('a spare note that opens with a list or heading keeps its label on a line above', () => {
+    md('A.\n\n[^1]: - item\n\n[^2]: # Head')
+    assert.equal(doc(), 'paragraph("A.") | paragraph("[^1]:") | bulletList(listItem(paragraph("item"))) | paragraph("[^2]:") | heading("Head")')
   })
 
   test('a note over several lines and paragraphs becomes lines of one note', () => {

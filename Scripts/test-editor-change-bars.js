@@ -1260,6 +1260,24 @@ describe('the short cuts agree with the full work', () => {
     }
   })
 
+  test('typing before the baseline arrives is still marked', () => {
+    win.setContent(post('A', 'B'), '[]')
+    typeInto(1, 'x')
+    win.setChangeBaseline(post('A', 'B'), '[]')
+    win.setBodyDirty(true)
+    assert.deepEqual([...win._changeMarks().changed], [1])
+  })
+
+  test('notes that differ from the saved ones mark the footnotes list, though the body matches', () => {
+    const notes = first => JSON.stringify([{ id: FN1, content: first }, { id: FN2, content: 'Second.' }])
+    win.setContent(footnotedPost, notes('Restored.'))
+    win.setChangeBaseline(footnotedPost, notes('Saved.'))
+    win.setBodyDirty(true)
+    const { changed, removedGaps } = win._changeMarks()
+    assert.equal(doc().child(1).type.name, 'footnotesList')
+    assert.deepEqual([[...changed], [...removedGaps]], [[1], []])
+  })
+
   test('random edits follow the same blocks with and without the edit-inside-a-block path', () => {
     let seed = 7
     const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }

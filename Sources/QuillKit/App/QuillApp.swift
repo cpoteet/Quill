@@ -47,6 +47,12 @@ public struct QuillApp: App {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    private static var frontAuxiliaryWindow: NSWindow? {
+        guard let window = NSApp.keyWindow else { return nil }
+        let isSettings = window.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
+        return isSettings || window === aboutWindow ? window : nil
+    }
+
     public var body: some Scene {
         WindowGroup("Quill", id: "main") {
             ContentView()
@@ -121,7 +127,11 @@ public struct QuillApp: App {
                 // selection is what ⌘-clicking the sidebar row does: the editor's onDisappear
                 // saves the post as switching to another item would.
                 Button(appState.selectedItem?.isPage == true ? "Close Page" : "Close Post") {
-                    appState.selectedItem = nil
+                    if let window = Self.frontAuxiliaryWindow {
+                        window.performClose(nil)
+                    } else {
+                        appState.selectedItem = nil
+                    }
                 }
                 .keyboardShortcut("w", modifiers: .command)
                 .disabled(appState.selectedItem == nil)

@@ -231,7 +231,7 @@ public struct PostSettingsPanel: View {
                 SchedulePicker(
                     date: Binding(
                         get: { settings.publishDate ?? Date() },
-                        set: { settings.publishDate = $0 }
+                        set: { if settings.publishDate != nil { settings.publishDate = $0 } }
                     ),
                     timeZone: siteTimeZone ?? .current
                 )

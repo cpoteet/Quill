@@ -198,6 +198,7 @@ private struct TimeColumn: View {
 
     @State private var text: String
     @State private var timeBeforeTyping: TimeOfDay
+    @State private var timeSetByTyping: TimeOfDay?
     @State private var hoveredTime: TimeOfDay?
     @FocusState private var isFieldFocused: Bool
 
@@ -223,7 +224,11 @@ private struct TimeColumn: View {
                 .multilineTextAlignment(.center)
                 .focused($isFieldFocused)
                 .accessibilityLabel("Publish time")
-                .onChange(of: text) { if isFieldFocused, let typedTime { set(typedTime) } }
+                .onChange(of: text) {
+                    guard isFieldFocused, let typedTime, typedTime.on(date, calendar: calendar) != nil else { return }
+                    set(typedTime)
+                    timeSetByTyping = typedTime
+                }
                 .onChange(of: isFieldFocused) { finishTyping() }
                 .onDisappear { finishTyping() }
                 .onSubmit { if typedTime == time { close() } else { finishTyping() } }
@@ -296,14 +301,16 @@ private struct TimeColumn: View {
         date = newDate
     }
 
+    // A closed popover disappears about half a second late, when `date` may be another post's.
     private func finishTyping() {
-        if typedTime != time { set(timeBeforeTyping) }
+        if typedTime != time, timeSetByTyping == time { set(timeBeforeTyping) }
         showTime()
     }
 
     private func showTime() {
         text = time.label(calendar: calendar)
         timeBeforeTyping = time
+        timeSetByTyping = nil
     }
 }
 

@@ -1878,7 +1878,8 @@ describe('the second toolbar row lies over the post instead of moving it', () =>
   const mouse = (type, buttons, target = editor.view.dom) =>
     target.dispatchEvent(new win.MouseEvent(type, { bubbles: true, button: 0, buttons }))
   const scrolled = rect => ({ ...rect, top: rect.top + 200 - wrap().scrollTop, bottom: rect.bottom + 200 - wrap().scrollTop })
-  let heading, cell, rule, caret
+  let heading, cell, rule
+  let caret = { top: 300, bottom: 320, left: 0, right: 0 }
 
   before(() => {
     Object.defineProperty(row(), 'offsetHeight', {
@@ -2011,6 +2012,58 @@ describe('the second toolbar row lies over the post instead of moving it', () =>
     bottom = 200
     win.document.getElementById('find-close').click()
     assert.equal(bar.style.top, '206px')
+  })
+
+  describe('image popups stay below the toolbar', () => {
+    const toolbar = () => win.document.getElementById('toolbar-wrap')
+    const imageAt = bottom => () => ({ top: bottom - 100, bottom, left: 0, right: 400, width: 400, height: 100 })
+    const INLINE = '<img src="http://x/a.png" alt="a">'
+
+    before(() => {
+      toolbar().getBoundingClientRect = () => ({ top: 0, bottom: WRAP_TOP })
+      row().getBoundingClientRect = () => ({ top: WRAP_TOP, bottom: WRAP_TOP + ROW_HEIGHT })
+    })
+    after(() => {
+      delete toolbar().getBoundingClientRect
+      delete row().getBoundingClientRect
+    })
+
+    function selectInlineImage(html, bottom) {
+      win.setContent(html)
+      let at = null
+      editor.state.doc.descendants((n, pos) => { if (n.type.name === 'inlineImage') at = pos })
+      editor.view.nodeDOM(at).getBoundingClientRect = imageAt(bottom)
+      editor.commands.setNodeSelection(at)
+      return win.document.getElementById('inline-image-popover')
+    }
+
+    test('a block image\'s toolbar moves down when selecting the image shows row 2', () => {
+      win.setContent('<figure class="wp-block-image"><img src="a.png" alt=""/></figure><p>text</p>')
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+      assert.equal(row().classList.contains('visible'), false)
+      editor.view.nodeDOM(0).getBoundingClientRect = imageAt(10)
+      editor.commands.setNodeSelection(0)
+      assert.ok(row().classList.contains('visible'))
+      assert.equal(win.document.getElementById('image-toolbar').style.top, `${WRAP_TOP + ROW_HEIGHT}px`)
+    })
+
+    test('an inline image\'s popover stops at the first row, or at row 2 in a table', () => {
+      const cell = `<figure class="wp-block-table"><table><tbody><tr><td>a${INLINE}</td></tr></tbody></table></figure>`
+      for (const [html, inTable, top] of [[`<p>a${INLINE}</p>`, false, WRAP_TOP], [cell, true, WRAP_TOP + ROW_HEIGHT]]) {
+        const pop = selectInlineImage(html, 10)
+        assert.equal(row().classList.contains('visible'), inTable)
+        assert.equal(pop.style.top, `${top}px`)
+      }
+    })
+
+    test('opening the find bar moves an inline image\'s popover with its image', () => {
+      const pop = selectInlineImage(`<p>a${INLINE}</p>`, 200)
+      assert.equal(pop.style.top, '206px')
+      editor.view.nodeDOM(editor.state.selection.from).getBoundingClientRect = imageAt(235)
+      win.openFindBar()
+      assert.equal(pop.style.top, '241px')
+      win.document.getElementById('find-close').click()
+    })
   })
 
   test('code view hides it, a click there does not bring it back, and leaving does', () => {

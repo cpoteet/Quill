@@ -953,6 +953,15 @@ describe('a list with a bullet Quill cannot open', () => {
     'an image alone': '<img src="https://example.com/a.png" alt="z"/>',
     'a video': 'text <video src="https://example.com/v.mp4"></video>',
     'an embed frame': '<iframe src="https://example.com"></iframe>',
+    'audio': 'text <audio src="https://example.com/a.mp3"></audio>',
+    'an object': 'text <object data="https://example.com/x"></object>',
+    'a table': '<table><tbody><tr><td>x</td></tr></tbody></table>',
+    'a figure': '<figure class="wp-block-image"><img src="https://example.com/a.png" alt="z"/></figure>',
+    'a rule': '<hr>',
+    'a details': '<details><summary>S</summary><p>d</p></details>',
+    'a bold heading': '<strong><h3>Head</h3></strong>',
+    'an image whose only text is in a nested list': '<img src="https://example.com/a.png" alt="z"/>' + list('nested text'),
+    'a nested bullet with a heading': 'text' + list('<h3>Head</h3>text'),
   })) {
     test(`${name}: an edit elsewhere leaves the list byte for byte`, () => {
       const src = list('a', body, 'c')
@@ -966,10 +975,48 @@ describe('a list with a bullet Quill cannot open', () => {
     assert.ok(editIntro('<p>Intro</p>\n' + src).includes(`<!-- wp:html -->\n${src}\n<!-- /wp:html -->`), win.getContent())
   })
 
+  test('a numbered list or a quoted list outside any block is kept as Custom HTML too', () => {
+    for (const src of ['<ol>\n<li>a</li>\n<li><h3>Head</h3>text</li>\n</ol>', '<blockquote><ul><li><h3>Head</h3>text</li></ul></blockquote>']) {
+      assert.ok(editIntro('<p>Intro</p>\n' + src).includes(`<!-- wp:html -->\n${src}\n<!-- /wp:html -->`), win.getContent())
+    }
+  })
+
+  test('a quote or group holding such a list stays a card whole', () => {
+    const inner = list('<h3>Head</h3>text')
+    for (const src of [
+      `<!-- wp:quote -->\n<blockquote class="wp-block-quote">${inner}</blockquote>\n<!-- /wp:quote -->`,
+      `<!-- wp:group {"layout":{"type":"constrained"}} -->\n<div class="wp-block-group">${inner}</div>\n<!-- /wp:group -->`,
+    ]) {
+      assert.ok(editIntro(INTRO + src).includes(src), win.getContent())
+      assert.equal(blocks()[1], 'gutenbergPassthrough')
+    }
+  })
+
+  test('a list with no list-item comments is checked too, whatever class it has', () => {
+    for (const body of ['<h3>Head</h3>text', 'text <video src="https://example.com/v.mp4"></video>']) {
+      const src = `<!-- wp:list -->\n<ul class="wp-block-list"><li>a</li><li>${body}</li></ul>\n<!-- /wp:list -->`
+      assert.ok(editIntro(INTRO + src).includes(src), win.getContent())
+      assert.equal(blocks()[1], 'gutenbergPassthrough')
+    }
+  })
+
+  test('a bullet with an image and text stays editable, in either order', () => {
+    editIntro(INTRO + list('a', '<img src="https://example.com/a.png" alt="z"/> caption', 'caption <img src="https://example.com/a.png" alt="z"/>'))
+    const items = editor.state.doc.child(1)
+    assert.equal(items.type.name, 'bulletList')
+    const inline = i => Array.from(items.child(i).firstChild.content.content, n => n.type.name)
+    assert.deepEqual([inline(1), inline(2)], [['inlineImage', 'text'], ['text', 'inlineImage']])
+  })
+
   test('a bullet that opens with a nested list stays editable and in place', () => {
-    const src = list('a', list('nested'), 'c')
-    assert.ok(editIntro(INTRO + src).includes(src), win.getContent())
-    assert.equal(blocks()[1], 'bulletList')
+    const ordered = `<!-- wp:list {"ordered":true} -->\n<ol class="wp-block-list">${item('nested')}</ol>\n<!-- /wp:list -->`
+    for (const [nested, type] of [[list('nested'), 'bulletList'], [ordered, 'orderedList']]) {
+      const src = list('a', nested, 'c')
+      assert.ok(editIntro(INTRO + src).includes(src), win.getContent())
+      const outer = editor.state.doc.child(1)
+      assert.equal(outer.childCount, 3)
+      assert.deepEqual(Array.from(outer.child(1).content.content, n => n.type.name), ['paragraph', type])
+    }
   })
 
   test('a non-breaking space before a nested list is left alone', () => {

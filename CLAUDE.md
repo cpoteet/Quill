@@ -40,7 +40,7 @@ Opens the current build in VMPal's macOS VM instead, which keeps this Mac's scre
 - **Editor:** Tiptap 3.x inside WKWebView, loaded from a local bundle (`tiptap-bundle.js` in Resources, built by `./Scripts/bundle-tiptap.sh`)
 - **API:** WordPress REST API with Application Passwords (no plugin required)
 - **Login:** WordPress's browser approval (`authorize-application.php`), calling back on `quill://authorize`; manual application-password entry is the fallback
-- **Storage:** SQLite.swift for local drafts/autosaves; credentials as JSON in `~/Library/Application Support/Quill/credentials.json` (chmod 600, not the system keychain — avoids password prompts)
+- **Storage:** SQLite.swift for local drafts/autosaves (typed queries use `prepareRowIterator`: iterating `prepare(query)` crashes on a read error); credentials as JSON in `~/Library/Application Support/Quill/credentials.json` (chmod 600, not the system keychain — avoids password prompts)
 - **Accent:** amber `#C77700` light / `#BF801E` dark via `Assets.xcassets` + `NSAccentColorName`, *not* `.tint()` — AppKit controls read the bundle's accent and ignore the view tree. macOS honours it only while the system accent is "Multicolor". Washes are `Color.amberWash` / `--amber-wash-*` (three strengths), strokes `Color.accentLine`, and list selections Quill's own pale wash (`ListSelectionBackground`), not the system's solid fill.
 - **URLSession:** always `URLSessionConfiguration.ephemeral` (default in `WordPressClient`) — keeps URLSession away from the keychain credential store
 - **Deferred design decisions** are GitHub issues on `cpoteet/Quill`, not files in `docs/`
@@ -98,7 +98,8 @@ Cross-cutting gotchas, full text in `docs/gotchas.md`. Titles that belong to one
 - `docs/swift-gotchas.md` — full text of the long gotchas in `API/`, `Views/Sidebar/`, `Views/Media/` and `Views/Editor/`, indexed by title in each directory's `CLAUDE.md`. A new entry over a couple of sentences goes there, with only its title in the `CLAUDE.md`
 - `docs/wordpress-release-audit.md` — once per WordPress major release, through the `wp-release` skill; each release's claims and results in `docs/wp-releases/<version>.md`
 - `docs/superpowers/specs/` and `docs/superpowers/plans/` — one spec + plan pair per feature, named by date
-- `video/README.md` — the intro video and the site's five product images, which are stills of the same stage (rendered, not screenshots); seeding the showcase Studio site and comparing the stills with the real app
+- `video/tour/README.md` — the current 1:10 tour: editing, rendering and publishing it (the original is in `video/archive/opus/`)
+- `video/README.md` — the stage both tours share and the site's five product images, which are stills of it (rendered, not screenshots); seeding the showcase Studio site and comparing the stills with the real app
 - `video/README.md`, "The live demo" — the homepage's live editor: sources in `video/demo/`, generated into `site/demo/` by `node Scripts/build-live-demo.js` (never edit `site/demo/`; `./test.sh` fails when it is stale). Preview it with the `site` launch entry, `http://localhost:8771/`
 - `site/docs.html` — end-user guide, published on the site; edit it directly (no Markdown source). What belongs in it, and what doesn't, is in `site/CLAUDE.md`; read it before any guide edit
 
