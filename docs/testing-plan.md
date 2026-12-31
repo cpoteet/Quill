@@ -208,6 +208,13 @@ Notes from the 2026-10-10 agent run. Its run log, `docs/manual-test-run-2026-10-
 - **Toasts are short.** An error toast shows for about 6 s and the featured-image "wasn't set" toast for 2–3 s; take a screenshot every second, not every five.
 - Restore `credentials.json` and `ai_settings.json` byte-for-byte after §7.1 or §7.11 (keep a copy before you start; Quill rewrites the files with a different key order), quit the installed `/Applications/Quill.app` if it opened (a `quill://` URL launches it when only the dev build is running), and revoke the application passwords the pass created.
 
+### Testing in a VM
+
+`./vm-test.sh` builds here, copies `Quill.app` into VMPal's macOS VM and opens it there, so clicks and focus don't take over this Mac. The first run can take several seconds to show a window. Drive it with the `vmpal` tools, and run `./vm-test.sh --suspend` when done. The VM is shared with Shuttle and Pilcrow and is a scratch machine; `QUILL_VM` names another.
+
+- It has no WordPress site. The script gives Quill a made-up connection to `http://localhost:8881`, where nothing answers in the VM, so local drafts, the editor and Post Settings work but saving to WordPress doesn't. Use this Mac and Studio for that.
+- `vmpal_tree` lists Quill's window but not its controls until the VM allows it (System & App Protection Override › VMPal Tools › Quill). Without that, use screenshots.
+
 ### Rebuilding the testing site
 
 The testing site is Studio's site in `~/Dev/Studio`, at `http://localhost:8881`: a local copy of the live blog (title "Siolon", about 70 posts on 2026-12-09, the `editorial` theme and the blog's plugins), WordPress 7.1.5 on PHP 8.4. Its content is disposable: no check depends on a particular post, and agents may edit or delete anything on it. Nothing records how it was first made, so keep a backup to rebuild from:
@@ -505,6 +512,7 @@ cd ~/Dev/Studio && studio import ~/Backups/quill-testing-site.zip
 - [ ] Press ⌘S on a remote draft → it updates on WordPress while keeping its "draft" status.
 - [ ] Press ⌘⇧P or click the publish button on a remote post → the post is saved with the status the Status picker shows (on a draft, set Status to Published first; with Status left at Draft, ⌘⇧P saves a draft — see §7.17). The button label matches the action: "Publish" for drafts, "Update" for published posts, "Schedule" for future-dated posts, "Submit for Review" for pending posts, "Publish Privately" for private posts.
 - [ ] Set a future date on a post → status changes to "future" and the post is scheduled. Check on the WordPress server that the scheduled time matches (particularly important for sites in non-UTC timezones).
+- [ ] **Schedule calendar.** Turn on Schedule and click the date → Quill's calendar opens on that month with the date selected and a dot under today. Click a gray day of the next month once → that day is selected, its month shows, and the time is unchanged; the same for a gray day of the previous month. The arrows and Today change only the month shown. Arrow keys move the date by a day or a week, and Page Up/Down by a month; Return or Escape closes it. Click the time → no calendar, and typing changes it.
 - [ ] Close and reopen a scheduled post → the correct future date appears in the settings panel.
 - [ ] **Unscheduling.** On a scheduled post, set Status to Published and click Publish/Update → the post publishes now: WordPress shows it as Published with the current date (not still Scheduled), and the inspector and the sidebar row show Published with that date. Choose a date in the panel first and publish → the chosen date is kept. Set a scheduled post to Private or Pending and save → no date is sent and it does not publish.
 - [ ] **The title badge follows the saved status.** On a draft, open the Status menu and choose Published without saving → the badge next to the title and its tooltip still say Draft, as does the sidebar row. Publish → both change to Published once the save succeeds.

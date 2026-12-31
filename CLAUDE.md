@@ -22,6 +22,12 @@ Runs every Swift and JS test and prints the counts. Every suite, the test-suite 
 
 **The only test that runs in real WebKit**, required before release sign-off — jsdom cannot see a WebKit/jsdom divergence, and three have shipped. It also fails if a script handler in post content runs inside the editor (`Scripts/fixtures/script-sinks/`). Needs a current `./build.sh`.
 
+```bash
+./vm-test.sh
+```
+
+Opens the current build in VMPal's macOS VM instead, which keeps this Mac's screen free; `--suspend` when done. Drive it with the `vmpal` tools. Limits: `docs/testing-plan.md`, "Testing in a VM".
+
 **Skills:** `wrap-up` (end-of-session checklist), `update-dependencies` (read-only report: `./Scripts/check-dependencies.sh`), `manual-test-pass` (runs `docs/testing-plan.md` §7 against the local Studio site), `/release <version>`, `/wp-release <version> [prep|preflight|audit]` (checks Quill against a new WordPress release). Bundle ID is `com.siolon.quill` (was `com.quill.app` before 2.0.0).
 
 **Requirements:** Swift 6.4, macOS 27, full Xcode (`build.sh` runs `actool`, which the Command Line Tools lack). `node` + `jsdom` are installed in **`Scripts/`**, not the project root, which has no `package.json` — an ad-hoc jsdom probe script must also live in `Scripts/`, or it dies with `Cannot find module 'jsdom'`.

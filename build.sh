@@ -111,5 +111,7 @@ codesign --force --sign - "$APP_BUNDLE"
 
 echo "✓ Built: $APP_BUNDLE"
 
+[ "${QUILL_BUILD_ONLY:-}" = 1 ] && exit 0
+
 echo "▶ Launching $APP_NAME..."
 open "$APP_BUNDLE"

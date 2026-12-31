@@ -209,17 +209,15 @@ public struct PostSettingsPanel: View {
             )
             .toggleStyle(.switch)
             if settings.publishDate != nil {
-                DatePicker(
-                    "",
-                    selection: Binding(
-                        get: { settings.publishDate ?? Date() },
-                        set: { settings.publishDate = $0 }
-                    ), displayedComponents: [.date, .hourAndMinute]
-                )
-                .labelsHidden()
                 // Shown and edited in the site's zone, as Gutenberg does (2026-12-09 #16); the saved
                 // instant is the same whichever zone it is shown in.
-                .environment(\.timeZone, siteTimeZone ?? .current)
+                SchedulePicker(
+                    date: Binding(
+                        get: { settings.publishDate ?? Date() },
+                        set: { settings.publishDate = $0 }
+                    ),
+                    timeZone: siteTimeZone ?? .current
+                )
                 if let note = Self.siteTimeNote(for: settings.publishDate ?? Date(), site: siteTimeZone) {
                     Text(note)
                         .font(.caption)
