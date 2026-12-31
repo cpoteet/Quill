@@ -47,6 +47,7 @@
       <details class="toc__disclosure" data-collapse-width="760" open>
         <summary class="toc__heading">Releases <span class="toc__count"></span></summary>
         <ul class="toc__list">
+          <li><a href="#v2.9.0" class="toc__link"><span>v2.9.0</span><span class="toc__date">Dec 31</span></a></li>
           <li><a href="#v2.8.0" class="toc__link"><span>v2.8.0</span><span class="toc__date">Dec 9</span></a></li>
           <li><a href="#v2.7.0" class="toc__link"><span>v2.7.0</span><span class="toc__date">Nov 16</span></a></li>
           <li><a href="#v2.6.0" class="toc__link"><span>v2.6.0</span><span class="toc__date">Nov 1</span></a></li>
@@ -74,11 +75,55 @@
 
     <main class="releases">
 
+      <article class="release" id="v2.9.0">
+        <header class="release__header">
+          <h2 class="release__version">v2.9.0</h2>
+          <span class="release__date">December 31, 2026</span>
+          <a href="https://github.com/cpoteet/Quill/releases/latest/download/Quill.zip" class="btn-primary btn-primary--compact">Download</a>
+        </header>
+
+        <section class="release__section">
+          <h3 class="release__section-title">What's New <span class="release__count">(3)</span></h3>
+
+          <div class="release__feature">
+            <h4 class="release__feature-title">Faster Launch and Long Posts</h4>
+            <p class="release__body">Quill is faster at launching, opening posts and typing, most of all on slow connections and in long posts. A 500-block post opens in about a third of the time, and making all of a very long post bold no longer freezes the editor for many seconds. Going from a post to Media now also frees the editor's memory instead of holding it until you quit.</p>
+          </div>
+
+          <div class="release__feature">
+            <h4 class="release__feature-title">New Date and Time Picker for Scheduling</h4>
+            <p class="release__body">Schedule in Post Settings now has one button that opens a calendar with a list of times beside it, replacing the macOS date field you had to edit one part at a time. Clicking a gray day from the next or previous month now selects it; before, the calendar changed month but kept the old date.</p>
+          </div>
+
+          <div class="release__feature">
+            <h4 class="release__feature-title">Markdown Footnotes</h4>
+            <p class="release__body">Paste as Markdown now turns Markdown footnotes into real Quill footnotes and adds them to the ones already in your post. Before, they arrived as plain text, and a note that was only a link was lost.</p>
+          </div>
+        </section>
+
+        <section class="release__section">
+          <h3 class="release__section-title">Improvements <span class="release__count">(2)</span></h3>
+          <ul class="release__list">
+            <li><strong>Close Post</strong> — File ▸ Close Post (⌘W), or Close Page on a page, returns you to the start page without having to ⌘-click the item in the sidebar, and ⌘W now closes Settings and About too.</li>
+            <li><strong>Steadier editor</strong> — The post no longer jumps up or down when the second toolbar row appears or disappears.</li>
+          </ul>
+        </section>
+
+        <details class="release__fixes">
+          <summary class="release__section-title">Fixes <span class="release__count">(4)</span></summary>
+          <ul class="release__list">
+            <li>Editing a saved post no longer splits a list where a bullet opens with a heading, quote, code or image, or drops a video or embed inside a bullet; Quill shows these lists as cards and saves them unchanged.</li>
+            <li>Pasting a list with bullets like these no longer splits it, and Paste as Markdown no longer does nothing with one.</li>
+            <li>Leaving a post right after typing no longer lets an old autosave bring back text you had since replaced and saved.</li>
+            <li>An unclosed tag such as <code>&lt;b&gt;</code> in a line of pasted Markdown no longer makes every paragraph after it bold.</li>
+          </ul>
+        </details>
+      </article>
+
       <article class="release" id="v2.8.0">
         <header class="release__header">
           <h2 class="release__version">v2.8.0</h2>
           <span class="release__date">December 9, 2026</span>
-          <a href="https://github.com/cpoteet/Quill/releases/latest/download/Quill.zip" class="btn-primary btn-primary--compact">Download</a>
         </header>
 
         <section class="release__section">

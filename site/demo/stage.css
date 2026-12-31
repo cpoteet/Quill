@@ -349,7 +349,7 @@ svg .fill { fill: currentColor; stroke: none; }
 .section-label:first-child { margin-top: 0; }
 .popup { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; width: 150px; height: 26px; padding: 0 8px 0 10px; border-radius: 7px; background: rgba(0, 0, 0, 0.06); font-size: 13px; }
 .popup svg { width: 9px; height: 13px; }
-.toggle-row { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.toggle-row { display: flex; margin-top: 18px; align-items: center; gap: 12px; font-size: 13px; }
 .switch { width: 38px; height: 22px; border-radius: 11px; background: rgba(0, 0, 0, 0.1); position: relative; }
 .switch i { position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
 .field { position: relative; height: 26px; display: flex; align-items: center; padding: 0 9px; border-radius: 7px; background: #fff; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 0.5px 1px rgba(0, 0, 0, 0.06); color: #a1a1a6; font-size: 12.5px; }

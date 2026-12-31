@@ -39,7 +39,7 @@ const STILLS = {
     sidebar: 'drafts',
     inspector: null,
     moment: 15.4,
-    scroll: { block: 'closing', offset: 125 },
+    scroll: { block: 'closing', offset: 159 },
     caret: ['closing+2', 'end', 1],
     half: true,
   },
